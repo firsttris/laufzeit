@@ -29,7 +29,9 @@ jobs:
   build:
     name: Build release bundles
     needs: tested
-    runs-on: ubuntu-26.04
+    # The oldest Ubuntu LTS still in standard support (glibc 2.35), so the AppImage runs on
+    # older distributions too; Renovate leaves this runner alone (.github/renovate.json5).
+    runs-on: ubuntu-22.04
 
     steps:
       - name: Checkout
