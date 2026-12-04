@@ -76,16 +76,16 @@ pub const LEGENDARY: Helper = Helper {
 pub const GOGDL: Helper = Helper {
     name: "gogdl",
     display_name: "gogdl",
-    version: "1.4.0",
+    version: "1.4.1",
     assets: &[
         HelperAsset {
             arch: "x86_64",
-            url: "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/download/v1.4.0/gogdl_linux_x86_64",
+            url: "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/download/v1.4.1/gogdl_linux_x86_64",
             sha256: "2aa2b59c83d3bfbe7b60ead91c6297b263b5d1e6c233a04b7409bafe26738f02",
         },
         HelperAsset {
             arch: "aarch64",
-            url: "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/download/v1.4.0/gogdl_linux_arm64",
+            url: "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/download/v1.4.1/gogdl_linux_arm64",
             sha256: "3df71cb07603b5d17fd914c96d17e4b381fad5a5705dc7dd3e3ff7a3856c6cc3",
         },
     ],
