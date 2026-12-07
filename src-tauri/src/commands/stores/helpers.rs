@@ -81,12 +81,12 @@ pub const GOGDL: Helper = Helper {
         HelperAsset {
             arch: "x86_64",
             url: "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/download/v1.4.1/gogdl_linux_x86_64",
-            sha256: "2aa2b59c83d3bfbe7b60ead91c6297b263b5d1e6c233a04b7409bafe26738f02",
+            sha256: "685d550ee0ccc509e368da375822a44226206ffe39c5ed1bb8967014aab3dd2c",
         },
         HelperAsset {
             arch: "aarch64",
             url: "https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/download/v1.4.1/gogdl_linux_arm64",
-            sha256: "3df71cb07603b5d17fd914c96d17e4b381fad5a5705dc7dd3e3ff7a3856c6cc3",
+            sha256: "3c7cb0ebda58b1cd13797f422cfe5dcc058df72f5a0d5160ed6c9f9862758428",
         },
     ],
     source_url: "https://github.com/Heroic-Games-Launcher/heroic-gogdl",
