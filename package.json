@@ -1,6 +1,6 @@
 {
   "name": "laufzeit",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "",
   "type": "module",
   "packageManager": "bun@1.4.5",
