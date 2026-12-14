@@ -32,9 +32,6 @@ export async function installUmu(): Promise<void> {
 
 // Suggests UMU ids for a game by name, preferring the Steam app of its
 // SteamGridDB match when it has one.
-export async function searchUmuIds(
-  query: string,
-  steamgriddbId: number | null,
-): Promise<UmuMatch[]> {
+export async function searchUmuIds(query: string, steamgriddbId: number | null): Promise<UmuMatch[]> {
   return await invoke<UmuMatch[]>("search_umu_ids", { query, steamgriddbId });
 }

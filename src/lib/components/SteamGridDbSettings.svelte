@@ -1,11 +1,7 @@
 <script lang="ts">
   import * as m from "#lib/paraglide/messages.js";
   import { onMount } from "svelte";
-  import {
-    steamGridDbConfig,
-    refreshSteamGridDbConfig,
-    saveSteamGridDbConfig,
-  } from "#lib/stores/steamgriddb.ts";
+  import { steamGridDbConfig, refreshSteamGridDbConfig, saveSteamGridDbConfig } from "#lib/stores/steamgriddb.ts";
   import type { SteamGridDbConfig } from "#lib/types.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
@@ -59,7 +55,7 @@
       placeholder={m.steamGridDbSettings_apiKeyPlaceholder()}
       bind:value={config.api_key}
       oninput={() => (saved = false)}
-    />
+    >
   </label>
 
   {#if error}

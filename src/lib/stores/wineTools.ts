@@ -8,19 +8,8 @@ export interface WineTool {
 // Bottles expose straight from their prefix view, for when a game breaks and
 // the fix means poking at the prefix itself instead of relaunching it.
 // Labels/descriptions live in the i18n dictionaries under wineTools.<id>.
-export const WINE_TOOLS: WineTool[] = [
-  { id: "winecfg" },
-  { id: "regedit" },
-  { id: "cmd" },
-  { id: "winefile" },
-  { id: "taskmgr" },
-  { id: "uninstaller" },
-];
+export const WINE_TOOLS: WineTool[] = [{ id: "winecfg" }, { id: "regedit" }, { id: "cmd" }, { id: "winefile" }, { id: "taskmgr" }, { id: "uninstaller" }];
 
-export async function launchWineTool(
-  prefixPath: string,
-  runnerId: string,
-  tool: string,
-): Promise<void> {
+export async function launchWineTool(prefixPath: string, runnerId: string, tool: string): Promise<void> {
   await invoke("launch_wine_tool", { prefixPath, runnerId, tool });
 }

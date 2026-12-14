@@ -50,7 +50,7 @@
   >
     <div class="thumb">
       {#if coverSrc}
-        <img class="cover" src={coverSrc} alt="" loading="lazy" decoding="async" />
+        <img class="cover" src={coverSrc} alt="" loading="lazy" decoding="async">
       {:else}
         <GameFallbackIcon class="icon fallback" />
       {/if}
@@ -58,9 +58,7 @@
 
     <FavoriteStar {favorite} onToggle={onToggleFavorite} />
     <div class="meta">
-      <button type="button" class="name" title={m.details_open()} onclick={onOpenDetails}
-        >{game.title}</button
-      >
+      <button type="button" class="name" title={m.details_open()} onclick={onOpenDetails}>{game.title}</button>
       <span class="pill">{storeName(game.store)} · {m.storeGame_notInstalled()}</span>
       <CompatBadges {compat} />
     </div>

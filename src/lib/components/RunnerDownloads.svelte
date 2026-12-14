@@ -97,26 +97,17 @@
         <div class="row">
           <div class="info">
             <span class="name">{release.name}</span>
-            <span class="meta">{formatDate(release.published_at)} · {formatSize(release.size)}</span
-            >
+            <span class="meta">{formatDate(release.published_at)} · {formatSize(release.size)}</span>
           </div>
 
           {#if installed || state?.done}
             <span class="badge">{m.runnerDownloads_installed()}</span>
           {:else if state && !state.error}
             <div class="progress">
-              <div
-                class="bar"
-                style:width={state.total
-                  ? `${Math.min(100, (state.downloaded / state.total) * 100)}%`
-                  : "30%"}
-              ></div>
+              <div class="bar" style:width={state.total ? `${Math.min(100, (state.downloaded / state.total) * 100)}%` : "30%"}></div>
             </div>
           {:else}
-            <button
-              type="button"
-              onclick={() => downloadRunner(release.source, release.tag, release.download_url)}
-            >
+            <button type="button" onclick={() => downloadRunner(release.source, release.tag, release.download_url)}>
               {m.runnerDownloads_download()}
             </button>
           {/if}

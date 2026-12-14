@@ -1,14 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { writable } from "svelte/store";
-import type {
-  Game,
-  Runner,
-  RunnerDownloadDonePayload,
-  RunnerDownloadProgressPayload,
-  RunnerRelease,
-  RunnerSourceInfo,
-} from "#lib/types.ts";
+import type { Game, Runner, RunnerDownloadDonePayload, RunnerDownloadProgressPayload, RunnerRelease, RunnerSourceInfo } from "#lib/types.ts";
 
 export const runners = writable<Runner[]>([]);
 
@@ -110,11 +103,7 @@ if (import.meta.hot) {
   });
 }
 
-export async function downloadRunner(
-  source: string,
-  tag: string,
-  downloadUrl: string,
-): Promise<void> {
+export async function downloadRunner(source: string, tag: string, downloadUrl: string): Promise<void> {
   patchDownloadState(tag, { downloaded: 0, total: undefined, done: false, error: undefined });
   try {
     // The backend reads the tag from the URL itself; `tag` only keys the

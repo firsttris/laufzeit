@@ -50,8 +50,12 @@
   });
 </script>
 
-{#snippet proton()}<strong>Proton</strong>{/snippet}
-{#snippet wine()}<strong>Wine</strong>{/snippet}
+{#snippet proton()}
+  <strong>Proton</strong>
+{/snippet}
+{#snippet wine()}
+  <strong>Wine</strong>
+{/snippet}
 
 <section class="panel">
   <p class="explainer">
@@ -109,11 +113,7 @@
   onCancel={() => (deleting = null)}
 />
 
-<Modal
-  open={showDownloads}
-  title={m.runnerList_downloadRunner()}
-  onClose={() => (showDownloads = false)}
->
+<Modal open={showDownloads} title={m.runnerList_downloadRunner()} onClose={() => (showDownloads = false)}>
   <RunnerDownloads />
 </Modal>
 

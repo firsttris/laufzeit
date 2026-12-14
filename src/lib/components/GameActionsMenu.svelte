@@ -40,18 +40,8 @@
 {#snippet linkIcon()}
   <svg class="menu-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
     <path d="M8 12l4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-    <path
-      d="M7.2 13.3L5.6 15a3 3 0 01-4.2-4.2l2.3-2.3a3 3 0 014.2 0"
-      stroke="currentColor"
-      stroke-width="1.5"
-      stroke-linecap="round"
-    />
-    <path
-      d="M12.8 6.7L14.4 5a3 3 0 014.2 4.2l-2.3 2.3a3 3 0 01-4.2 0"
-      stroke="currentColor"
-      stroke-width="1.5"
-      stroke-linecap="round"
-    />
+    <path d="M7.2 13.3L5.6 15a3 3 0 01-4.2-4.2l2.3-2.3a3 3 0 014.2 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+    <path d="M12.8 6.7L14.4 5a3 3 0 014.2 4.2l-2.3 2.3a3 3 0 01-4.2 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
   </svg>
 {/snippet}
 
@@ -67,12 +57,7 @@
         }}
       >
         <svg class="menu-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <path
-            d="M5 3h7l3 3v11H5V3z"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linejoin="round"
-          />
+          <path d="M5 3h7l3 3v11H5V3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
           <path d="M8 9h4M8 12h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
         </svg>
         {m.gameCard_menuShowNotes()}
@@ -88,23 +73,9 @@
         }}
       >
         <svg class="menu-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <rect
-            x="3"
-            y="4"
-            width="14"
-            height="12"
-            rx="2"
-            stroke="currentColor"
-            stroke-width="1.5"
-          />
+          <rect x="3" y="4" width="14" height="12" rx="2" stroke="currentColor" stroke-width="1.5" />
           <circle cx="7.5" cy="8.5" r="1.4" stroke="currentColor" stroke-width="1.5" />
-          <path
-            d="M4 14.5l4-4 3 3 2-2 3.5 3.5"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
+          <path d="M4 14.5l4-4 3 3 2-2 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
         {m.library_selectArtworkTitle()}
       </button>
@@ -117,12 +88,7 @@
         }}
       >
         <svg class="menu-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <path
-            d="M13.4 3.6l3 3L6.3 16.7l-3.6.9.9-3.6L13.4 3.6z"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linejoin="round"
-          />
+          <path d="M13.4 3.6l3 3L6.3 16.7l-3.6.9.9-3.6L13.4 3.6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
         </svg>
         {m.library_editGameTitle()}
       </button>
@@ -180,12 +146,7 @@
     >
       <svg class="menu-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
         <rect x="3" y="3" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.5" />
-        <path
-          d="M10 6.5v7M6.5 10h7"
-          stroke="currentColor"
-          stroke-width="1.5"
-          stroke-linecap="round"
-        />
+        <path d="M10 6.5v7M6.5 10h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
       </svg>
       {inSteam ? m.gameCard_menuUpdateInSteam() : m.gameCard_menuAddToSteam()}
     </button>
@@ -199,15 +160,7 @@
         }}
       >
         <svg class="menu-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <rect
-            x="3"
-            y="3"
-            width="14"
-            height="14"
-            rx="3"
-            stroke="currentColor"
-            stroke-width="1.5"
-          />
+          <rect x="3" y="3" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.5" />
           <path d="M6.5 10h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
         </svg>
         {m.gameCard_menuRemoveFromSteam()}

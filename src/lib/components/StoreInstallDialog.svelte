@@ -14,12 +14,7 @@
   import { getLocale } from "#lib/i18n/index.svelte.ts";
   import { refreshPrefixes } from "#lib/stores/prefixes.ts";
   import { runners, refreshRunners } from "#lib/stores/runners.ts";
-  import {
-    formatBytes,
-    getStoreInstallDefaults,
-    installStoreGame,
-    storeName,
-  } from "#lib/stores/gameStores.ts";
+  import { formatBytes, getStoreInstallDefaults, installStoreGame, storeName } from "#lib/stores/gameStores.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import type { StoreGame, StoreInstallDefaults } from "#lib/types.ts";
 
@@ -57,9 +52,7 @@
   // its numbers as numbers (GE-Proton10-4 is newer than GE-Proton9-27).
   $effect(() => {
     if (!runnerId && $runners.length > 0) {
-      const newestFirst = [...$runners].sort((a, b) =>
-        b.name.localeCompare(a.name, undefined, { numeric: true }),
-      );
+      const newestFirst = [...$runners].sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
       runnerId = (newestFirst.find((r) => r.kind === "proton") ?? newestFirst[0]!).id;
     }
   });
@@ -100,7 +93,7 @@
   <label>
     {m.storeInstall_folderLabel()}
     <div class="row">
-      <input type="text" bind:value={installDir} disabled={loading} />
+      <input type="text" bind:value={installDir} disabled={loading}>
       <button type="button" onclick={browse} disabled={loading}>{m.storeInstall_browse()}</button>
     </div>
     <span class="hint">{m.storeInstall_folderHint()}</span>

@@ -1,12 +1,6 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { writable } from "svelte/store";
-import type {
-  ArtworkKind,
-  Game,
-  SteamGridDbConfig,
-  SteamGridDbGameMatch,
-  SteamGridDbGrid,
-} from "#lib/types.ts";
+import type { ArtworkKind, Game, SteamGridDbConfig, SteamGridDbGameMatch, SteamGridDbGrid } from "#lib/types.ts";
 import { refreshGames } from "#lib/stores/games.ts";
 
 export const steamGridDbConfig = writable<SteamGridDbConfig | null>(null);
@@ -32,12 +26,7 @@ export async function listSteamGridDbIcons(steamgriddbId: number): Promise<Steam
   return await invoke<SteamGridDbGrid[]>("list_steamgriddb_icons", { steamgriddbId });
 }
 
-export async function setGameCover(
-  gameId: string,
-  steamgriddbId: number,
-  coverGridId: number,
-  imageUrl: string,
-): Promise<void> {
+export async function setGameCover(gameId: string, steamgriddbId: number, coverGridId: number, imageUrl: string): Promise<void> {
   await invoke("set_game_cover", { gameId, steamgriddbId, coverGridId, imageUrl });
   await refreshGames();
 }
@@ -66,19 +55,11 @@ export function exeIconUrl(game: Game): string | null {
   return game.icon ? `${convertFileSrc(game.icon)}?v=${encodeURIComponent(game.exe_path)}` : null;
 }
 
-export async function getGameCover(
-  gameId: string,
-  version: number | null = null,
-): Promise<string | null> {
+export async function getGameCover(gameId: string, version: number | null = null): Promise<string | null> {
   return artworkUrl(await invoke<string | null>("get_game_cover", { gameId }), version);
 }
 
-export async function setGameIcon(
-  gameId: string,
-  steamgriddbId: number,
-  iconGridId: number,
-  imageUrl: string,
-): Promise<void> {
+export async function setGameIcon(gameId: string, steamgriddbId: number, iconGridId: number, imageUrl: string): Promise<void> {
   await invoke("set_game_icon", { gameId, steamgriddbId, iconGridId, imageUrl });
   await refreshGames();
 }
@@ -88,26 +69,15 @@ export async function removeGameIcon(gameId: string): Promise<void> {
   await refreshGames();
 }
 
-export async function getGameIcon(
-  gameId: string,
-  version: number | null = null,
-): Promise<string | null> {
+export async function getGameIcon(gameId: string, version: number | null = null): Promise<string | null> {
   return artworkUrl(await invoke<string | null>("get_game_icon", { gameId }), version);
 }
 
-export async function listSteamGridDbArtwork(
-  steamgriddbId: number,
-  kind: ArtworkKind,
-): Promise<SteamGridDbGrid[]> {
+export async function listSteamGridDbArtwork(steamgriddbId: number, kind: ArtworkKind): Promise<SteamGridDbGrid[]> {
   return await invoke<SteamGridDbGrid[]>("list_steamgriddb_artwork", { steamgriddbId, kind });
 }
 
-export async function setGameArtwork(
-  gameId: string,
-  kind: ArtworkKind,
-  steamgriddbId: number,
-  imageUrl: string,
-): Promise<void> {
+export async function setGameArtwork(gameId: string, kind: ArtworkKind, steamgriddbId: number, imageUrl: string): Promise<void> {
   await invoke("set_game_artwork", { gameId, kind, steamgriddbId, imageUrl });
   await refreshGames();
 }

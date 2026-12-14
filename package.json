@@ -17,8 +17,8 @@
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "bun scripts/tauri.ts",
     "test": "bun run i18n && bun --bun vitest run",
-    "lint": "prettier --check . && eslint .",
-    "format": "prettier --write .",
+    "lint": "bun --bun biome check --error-on-warnings",
+    "format": "bun --bun biome format --write",
     "screenshots": "bash scripts/screenshots.sh"
   },
   "license": "GPL-3.0-only",
@@ -28,7 +28,7 @@
     "@tauri-apps/plugin-opener": "3.0.0-alpha.3"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
+    "@biomejs/biome": "2.6.9",
     "@inlang/paraglide-js": "^3.1.0",
     "@inlang/plugin-message-format": "^4.4.4",
     "@playwright/test": "^1.64.1",
@@ -37,16 +37,9 @@
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@tauri-apps/cli": "3.0.0-alpha.7",
     "@types/node": "^26.6.4",
-    "eslint": "^10.12.0",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-svelte": "^3.23.0",
-    "globals": "^17.13.0",
-    "prettier": "^3.9.9",
-    "prettier-plugin-svelte": "^4.1.1",
     "svelte": "^5.56.3",
     "svelte-check": "^4.6.0",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.71.1",
     "vite": "^8.3.1",
     "vitest": "^5.0.3"
   }

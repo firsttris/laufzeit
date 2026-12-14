@@ -1,0 +1,56 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    // Generated (Paraglide, ts-rs bindings), Rust, the Flatpak manifest and its sources, and the docs theme's Jinja templates
+    "includes": ["**", "!src/lib/paraglide", "!src/lib/bindings", "!src-tauri", "!flatpak", "!project.inlang", "!overrides"]
+  },
+  "formatter": {
+    "enabled": true,
+    // Same settings as Haben and the other Speicherstadt projects
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 160,
+    // CSS and Markdown stay as written
+    "includes": ["**/*.{js,mjs,cjs,ts,tsx,json,jsonc,svelte}"]
+  },
+  "javascript": {
+    "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all", "arrowParentheses": "always" }
+  },
+  // Svelte components: Biome formats and lints them only with full HTML support switched on
+  "html": {
+    "experimentalFullSupportEnabled": true,
+    "formatter": { "enabled": true, "indentScriptAndStyle": true },
+    "linter": { "enabled": true }
+  },
+  "assist": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "includes": ["**/*.{js,mjs,cjs,ts,tsx,svelte}"],
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        "noNonNullAssertion": "off"
+      },
+      "complexity": {
+        // A function of about 80 lines or more gets split. Only a hint: shown in the editor and by bun run lint, without failing CI
+        "noExcessiveLinesPerFunction": { "level": "info", "options": { "maxLines": 80, "skipBlankLines": true } }
+      },
+      "a11y": {
+        // role="group" and role="separator" are valid ARIA; <fieldset> and <hr> would change the look
+        "useSemanticElements": "off",
+        // False alarm: the <select> of PrefixSelect, RunnerSelect and the like sits inside the component
+        "noLabelWithoutControl": "off",
+        // Clicks on the backdrop close the dialog; the keyboard closes it with Escape
+        "noStaticElementInteractions": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // Tests are long describe blocks; the limit is for the code they test
+      "includes": ["**/*.test.ts", "**/*.spec.ts"],
+      "linter": { "rules": { "complexity": { "noExcessiveLinesPerFunction": "off" } } }
+    }
+  ]
+}

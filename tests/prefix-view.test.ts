@@ -123,8 +123,7 @@ describe("filters and search", () => {
   });
 
   it("finds a prefix by path or by a game's name, ignoring case and accents", () => {
-    const find = (query: string) =>
-      entries.filter((e) => matchesQuery(e, query)).map((e) => e.rest);
+    const find = (query: string) => entries.filter((e) => matchesQuery(e, query)).map((e) => e.rest);
     expect(find("pokemon")).toEqual(["Shared/prefix"]);
     expect(find("GAMES/EPIC")).toEqual(["epic/prefix"]);
     expect(find("  ")).toHaveLength(7);
@@ -136,15 +135,7 @@ describe("sortPrefixes", () => {
   const rests = (sort: PrefixSort) => sortPrefixes(entries, sort).map((e) => e.rest);
 
   it("sorts by the first game's name, unused ones last by path", () => {
-    expect(rests("name")).toEqual([
-      "Alpha/prefix",
-      "epic/prefix",
-      "Shared/prefix",
-      "Zeta/prefix",
-      "bottles/old",
-      "Leftover/prefix",
-      "/opt/lonely",
-    ]);
+    expect(rests("name")).toEqual(["Alpha/prefix", "epic/prefix", "Shared/prefix", "Zeta/prefix", "bottles/old", "Leftover/prefix", "/opt/lonely"]);
   });
 
   it("sorts by path, or by how many games use it", () => {
@@ -154,8 +145,7 @@ describe("sortPrefixes", () => {
 });
 
 describe("groupByRoot", () => {
-  const roots = (sort: PrefixSort) =>
-    groupByRoot(sortPrefixes(entries, sort)).map((g) => [g.root, g.entries.length]);
+  const roots = (sort: PrefixSort) => groupByRoot(sortPrefixes(entries, sort)).map((g) => [g.root, g.entries.length]);
 
   it("orders the folders by their first entry, so the sort holds across them", () => {
     // By path: the folders by path, the one under none (/opt) last.
@@ -176,12 +166,7 @@ describe("groupByRoot", () => {
 
   it("keeps the order of the entries within a folder", () => {
     const [first] = groupByRoot(sortPrefixes(entries, "games"));
-    expect(first!.entries.map((e) => e.rest)).toEqual([
-      "Shared/prefix",
-      "Alpha/prefix",
-      "Zeta/prefix",
-      "Leftover/prefix",
-    ]);
+    expect(first!.entries.map((e) => e.rest)).toEqual(["Shared/prefix", "Alpha/prefix", "Zeta/prefix", "Leftover/prefix"]);
   });
 });
 
@@ -206,10 +191,7 @@ describe("prefix picker options", () => {
   it("falls back to the full path for two that would read the same", () => {
     const twins: PrefixInfo[] = [{ path: "/a/x/prefix" }, { path: "/b/y/prefix" }];
     const sameName = [game("1", "Doom", "/a/x/prefix"), game("2", "Doom", "/b/y/prefix")];
-    expect(prefixOptions(twins, sameName).map((o) => o.label)).toEqual([
-      "/a/x/prefix",
-      "/b/y/prefix",
-    ]);
+    expect(prefixOptions(twins, sameName).map((o) => o.label)).toEqual(["/a/x/prefix", "/b/y/prefix"]);
   });
 
   describe("the extra option for a value the list doesn't have", () => {

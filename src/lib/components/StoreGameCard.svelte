@@ -50,15 +50,9 @@
   }}
 >
   <div class="cover-wrap">
-    <button
-      type="button"
-      class="cover-hit"
-      aria-label={m.details_openFor({ name: game.title })}
-      title={game.title}
-      onclick={onOpenDetails}
-    ></button>
+    <button type="button" class="cover-hit" aria-label={m.details_openFor({ name: game.title })} title={game.title} onclick={onOpenDetails}></button>
     {#if coverSrc}
-      <img class="cover" src={coverSrc} alt="" loading="lazy" decoding="async" />
+      <img class="cover" src={coverSrc} alt="" loading="lazy" decoding="async">
     {:else}
       <div class="cover placeholder">
         <GameFallbackIcon class="icon fallback" />
@@ -93,13 +87,7 @@
       {:else}
         <button type="button" class="install" onclick={onInstall}>
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path
-              d="M10 3.5v9M6 8.8l4 4 4-4M4.5 16h11"
-              stroke="currentColor"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
+            <path d="M10 3.5v9M6 8.8l4 4 4-4M4.5 16h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
           {m.storeGame_install()}
         </button>
@@ -138,6 +126,7 @@
     height: 100%;
     object-fit: cover;
     display: block;
+    transition: filter 0.2s;
   }
 
   /* Not installed: the cover a little dimmer than an installed game's. */
@@ -178,13 +167,7 @@
     flex-direction: column;
     gap: 0.5em;
     padding: 2.6em 0.65em 0.65em;
-    background: linear-gradient(
-      to top,
-      rgba(8, 9, 12, 0.95) 0%,
-      rgba(8, 9, 12, 0.86) 35%,
-      rgba(8, 9, 12, 0.5) 65%,
-      rgba(8, 9, 12, 0) 100%
-    );
+    background: linear-gradient(to top, rgba(8, 9, 12, 0.95) 0%, rgba(8, 9, 12, 0.86) 35%, rgba(8, 9, 12, 0.5) 65%, rgba(8, 9, 12, 0) 100%);
   }
 
   h3 {
@@ -269,12 +252,6 @@
   .card:hover .star-corner,
   .card:focus-within .star-corner {
     opacity: 1;
-  }
-
-  /* Not installed yet: muted, so the installed games stand out. */
-  .cover {
-    filter: saturate(0.55) brightness(0.8);
-    transition: filter 0.2s;
   }
 
   .card:hover .cover,

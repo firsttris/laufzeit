@@ -15,11 +15,7 @@
     onDismiss: () => void;
   } = $props();
 
-  let logPath = $derived(
-    typeof error === "object" && error !== null && "log_path" in error
-      ? String((error as { log_path: unknown }).log_path)
-      : null,
-  );
+  let logPath = $derived(typeof error === "object" && error !== null && "log_path" in error ? String((error as { log_path: unknown }).log_path) : null);
 </script>
 
 <div class="toast" class:inline role="alert">

@@ -152,7 +152,7 @@
     <h2>{m.backup_createHeading()}</h2>
     <p class="hint">{m.backup_createHint()}</p>
     <label class="check">
-      <input type="checkbox" bind:checked={includeSecrets} />
+      <input type="checkbox" bind:checked={includeSecrets}>
       {m.backup_includeSecrets()}
     </label>
     <div class="row">
@@ -193,19 +193,12 @@
                 min="1"
                 max="365"
                 value={settings.interval_days}
-                onchange={(e) =>
-                  saveSettings({ interval_days: e.currentTarget.valueAsNumber || 1 })}
-              />
+                onchange={(e) => saveSettings({ interval_days: e.currentTarget.valueAsNumber || 1 })}
+              >
             </label>
             <label>
               {m.backup_keepLabel()}
-              <input
-                type="number"
-                min="1"
-                max="100"
-                value={settings.keep}
-                onchange={(e) => saveSettings({ keep: e.currentTarget.valueAsNumber || 1 })}
-              />
+              <input type="number" min="1" max="100" value={settings.keep} onchange={(e) => saveSettings({ keep: e.currentTarget.valueAsNumber || 1 })}>
               <span class="hint">{m.backup_keepHint()}</span>
             </label>
           </div>
@@ -220,12 +213,10 @@
             placeholder={m.backup_dirDefault()}
             value={settings.dir ?? ""}
             onchange={(e) => saveSettings({ dir: e.currentTarget.value.trim() || null })}
-          />
+          >
           <button type="button" onclick={browseDir}>{m.backup_browse()}</button>
           {#if settings.dir}
-            <button type="button" class="ghost" onclick={() => saveSettings({ dir: null })}
-              >{m.common_reset()}</button
-            >
+            <button type="button" class="ghost" onclick={() => saveSettings({ dir: null })}>{m.common_reset()}</button>
           {/if}
         </div>
         <span class="hint">{m.backup_dirHint()}</span>
@@ -247,8 +238,9 @@
               disabled={busy !== null}
               onclick={() => (confirming = backup)}
               aria-label={m.backup_restoreThis({ when: when(backup.created_at) })}
-              >{m.backup_restore()}</button
             >
+              {m.backup_restore()}
+            </button>
           </li>
         {/each}
       </ul>

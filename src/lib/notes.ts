@@ -6,10 +6,7 @@
 //   continues that item
 //
 // Everything else is text as written.
-export type NotesBlock =
-  | { kind: "heading"; text: string }
-  | { kind: "list"; items: string[] }
-  | { kind: "text"; text: string };
+export type NotesBlock = { kind: "heading"; text: string } | { kind: "list"; items: string[] } | { kind: "text"; text: string };
 
 export function parseNotes(notes: string): NotesBlock[] {
   const blocks: NotesBlock[] = [];

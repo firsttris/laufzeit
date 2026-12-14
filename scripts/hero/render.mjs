@@ -58,9 +58,9 @@ for (const [name, w, h, v] of jobs) {
   await p.evaluate(
     ([w, h, v]) => {
       const s = document.documentElement.style;
-      s.setProperty("--w", w + "px");
-      s.setProperty("--h", h + "px");
-      for (const [k, x] of Object.entries(v)) s.setProperty("--" + k, x);
+      s.setProperty("--w", `${w}px`);
+      s.setProperty("--h", `${h}px`);
+      for (const [k, x] of Object.entries(v)) s.setProperty(`--${k}`, x);
     },
     [w, h, v],
   );

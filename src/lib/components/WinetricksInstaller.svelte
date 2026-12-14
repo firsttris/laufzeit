@@ -16,8 +16,7 @@
   } from "#lib/stores/winetricks.ts";
   import { backendError, pickMsg } from "#lib/i18n/index.svelte.ts";
 
-  let { prefixPath, onShowLog }: { prefixPath: string; onShowLog: (path: string) => void } =
-    $props();
+  let { prefixPath, onShowLog }: { prefixPath: string; onShowLog: (path: string) => void } = $props();
 
   // Started with the runner the prefix's games use, if they agree on one.
   let runnerId = $state(untrack(() => prefixRunner($games, prefixPath)));
@@ -36,9 +35,7 @@
 
   let filteredVerbs = $derived.by(() => {
     const q = search.trim().toLowerCase();
-    const list = q
-      ? allVerbs.filter((v) => v.id.toLowerCase().includes(q) || v.title.toLowerCase().includes(q))
-      : allVerbs;
+    const list = q ? allVerbs.filter((v) => v.id.toLowerCase().includes(q) || v.title.toLowerCase().includes(q)) : allVerbs;
     return [...list].sort((a, b) => a.title.localeCompare(b.title));
   });
 
@@ -90,7 +87,9 @@
   }
 </script>
 
-{#snippet prefix()}<code>{prefixPath}</code>{/snippet}
+{#snippet prefix()}
+  <code>{prefixPath}</code>
+{/snippet}
 
 <div class="winetricks">
   <p class="hint">
@@ -105,7 +104,7 @@
   <div class="verb-list">
     {#each WINETRICKS_VERBS as verb (verb.id)}
       <label class="verb-row">
-        <input type="checkbox" checked={selected.has(verb.id)} onchange={() => toggle(verb.id)} />
+        <input type="checkbox" checked={selected.has(verb.id)} onchange={() => toggle(verb.id)}>
         <div>
           <span class="verb-label">
             {pickMsg(msgGroup.winetricksVerbs_label, verb.id)}
@@ -132,23 +131,16 @@
         {:else if catalogueError}
           <p class="error">{backendError(catalogueError)}</p>
         {:else}
-          <input
-            class="search"
-            type="search"
-            placeholder={m.winetricksInstaller_searchPlaceholder()}
-            bind:value={search}
-          />
+          <input class="search" type="search" placeholder={m.winetricksInstaller_searchPlaceholder()} bind:value={search}>
           <div class="catalogue-list">
             {#each filteredVerbs as verb (verb.id)}
               <label class="catalogue-row">
-                <input
-                  type="checkbox"
-                  checked={selected.has(verb.id)}
-                  onchange={() => toggle(verb.id)}
-                />
+                <input type="checkbox" checked={selected.has(verb.id)} onchange={() => toggle(verb.id)}>
                 <span class="catalogue-title">
                   {verb.title}
-                  {#if installed.has(verb.id)}<span class="badge">✓</span>{/if}
+                  {#if installed.has(verb.id)}
+                    <span class="badge">✓</span>
+                  {/if}
                 </span>
                 <span class="catalogue-id">{verb.id}</span>
               </label>
@@ -176,15 +168,8 @@
     </div>
   {/if}
 
-  <button
-    type="button"
-    class="primary"
-    disabled={installing || !runnerId || selected.size === 0}
-    onclick={handleInstall}
-  >
-    {installing
-      ? m.winetricksInstaller_installing()
-      : m.winetricksInstaller_installButton({ count: selected.size })}
+  <button type="button" class="primary" disabled={installing || !runnerId || selected.size === 0} onclick={handleInstall}>
+    {installing ? m.winetricksInstaller_installing() : m.winetricksInstaller_installButton({ count: selected.size })}
   </button>
 </div>
 

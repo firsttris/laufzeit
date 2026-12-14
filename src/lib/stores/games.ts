@@ -62,7 +62,7 @@ export function initGameEvents(): void {
   if (eventsInitialized) return;
   eventsInitialized = true;
 
-  const listeners = (gameEventListeners = [
+  const listeners = [
     listen<GameInitializingPayload>("game-initializing", (event) => {
       patchRunState(event.payload.id, { initializing: true, error: undefined });
     }),
@@ -88,7 +88,8 @@ export function initGameEvents(): void {
         logPath: event.payload.log_path ?? undefined,
       });
     }),
-  ]);
+  ];
+  gameEventListeners = listeners;
 
   // Games launched before the webview (re)loaded sent their events to a
   // page that's gone; their current state comes from the backend instead,
@@ -170,11 +171,7 @@ export function listenForPendingInstall(callback: (exePath: string) => void): Pr
 // Menu — candidates for the game's own exe, offered to the user instead of
 // making them hunt for it manually (see InstallDialog.svelte) — and the
 // installer's log.
-export async function runInstaller(
-  prefixPath: string,
-  runnerId: string,
-  exePath: string,
-): Promise<InstallerResult> {
+export async function runInstaller(prefixPath: string, runnerId: string, exePath: string): Promise<InstallerResult> {
   return await invoke<InstallerResult>("run_installer", { prefixPath, runnerId, exePath });
 }
 

@@ -7,11 +7,7 @@
   import Modal from "./Modal.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
 
-  let {
-    open,
-    categories,
-    onClose,
-  }: { open: boolean; categories: Category[]; onClose: () => void } = $props();
+  let { open, categories, onClose }: { open: boolean; categories: Category[]; onClose: () => void } = $props();
 
   let renaming = $state<string | null>(null);
   let renameTo = $state("");
@@ -49,11 +45,9 @@
                 });
               }}
             >
-              <input bind:value={renameTo} aria-label={m.categories_rename()} />
+              <input bind:value={renameTo} aria-label={m.categories_rename()}>
               <button type="submit" class="primary">{m.categories_save()}</button>
-              <button type="button" class="ghost" onclick={() => (renaming = null)}
-                >{m.common_cancel()}</button
-              >
+              <button type="button" class="ghost" onclick={() => (renaming = null)}>{m.common_cancel()}</button>
             </form>
           {:else}
             <span class="name">{category.name}</span>
@@ -65,11 +59,11 @@
                 onclick={() => {
                   renaming = category.id;
                   renameTo = category.name;
-                }}>{m.categories_rename()}</button
+                }}
               >
-              <button type="button" class="ghost danger-text" onclick={() => (deleting = category)}
-                >{m.categories_delete()}</button
-              >
+                {m.categories_rename()}
+              </button>
+              <button type="button" class="ghost danger-text" onclick={() => (deleting = category)}>{m.categories_delete()}</button>
             </span>
           {/if}
         </li>
@@ -87,11 +81,7 @@
       });
     }}
   >
-    <input
-      bind:value={newName}
-      placeholder={m.gameList_chips_newCategoryPlaceholder()}
-      aria-label={m.gameList_chips_newCategoryPlaceholder()}
-    />
+    <input bind:value={newName} placeholder={m.gameList_chips_newCategoryPlaceholder()} aria-label={m.gameList_chips_newCategoryPlaceholder()}>
     <button type="submit" class="primary" disabled={!newName.trim()}>{m.categories_add()}</button>
   </form>
 

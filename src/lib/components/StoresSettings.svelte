@@ -22,9 +22,7 @@
   let loading = $state(true);
   let loadError = $state<unknown>(null);
   // Per store: what it's busy with, its last error, the login in progress.
-  let busy = $state<
-    Partial<Record<StoreKind, "login" | "login-app" | "connect" | "sync" | "disconnect">>
-  >({});
+  let busy = $state<Partial<Record<StoreKind, "login" | "login-app" | "connect" | "sync" | "disconnect">>>({});
   let errors = $state<Partial<Record<StoreKind, unknown>>>({});
   let loggingIn = $state<Partial<Record<StoreKind, boolean>>>({});
   let codes = $state<Partial<Record<StoreKind, string>>>({});
@@ -45,11 +43,7 @@
       .finally(() => (loading = false));
   });
 
-  async function run(
-    store: StoreKind,
-    action: "login" | "login-app" | "connect" | "sync" | "disconnect",
-    work: () => Promise<void>,
-  ) {
+  async function run(store: StoreKind, action: "login" | "login-app" | "connect" | "sync" | "disconnect", work: () => Promise<void>) {
     busy[store] = action;
     errors[store] = undefined;
     try {
@@ -124,38 +118,17 @@
 
         <div class="actions">
           {#if account.connected}
-            <button
-              type="button"
-              disabled={busy[store] !== undefined}
-              onclick={() => run(store, "sync", () => syncStoreLibrary(store))}
-            >
+            <button type="button" disabled={busy[store] !== undefined} onclick={() => run(store, "sync", () => syncStoreLibrary(store))}>
               {busy[store] === "sync" ? m.stores_syncing() : m.stores_sync()}
             </button>
-            <button
-              type="button"
-              disabled={busy[store] !== undefined}
-              onclick={() => (confirmingDisconnect = account)}
-            >
+            <button type="button" disabled={busy[store] !== undefined} onclick={() => (confirmingDisconnect = account)}>
               {m.stores_disconnect()}
             </button>
           {:else if !loggingIn[store]}
-            <button
-              type="button"
-              class="primary"
-              disabled={busy[store] !== undefined}
-              onclick={() => loginInApp(store)}
-            >
-              {busy[store] === "login-app"
-                ? m.stores_loginWindowOpen()
-                : busy[store] === "connect"
-                  ? m.stores_connecting()
-                  : m.stores_connect()}
+            <button type="button" class="primary" disabled={busy[store] !== undefined} onclick={() => loginInApp(store)}>
+              {busy[store] === "login-app" ? m.stores_loginWindowOpen() : busy[store] === "connect" ? m.stores_connecting() : m.stores_connect()}
             </button>
-            <button
-              type="button"
-              disabled={busy[store] !== undefined}
-              onclick={() => startLogin(store)}
-            >
+            <button type="button" disabled={busy[store] !== undefined} onclick={() => startLogin(store)}>
               {m.stores_connectInBrowser()}
             </button>
           {/if}
@@ -167,12 +140,7 @@
           <ol>
             <li>
               {m.stores_loginStepOpen()}
-              <button
-                type="button"
-                class="link"
-                disabled={busy[store] === "login"}
-                onclick={() => run(store, "login", () => openStoreLogin(store))}
-              >
+              <button type="button" class="link" disabled={busy[store] === "login"} onclick={() => run(store, "login", () => openStoreLogin(store))}>
                 {busy[store] === "login" ? m.stores_loginPreparing() : m.stores_loginOpenAgain()}
               </button>
             </li>
@@ -186,12 +154,8 @@
               placeholder={loginTexts[store].placeholder()}
               aria-label={m.stores_codeLabel()}
               bind:value={codes[store]}
-            />
-            <button
-              type="submit"
-              class="primary"
-              disabled={!codes[store]?.trim() || busy[store] !== undefined}
             >
+            <button type="submit" class="primary" disabled={!codes[store]?.trim() || busy[store] !== undefined}>
               {busy[store] === "connect" ? m.stores_connecting() : m.stores_signIn()}
             </button>
             <button type="button" class="ghost" onclick={() => (loggingIn[store] = false)}>
@@ -217,9 +181,7 @@
 <ConfirmDialog
   open={confirmingDisconnect !== null}
   title={m.stores_disconnectConfirmTitle()}
-  message={confirmingDisconnect
-    ? m.stores_disconnectConfirmMessage({ store: storeName(confirmingDisconnect.store) })
-    : ""}
+  message={confirmingDisconnect ? m.stores_disconnectConfirmMessage({ store: storeName(confirmingDisconnect.store) }) : ""}
   confirmLabel={m.stores_disconnect()}
   onConfirm={() => {
     const account = confirmingDisconnect;

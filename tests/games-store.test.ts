@@ -27,11 +27,7 @@ describe("game run state", () => {
 
   it("follows a launch from start to exit", async () => {
     let finish!: () => void;
-    invoke.mockImplementation((cmd: string) =>
-      cmd === "launch_game"
-        ? new Promise<void>((resolve) => (finish = resolve))
-        : Promise.resolve([]),
-    );
+    invoke.mockImplementation((cmd: string) => (cmd === "launch_game" ? new Promise<void>((resolve) => (finish = resolve)) : Promise.resolve([])));
     const launch = launchGame("a");
     expect(state("a")).toMatchObject({ initializing: true, running: false });
 

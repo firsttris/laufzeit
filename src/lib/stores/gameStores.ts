@@ -108,10 +108,7 @@ export async function syncStoreLibrary(store: StoreKind): Promise<void> {
   await Promise.all([refreshStoreGames(), refreshStoreAccounts()]);
 }
 
-export async function getStoreInstallDefaults(
-  store: StoreKind,
-  appName: string,
-): Promise<StoreInstallDefaults> {
+export async function getStoreInstallDefaults(store: StoreKind, appName: string): Promise<StoreInstallDefaults> {
   return await invoke<StoreInstallDefaults>("get_store_install_defaults", { store, appName });
 }
 
@@ -143,11 +140,7 @@ export function dismissStoreInstallError(store: StoreKind, appName: string): voi
  * `storeInstallErrors` for the card to show — except a cancel, which is no
  * failure.
  */
-export async function installStoreGame(
-  store: StoreKind,
-  appName: string,
-  options: StoreInstallOptions,
-): Promise<Game | null> {
+export async function installStoreGame(store: StoreKind, appName: string, options: StoreInstallOptions): Promise<Game | null> {
   const key = storeGameKey(store, appName);
   setError(key, null);
   setProgress(key, 0);
@@ -164,11 +157,7 @@ export async function installStoreGame(
 }
 
 function isCancelled(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    (error as { code?: string }).code === "store_install_cancelled"
-  );
+  return typeof error === "object" && error !== null && (error as { code?: string }).code === "store_install_cancelled";
 }
 
 export async function cancelStoreInstall(store: StoreKind, appName: string): Promise<void> {

@@ -35,11 +35,7 @@ export const WINETRICKS_VERBS: WinetricksVerb[] = [
   { id: "vb6run" },
 ];
 
-export async function installWinetricksVerbs(
-  prefixPath: string,
-  runnerId: string,
-  verbs: string[],
-): Promise<string> {
+export async function installWinetricksVerbs(prefixPath: string, runnerId: string, verbs: string[]): Promise<string> {
   return await invoke<string>("install_winetricks_verbs", { prefixPath, runnerId, verbs });
 }
 

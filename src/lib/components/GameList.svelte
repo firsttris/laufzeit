@@ -89,21 +89,11 @@
     return "grid";
   }
 
-  const SORTS = [
-    "name-asc",
-    "name-desc",
-    "last-played",
-    "recently-added",
-    "playtime",
-    "runner",
-  ] as const satisfies readonly SortBy[];
-  const isSource = (value: unknown): value is Source =>
-    isOneOf("all", "local", "epic", "gog", "amazon")(value);
+  const SORTS = ["name-asc", "name-desc", "last-played", "recently-added", "playtime", "runner"] as const satisfies readonly SortBy[];
+  const isSource = (value: unknown): value is Source => isOneOf("all", "local", "epic", "gog", "amazon")(value);
   const isCollection = (value: unknown): value is Collection =>
     isOneOf("all", "installed", "favorites", "hidden")(value) ||
-    (typeof value === "string" &&
-      (value.startsWith("category:") ||
-        TEST_STATUSES.some((status) => value === `tested:${status}`)));
+    (typeof value === "string" && (value.startsWith("category:") || TEST_STATUSES.some((status) => value === `tested:${status}`)));
 
   let viewMode = $state<"grid" | "list">(loadViewMode());
   let query = $state("");
@@ -123,35 +113,21 @@
   // A category that was deleted (here or from the command line) shows all;
   // not before the categories have loaded, which would drop a kept choice.
   $effect(() => {
-    if (
-      $libraryMetaLoaded &&
-      collection.startsWith("category:") &&
-      !$libraryMeta.categories.some((c) => `category:${c.id}` === collection)
-    ) {
+    if ($libraryMetaLoaded && collection.startsWith("category:") && !$libraryMeta.categories.some((c) => `category:${c.id}` === collection)) {
       collection = "all";
     }
   });
 
   let entries = $derived(entriesOf($games, $storeGames));
-  let storesInLibrary = $derived([
-    ...new Set($storeGames.map((game) => game.store)),
-  ] as StoreKind[]);
+  let storesInLibrary = $derived([...new Set($storeGames.map((game) => game.store))] as StoreKind[]);
   let hasAnything = $derived(entries.length > 0);
   // A kept store choice stays offered while that store has no games (logged
   // out, not loaded yet), so the filter can always be switched back.
-  let sourceOptions = $derived([
-    "all",
-    "local",
-    ...new Set([...storesInLibrary, ...(source === "all" || source === "local" ? [] : [source])]),
-  ] as Source[]);
+  let sourceOptions = $derived(["all", "local", ...new Set([...storesInLibrary, ...(source === "all" || source === "local" ? [] : [source])])] as Source[]);
   let shown = $derived(libraryView(entries, { query, sortBy, source, collection }, $libraryMeta));
   let counts = $derived(collectionCounts(entries, $libraryMeta, source));
   let perSource = $derived(sourceCounts(entries, $libraryMeta));
-  let continuePlaying = $derived(
-    !query.trim() && collection === "all" && source === "all"
-      ? recentlyPlayed(entries, $libraryMeta, 8)
-      : [],
-  );
+  let continuePlaying = $derived(!query.trim() && collection === "all" && source === "all" ? recentlyPlayed(entries, $libraryMeta, 8) : []);
   let detailsEntry = $derived(entries.find((entry) => entry.key === detailsKey) ?? null);
 
   $effect(() => {
@@ -175,8 +151,7 @@
   // "/" jumps to the search, as on many sites; not while typing elsewhere.
   function handleKeydown(event: KeyboardEvent) {
     const target = event.target as HTMLElement | null;
-    const typing =
-      target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']") != null;
+    const typing = target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']") != null;
     if (event.key === "/" && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       searchInput?.focus();
@@ -231,12 +206,7 @@
 
   // `steamClosed`: the user confirmed in the Flatpak that Steam is closed, so
   // the backend writes the change without quitting Steam (`close_steam_first`).
-  async function runSteamAction(
-    game: Game,
-    action: SteamAction,
-    shutdownSteam = false,
-    steamClosed = false,
-  ) {
+  async function runSteamAction(game: Game, action: SteamAction, shutdownSteam = false, steamClosed = false) {
     steamConfirm = null;
     notify(
       shutdownSteam && !steamClosed
@@ -247,10 +217,7 @@
       "busy",
     );
     try {
-      const result =
-        action === "export"
-          ? await exportToSteam(game.id, shutdownSteam)
-          : await removeFromSteam(game.id, shutdownSteam);
+      const result = action === "export" ? await exportToSteam(game.id, shutdownSteam) : await removeFromSteam(game.id, shutdownSteam);
       if (result.status === "steam_running" || result.status === "close_steam_first") {
         steamNotice = null;
         steamConfirm = { game, action, closeFirst: result.status === "close_steam_first" };
@@ -286,9 +253,7 @@
     if ($steamGameIds.has(game.id)) {
       runSteamAction(game, "remove-game");
     } else {
-      removeOrUninstall(game).catch((e) =>
-        notify(m.gameList_steam_removeFailed({ name: game.name, error: backendError(e) }), "error"),
-      );
+      removeOrUninstall(game).catch((e) => notify(m.gameList_steam_removeFailed({ name: game.name, error: backendError(e) }), "error"));
     }
   }
 </script>
@@ -363,13 +328,7 @@
   {@const isCollapsed = collapsed.includes(id)}
   <section class="section">
     <h2 class="section-title">
-      <button
-        type="button"
-        class="section-toggle"
-        aria-expanded={!isCollapsed}
-        title={m.gameList_section_toggle()}
-        onclick={() => toggleSection(id)}
-      >
+      <button type="button" class="section-toggle" aria-expanded={!isCollapsed} title={m.gameList_section_toggle()} onclick={() => toggleSection(id)}>
         <span class="chevron" class:collapsed={isCollapsed} aria-hidden="true">▾</span>
         {title}
         <span class="count">{list.length}</span>
@@ -389,7 +348,7 @@
       placeholder={m.gameList_toolbar_searchShortcut()}
       bind:value={query}
       aria-label={m.gameList_toolbar_searchLabel()}
-    />
+    >
 
     <select bind:value={sortBy} aria-label={m.gameList_toolbar_sortLabel()}>
       <option value="name-asc">{m.gameList_toolbar_sortNameAsc()}</option>
@@ -404,14 +363,7 @@
       {#if viewMode === "grid"}
         <label class="size" title={m.gameList_toolbar_cardSize()}>
           <span class="size-icon small" aria-hidden="true">▪</span>
-          <input
-            type="range"
-            min="130"
-            max="260"
-            step="10"
-            bind:value={cardSize}
-            aria-label={m.gameList_toolbar_cardSize()}
-          />
+          <input type="range" min="130" max="260" step="10" bind:value={cardSize} aria-label={m.gameList_toolbar_cardSize()}>
           <span class="size-icon" aria-hidden="true">■</span>
         </label>
       {/if}
@@ -442,18 +394,8 @@
   {#if storesInLibrary.length > 0 || source !== "all"}
     <div class="sources" role="group" aria-label={m.gameList_sources_label()}>
       {#each sourceOptions as option (option)}
-        <button
-          type="button"
-          class="source-chip"
-          class:active={source === option}
-          aria-pressed={source === option}
-          onclick={() => (source = option)}
-        >
-          {option === "all"
-            ? m.gameList_sources_all()
-            : option === "local"
-              ? m.gameList_sources_local()
-              : storeName(option)}
+        <button type="button" class="source-chip" class:active={source === option} aria-pressed={source === option} onclick={() => (source = option)}>
+          {option === "all" ? m.gameList_sources_all() : option === "local" ? m.gameList_sources_local() : storeName(option)}
           <span class="count">{perSource[option] ?? 0}</span>
         </button>
       {/each}
@@ -514,14 +456,7 @@
   <div class="notice {steamNotice.kind}" role="status">{steamNotice.text}</div>
 {/if}
 
-<GameDetails
-  entry={detailsEntry}
-  onClose={() => (detailsKey = null)}
-  {onEdit}
-  {onEditArtwork}
-  {onInstallStoreGame}
-  {onShowPrefix}
-/>
+<GameDetails entry={detailsEntry} onClose={() => (detailsKey = null)} {onEdit} {onEditArtwork} {onInstallStoreGame} {onShowPrefix} />
 
 <NotesDialog
   game={showingNotes}
@@ -534,9 +469,7 @@
 
 <ConfirmDialog
   open={steamConfirm !== null}
-  title={steamConfirm?.closeFirst
-    ? m.gameList_steam_closeFirstTitle()
-    : m.gameList_steam_confirmTitle()}
+  title={steamConfirm?.closeFirst ? m.gameList_steam_closeFirstTitle() : m.gameList_steam_confirmTitle()}
   message={steamConfirm?.closeFirst
     ? m.gameList_steam_closeFirstMessage({
         action:
@@ -552,12 +485,8 @@
               : m.gameList_steam_confirmActionRemove({ name: steamConfirm.game.name }),
         })
       : ""}
-  confirmLabel={steamConfirm?.closeFirst
-    ? m.gameList_steam_closeFirstButton()
-    : m.gameList_steam_confirmButton()}
-  onConfirm={() =>
-    steamConfirm &&
-    runSteamAction(steamConfirm.game, steamConfirm.action, true, steamConfirm.closeFirst)}
+  confirmLabel={steamConfirm?.closeFirst ? m.gameList_steam_closeFirstButton() : m.gameList_steam_confirmButton()}
+  onConfirm={() => steamConfirm && runSteamAction(steamConfirm.game, steamConfirm.action, true, steamConfirm.closeFirst)}
   onCancel={() => (steamConfirm = null)}
 />
 

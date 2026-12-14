@@ -57,19 +57,13 @@
   }}
 >
   <div class="cover-wrap">
-    <button
-      type="button"
-      class="cover-hit"
-      aria-label={m.details_openFor({ name: game.name })}
-      title={game.name}
-      onclick={onOpenDetails}
-    ></button>
+    <button type="button" class="cover-hit" aria-label={m.details_openFor({ name: game.name })} title={game.name} onclick={onOpenDetails}></button>
     {#if item.coverSrc}
-      <img class="cover" src={item.coverSrc} alt="" loading="lazy" decoding="async" />
+      <img class="cover" src={item.coverSrc} alt="" loading="lazy" decoding="async">
     {:else}
       <div class="cover placeholder">
         {#if game.icon}
-          <img class="icon" src={exeIconUrl(game)} alt="" />
+          <img class="icon" src={exeIconUrl(game)} alt="">
         {:else}
           <GameFallbackIcon class="icon fallback" />
         {/if}
@@ -98,7 +92,9 @@
         {onRemoveFromSteam}
         onShowNotes={game.notes ? onShowNotes : undefined}
       >
-        {#snippet trigger()}⋮{/snippet}
+        {#snippet trigger()}
+          ⋮
+        {/snippet}
       </GameActionsMenu>
     </div>
 
@@ -121,28 +117,12 @@
           class:running={runState?.running}
           onclick={() => (runState?.running ? killGame(game.id) : launchGame(game.id))}
           disabled={runState?.initializing}
-          aria-label={runState?.running
-            ? m.gameCard_playKill()
-            : runState?.initializing
-              ? m.gameCard_playInitializing()
-              : m.gameCard_playStart()}
-          title={runState?.running
-            ? m.gameCard_playKill()
-            : runState?.initializing
-              ? m.gameCard_playInitializing()
-              : m.gameCard_playStart()}
+          aria-label={runState?.running ? m.gameCard_playKill() : runState?.initializing ? m.gameCard_playInitializing() : m.gameCard_playStart()}
+          title={runState?.running ? m.gameCard_playKill() : runState?.initializing ? m.gameCard_playInitializing() : m.gameCard_playStart()}
         >
           {#if runState?.initializing}
             <svg class="play-icon spin" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <circle
-                cx="10"
-                cy="10"
-                r="7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-dasharray="24 20"
-              />
+              <circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="24 20" />
             </svg>
           {:else if runState?.running}
             <svg class="play-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -236,8 +216,7 @@
   }
 
   .status-badge.init {
-    background: linear-gradient(rgba(91, 140, 255, 0.18), rgba(91, 140, 255, 0.18))
-      rgba(15, 16, 20, 0.75);
+    background: linear-gradient(rgba(91, 140, 255, 0.18), rgba(91, 140, 255, 0.18)) rgba(15, 16, 20, 0.75);
     color: var(--accent);
     border: 1px solid rgba(91, 140, 255, 0.4);
   }
@@ -274,13 +253,7 @@
     flex-direction: column;
     gap: 0.3em;
     padding: 2.6em 0.65em 0.65em;
-    background: linear-gradient(
-      to top,
-      rgba(8, 9, 12, 0.95) 0%,
-      rgba(8, 9, 12, 0.86) 35%,
-      rgba(8, 9, 12, 0.5) 65%,
-      rgba(8, 9, 12, 0) 100%
-    );
+    background: linear-gradient(to top, rgba(8, 9, 12, 0.95) 0%, rgba(8, 9, 12, 0.86) 35%, rgba(8, 9, 12, 0.5) 65%, rgba(8, 9, 12, 0) 100%);
   }
 
   h3 {

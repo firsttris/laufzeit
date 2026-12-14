@@ -21,13 +21,7 @@ const GAMES = [
   ["pixel-garden", "Pixel Garden", "wine-10.12-staging-amd64", ["#1f3d1a", "#9be564"]],
   ["frostbound", "Frostbound Tactics", "GE-Proton9-27", ["#1c2b3a", "#cfe8ff"]],
   ["moonlit", "Moonlit Caravan", "GE-Proton10-4", ["#251a3d", "#f0d58a"], ["epic", "Cardamom"]],
-  [
-    "verdant",
-    "Echoes of Verdant",
-    "wine-10.12-staging-amd64",
-    ["#123524", "#7fd1ae"],
-    ["gog", "1427"],
-  ],
+  ["verdant", "Echoes of Verdant", "wine-10.12-staging-amd64", ["#123524", "#7fd1ae"], ["gog", "1427"]],
   ["rustwood", "Rustwood Rally", "GE-Proton10-1", ["#3b1d0f", "#ff8c42"]],
 ];
 
@@ -199,10 +193,7 @@ const releases = {
     release("proton-ge", "GE-Proton10-3", "2026-04-12", 498),
     release("proton-ge", "GE-Proton10-1", "2026-03-01", 495),
   ],
-  "wine-kron4ek": [
-    release("wine-kron4ek", "wine-10.12-staging-amd64", "2026-06-01", 96),
-    release("wine-kron4ek", "wine-10.11-amd64", "2026-05-15", 92),
-  ],
+  "wine-kron4ek": [release("wine-kron4ek", "wine-10.12-staging-amd64", "2026-06-01", 96), release("wine-kron4ek", "wine-10.11-amd64", "2026-05-15", 92)],
   "proton-cachyos": [],
 };
 
@@ -348,7 +339,7 @@ export function installDemo(data) {
     const id = nextCallback++;
     callbacks.set(id, (payload) => {
       if (once) callbacks.delete(id);
-      return callback && callback(payload);
+      return callback?.(payload);
     });
     return id;
   }
@@ -382,11 +373,7 @@ export function installDemo(data) {
       case "get_game_icon":
         return null;
       case "get_compatibility":
-        return Object.fromEntries(
-          (args.keys ?? [])
-            .filter((k) => k in data.compatibility)
-            .map((k) => [k, data.compatibility[k]]),
-        );
+        return Object.fromEntries((args.keys ?? []).filter((k) => k in data.compatibility).map((k) => [k, data.compatibility[k]]));
       case "list_runner_releases":
         return data.releases[args.source] ?? [];
       case "get_store_install_defaults":
@@ -408,10 +395,7 @@ export function installDemo(data) {
     runCallback: (id, payload) => callbacks.get(id)?.(payload),
     callbacks,
     // The asset protocol: the screenshot server serves the demo artwork under /demo/artwork/.
-    convertFileSrc: (path) =>
-      path.startsWith("/demo/")
-        ? path
-        : `/demo/artwork/${encodeURIComponent(path.split("/").pop())}`,
+    convertFileSrc: (path) => (path.startsWith("/demo/") ? path : `/demo/artwork/${encodeURIComponent(path.split("/").pop())}`),
     metadata: {
       currentWindow: { label: "main" },
       currentWebview: { windowLabel: "main", label: "main" },
@@ -422,14 +406,14 @@ export function installDemo(data) {
   };
 }
 
-const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escapeXml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Splits a title into lines of about `width` characters. */
 function lines(title, width) {
   const out = [];
   for (const word of title.split(" ")) {
     const last = out.at(-1);
-    if (last && (last + " " + word).length <= width) out[out.length - 1] = `${last} ${word}`;
+    if (last && `${last} ${word}`.length <= width) out[out.length - 1] = `${last} ${word}`;
     else out.push(word);
   }
   return out;
@@ -459,7 +443,7 @@ export function coverSvg({ name, colors: [dark, light] }) {
   const text = titleLines
     .map(
       (line, i) =>
-        `<text x="300" y="${270 + i * 58 - (titleLines.length - 1) * 29}" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-weight="700" font-size="48" letter-spacing="2" fill="#fff">${escape(line)}</text>`,
+        `<text x="300" y="${270 + i * 58 - (titleLines.length - 1) * 29}" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-weight="700" font-size="48" letter-spacing="2" fill="#fff">${escapeXml(line)}</text>`,
     )
     .join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">

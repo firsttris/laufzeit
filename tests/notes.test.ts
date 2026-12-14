@@ -19,10 +19,7 @@ describe("parseNotes", () => {
       { kind: "heading", text: "Fixes" },
       {
         kind: "list",
-        items: [
-          "WINEDLLOVERRIDES=amd_ags_x64=n (sonst „Steam must be running“)",
-          "vcrun2022 installiert",
-        ],
+        items: ["WINEDLLOVERRIDES=amd_ags_x64=n (sonst „Steam must be running“)", "vcrun2022 installiert"],
       },
       { kind: "heading", text: "Hinweise" },
       { kind: "list", items: ["Netz war gesperrt"] },

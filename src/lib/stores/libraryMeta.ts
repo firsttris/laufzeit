@@ -1,13 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { get, writable } from "svelte/store";
-import type {
-  Compatibility,
-  Game,
-  LibraryConfig,
-  StoreGame,
-  TestResult,
-  TestStatus,
-} from "#lib/types.ts";
+import type { Compatibility, Game, LibraryConfig, StoreGame, TestResult, TestStatus } from "#lib/types.ts";
 import { storeGameKey } from "#lib/stores/gameStores.ts";
 
 // How the library is organized (categories, favorites, hidden games),
@@ -51,8 +44,7 @@ async function change(command: string, args: Record<string, unknown>): Promise<v
   loaded(await invoke<LibraryConfig>(command, args));
 }
 
-export const setFavorite = (key: string, favorite: boolean) =>
-  change("set_favorite", { key, favorite });
+export const setFavorite = (key: string, favorite: boolean) => change("set_favorite", { key, favorite });
 
 export const setHidden = (key: string, hidden: boolean) => change("set_hidden", { key, hidden });
 
@@ -63,14 +55,12 @@ export const renameCategory = (id: string, name: string) => change("rename_categ
 export const deleteCategory = (id: string) => change("delete_category", { id });
 
 /** Adds the game to one category, or takes it out. */
-export const setInCategory = (id: string, key: string, member: boolean) =>
-  change("set_in_category", { id, key, member });
+export const setInCategory = (id: string, key: string, member: boolean) => change("set_in_category", { id, key, member });
 
 export const TEST_STATUSES: TestStatus[] = ["works", "issues", "broken"];
 
 /** Notes how a library game ran when tested; `null` takes the result away. */
-export const setTestStatus = (gameId: string, status: TestStatus | null, note = "") =>
-  change("set_test_status", { gameId, status, note });
+export const setTestStatus = (gameId: string, status: TestStatus | null, note = "") => change("set_test_status", { gameId, status, note });
 
 export interface GameTest {
   result: TestResult;
@@ -82,8 +72,7 @@ export interface GameTest {
 export function testOf(meta: LibraryConfig, key: string, game?: Game): GameTest | null {
   const result = meta.tested[key];
   if (!result) return null;
-  const current =
-    !!game && result.runner_id === game.runner_id && result.exe_path === game.exe_path;
+  const current = !!game && result.runner_id === game.runner_id && result.exe_path === game.exe_path;
   return { result, current };
 }
 
@@ -114,7 +103,7 @@ export async function refreshCompatibility(keys: string[]): Promise<void> {
   const known = get(compatibility);
   const missing = keys.filter((key) => !(key in known) && !asked.has(key));
   if (missing.length === 0) return;
-  missing.forEach((key) => asked.add(key));
+  for (const key of missing) asked.add(key);
   const lookUp = async (protondb: boolean) => {
     const found = await invoke<Record<string, Compatibility>>("get_compatibility", {
       keys: missing,
@@ -126,7 +115,7 @@ export async function refreshCompatibility(keys: string[]): Promise<void> {
     await lookUp(false);
   } catch {
     // Offline and nothing cached: no badges, and asked again next time.
-    missing.forEach((key) => asked.delete(key));
+    for (const key of missing) asked.delete(key);
     return;
   }
   // Without ProtonDB (offline), the umu badges stay.

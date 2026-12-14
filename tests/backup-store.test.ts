@@ -75,8 +75,6 @@ describe("backups", () => {
   });
 
   it("get a dated default name", () => {
-    expect(backup.defaultBackupName(new Date(2026, 9, 8))).toBe(
-      "laufzeit-backup-2026-10-08.tar.gz",
-    );
+    expect(backup.defaultBackupName(new Date(2026, 9, 8))).toBe("laufzeit-backup-2026-10-08.tar.gz");
   });
 });

@@ -19,9 +19,11 @@ describe("prettifyExeName", () => {
 
 describe("env vars", () => {
   it("parses one KEY=value per line", () => {
-    expect(
-      parseEnvVars("DXVK_HUD=fps\n\n  WINEDLLOVERRIDES = d3d11=n,b \nnot a var\n=nokey\nEMPTY="),
-    ).toEqual({ DXVK_HUD: "fps", WINEDLLOVERRIDES: "d3d11=n,b", EMPTY: "" });
+    expect(parseEnvVars("DXVK_HUD=fps\n\n  WINEDLLOVERRIDES = d3d11=n,b \nnot a var\n=nokey\nEMPTY=")).toEqual({
+      DXVK_HUD: "fps",
+      WINEDLLOVERRIDES: "d3d11=n,b",
+      EMPTY: "",
+    });
   });
 
   it("round-trips through the text form", () => {
@@ -40,9 +42,7 @@ describe("override folding", () => {
   it("treats two disabled blocks as the same whatever their values", () => {
     const gamescope = { enabled: false, width: 1920, fullscreen: true };
     expect(sameBlock(gamescope, { enabled: false, width: 1280, fullscreen: false })).toBe(true);
-    expect(
-      sameBlock({ ...gamescope, enabled: true }, { enabled: true, width: 1280, fullscreen: true }),
-    ).toBe(false);
+    expect(sameBlock({ ...gamescope, enabled: true }, { enabled: true, width: 1280, fullscreen: true })).toBe(false);
     expect(sameBlock({ ...gamescope, enabled: true }, { ...gamescope, enabled: true })).toBe(true);
   });
 });
@@ -50,10 +50,13 @@ describe("override folding", () => {
 describe("loadAll", () => {
   it("waits for every load and rejects with the first failure", async () => {
     let finished = false;
-    const slow = new Promise((resolve) => setTimeout(() => resolve((finished = true)), 10));
-    await expect(loadAll(Promise.reject("first"), slow, Promise.reject("second"))).rejects.toBe(
-      "first",
+    const slow = new Promise((resolve) =>
+      setTimeout(() => {
+        finished = true;
+        resolve(true);
+      }, 10),
     );
+    await expect(loadAll(Promise.reject("first"), slow, Promise.reject("second"))).rejects.toBe("first");
     expect(finished).toBe(true);
     await expect(loadAll(Promise.resolve(1))).resolves.toBeUndefined();
   });
@@ -62,20 +65,14 @@ describe("loadAll", () => {
 describe("backendError", () => {
   it("renders structured errors in the current language", () => {
     setLocale("en");
-    expect(backendError({ code: "prefix_in_use", game_name: "Doom" })).toBe(
-      "“Doom” is still running in this prefix. Close the game first.",
-    );
+    expect(backendError({ code: "prefix_in_use", game_name: "Doom" })).toBe("“Doom” is still running in this prefix. Close the game first.");
     setLocale("de");
-    expect(backendError({ code: "prefix_in_use", game_name: "Doom" })).toBe(
-      "„Doom“ läuft noch in diesem Prefix. Beende das Spiel zuerst.",
-    );
+    expect(backendError({ code: "prefix_in_use", game_name: "Doom" })).toBe("„Doom“ läuft noch in diesem Prefix. Beende das Spiel zuerst.");
   });
 
   it("passes plain strings through and shows unknown codes as data", () => {
     expect(backendError("Could not read X")).toBe("Could not read X");
-    expect(backendError({ code: "from_a_newer_backend", x: 1 })).toBe(
-      '{"code":"from_a_newer_backend","x":1}',
-    );
+    expect(backendError({ code: "from_a_newer_backend", x: 1 })).toBe('{"code":"from_a_newer_backend","x":1}');
     expect(backendError(null)).toBe("");
     expect(backendError(undefined)).toBe("");
   });

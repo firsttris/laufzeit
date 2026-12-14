@@ -1,11 +1,7 @@
 <script lang="ts">
   import * as m from "#lib/paraglide/messages.js";
   import { onMount } from "svelte";
-  import {
-    directXLayers,
-    refreshDirectXLayers,
-    updateDirectXLayers,
-  } from "#lib/stores/directxLayers.ts";
+  import { directXLayers, refreshDirectXLayers, updateDirectXLayers } from "#lib/stores/directxLayers.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
   let updating = $state(false);
@@ -39,9 +35,7 @@
     {#each $directXLayers as layer (layer.label)}
       <span class="status">
         {layer.label}
-        {layer.installed
-          ? (layer.version ?? m.directXLayers_installed())
-          : m.directXLayers_notInstalled()}
+        {layer.installed ? (layer.version ?? m.directXLayers_installed()) : m.directXLayers_notInstalled()}
       </span>
     {/each}
   </summary>
