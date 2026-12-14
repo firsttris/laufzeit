@@ -1,4 +1,4 @@
-# Builds docs/ with MkDocs Material and publishes it on GitHub Pages:
+# Builds docs/ with Zensical and publishes it on GitHub Pages:
 # https://firsttris.github.io/laufzeit/
 # Needs, once: Settings → Pages → Source "GitHub Actions" (configure-pages
 # with enablement tries to switch that on by itself on the first run).
@@ -10,6 +10,7 @@ on:
     paths:
       - "docs/**"
       - "mkdocs.yml"
+      - "overrides/**"
       - "requirements-docs.txt"
       - ".github/workflows/docs.yml"
   pull_request:
@@ -17,6 +18,7 @@ on:
     paths:
       - "docs/**"
       - "mkdocs.yml"
+      - "overrides/**"
       - "requirements-docs.txt"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
@@ -34,8 +36,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0 # git-revision-date needs the history
       - uses: actions/setup-python@v7
         with:
           python-version: "3.15"
@@ -43,7 +43,14 @@ jobs:
           cache-dependency-path: requirements-docs.txt
       - run: pip install -r requirements-docs.txt
       # --strict fails on broken links and anchors, so a pull request shows them
-      - run: mkdocs build --strict
+      - run: zensical build --strict
+      # Search engines and link previews (overrides/main.html): Open Graph on every page, structured
+      # data on the home page, noindex only on the 404 page
+      - run: test -z "$(grep -L 'property="og:image"' site/*.html)"
+      - run: grep -q 'application/ld+json' site/index.html
+      - run: test "$(grep -l 'name="robots" content="noindex"' site/*.html)" = "site/404.html"
+      # Privacy: fonts come from the site itself (privacy plugin), not from Google Fonts
+      - run: "! grep -rlE '//fonts\\.(googleapis|gstatic)\\.com' site --include='*.html'"
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:

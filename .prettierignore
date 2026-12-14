@@ -17,3 +17,7 @@ bun.lock
 project.inlang/cache/
 project.inlang/.meta.json
 src/lib/bindings/
+# Jinja templates for the docs theme, which Prettier cannot parse.
+overrides/
+# Zensical build cache
+.cache/

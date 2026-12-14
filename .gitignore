@@ -22,3 +22,6 @@ vite.config.ts.timestamp-*
 /flatpak/spike/build-dir
 /flatpak/spike/repo
 **/project.inlang/cache/
+
+# Zensical build cache (zensical build / serve)
+/.cache

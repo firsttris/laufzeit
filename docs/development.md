@@ -247,6 +247,18 @@ change to the look, run *Actions → Screenshots → Run workflow*: it takes the
 official Playwright image, so fonts and rendering are the same every time, and commits the ones
 that changed.
 
+The README's picture (`docs/hero.png`) and the preview shown when a link to the website is shared
+(`docs/social-preview.png`) lay these screenshots next to the app's name and claim. After new
+screenshots, draw them again with `bun scripts/hero/render.mjs` (`scripts/hero/card.html` is the
+layout).
+
+### Icon
+
+`src-tauri/icons/icon.svg` is the app icon; every other size (PNG, `.ico`, `.icns`) is made from it with
+`bunx tauri icon src-tauri/icons/icon.svg -o src-tauri/icons` (then delete the `android/` and `ios/`
+folders it adds). The website uses the SVG itself (`docs/assets/icon.svg`), and `static/favicon.png`
+and `docs/assets/favicon.png` are 64 px renderings of it.
+
 ## Flatpak
 
 Laufzeit is also built as a Flatpak, `io.github.firsttris.Laufzeit`, on the GNOME 51 runtime.
@@ -339,10 +351,12 @@ The AppImage is published as `laufzeit_<version>_amd64.AppImage` (up to 0.1.10 a
 ## Documentation website
 
 These pages are published at [firsttris.github.io/laufzeit](https://firsttris.github.io/laufzeit/),
-built from `docs/` with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/). The
-navigation and theme are in `mkdocs.yml`.
+built from `docs/` with [Zensical](https://zensical.org/), the successor of MkDocs Material, which
+reads `mkdocs.yml` as it is. The navigation and theme are in `mkdocs.yml`; the home page
+(`docs/index.md`) is a tour in pictures with its own styles (`docs/assets/stylesheets/home.css`), and
+`overrides/main.html` adds what search engines and link previews read (Open Graph, structured data).
 
-`.github/workflows/docs.yml` builds the site with `mkdocs build --strict` for every pull request that
+`.github/workflows/docs.yml` builds the site with `zensical build --strict` for every pull request that
 changes the docs, which fails on broken links and anchors, and publishes it to GitHub Pages on every
 push to `main`. Changes to the docs alone don't run the main CI.
 
@@ -351,7 +365,7 @@ To preview the site locally:
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-docs.txt
-mkdocs serve   # http://127.0.0.1:8000, reloads on every change
+zensical serve   # http://127.0.0.1:8000, reloads on every change
 ```
 
 Links between pages stay plain relative Markdown links (`user-guide.md#artwork`), so the docs read the
