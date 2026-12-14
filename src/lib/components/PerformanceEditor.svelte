@@ -17,11 +17,7 @@
     overrides?: OverrideHooks<keyof PerformanceConfig>;
   } = $props();
 
-  const ROWS: { key: keyof PerformanceConfig }[] = [
-    { key: "gamemode_enabled" },
-    { key: "power_profile_enabled" },
-    { key: "inhibit_sleep_enabled" },
-  ];
+  const ROWS: { key: keyof PerformanceConfig }[] = [{ key: "gamemode_enabled" }, { key: "power_profile_enabled" }, { key: "inhibit_sleep_enabled" }];
 </script>
 
 <div class="list">

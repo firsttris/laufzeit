@@ -66,29 +66,11 @@
 
 {#if open}
   <!-- Only a click on the backdrop itself closes, not one inside the panel. -->
-  <div
-    class="backdrop"
-    onclick={(e) => e.target === e.currentTarget && close()}
-    role="presentation"
-  >
-    <div
-      bind:this={panel}
-      class="panel"
-      class:wide
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      tabindex="-1"
-    >
+  <div class="backdrop" onclick={(e) => e.target === e.currentTarget && close()} role="presentation">
+    <div bind:this={panel} class="panel" class:wide role="dialog" aria-modal="true" aria-labelledby={titleId} tabindex="-1">
       <header>
         <h2 id={titleId}>{title}</h2>
-        <button
-          type="button"
-          class="ghost"
-          onclick={close}
-          disabled={!closable}
-          aria-label={m.common_close()}>✕</button
-        >
+        <button type="button" class="ghost" onclick={close} disabled={!closable} aria-label={m.common_close()}>✕</button>
       </header>
       <div class="body">
         {@render children()}

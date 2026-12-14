@@ -9,9 +9,7 @@
   // Opens to the right of the icon, unless that would run past the
   // window's edge, as for an icon in the right column of a wide page.
   // Measured once, as it opens (before it could be flipped).
-  const flip = $derived(
-    !!popup && popup.getBoundingClientRect().right > document.documentElement.clientWidth - 8,
-  );
+  const flip = $derived(!!popup && popup.getBoundingClientRect().right > document.documentElement.clientWidth - 8);
 
   function toggle() {
     open = !open;
@@ -29,22 +27,10 @@
 </script>
 
 <!-- Only listening while open: a settings page has dozens of these. -->
-<svelte:window
-  onclick={open ? handleWindowClick : undefined}
-  onkeydown={open ? handleKeydown : undefined}
-/>
+<svelte:window onclick={open ? handleWindowClick : undefined} onkeydown={open ? handleKeydown : undefined} />
 
 <span class="info-wrap" bind:this={root}>
-  <button
-    type="button"
-    class="info-icon"
-    class:active={open}
-    onclick={toggle}
-    aria-expanded={open}
-    aria-label={m.common_moreInfo()}
-  >
-    ⓘ
-  </button>
+  <button type="button" class="info-icon" class:active={open} onclick={toggle} aria-expanded={open} aria-label={m.common_moreInfo()}>ⓘ</button>
   {#if open}
     <div class="info-popup" class:flip role="tooltip" bind:this={popup}>{text}</div>
   {/if}

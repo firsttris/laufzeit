@@ -5,12 +5,9 @@ import { TEST_STATUSES, gameKey, storeEntryKey, testOf } from "#lib/stores/libra
 // toolbar's choices, sorted, and split into the installed ones and the
 // stores' ones still to install. Kept free of Svelte so it can be tested.
 
-export type Entry =
-  | { kind: "game"; key: string; name: string; game: Game }
-  | { kind: "store"; key: string; name: string; storeGame: StoreGame };
+export type Entry = { kind: "game"; key: string; name: string; game: Game } | { kind: "store"; key: string; name: string; storeGame: StoreGame };
 
-export type SortBy =
-  "name-asc" | "name-desc" | "last-played" | "recently-added" | "playtime" | "runner";
+export type SortBy = "name-asc" | "name-desc" | "last-played" | "recently-added" | "playtime" | "runner";
 
 export type Source = "all" | "local" | StoreKind;
 
@@ -19,8 +16,7 @@ export type Source = "all" | "local" | StoreKind;
  * test found to work, have issues or be broken (`tested:<status>`), or the
  * hidden ones.
  */
-export type Collection =
-  "all" | "installed" | "favorites" | "hidden" | `category:${string}` | `tested:${TestStatus}`;
+export type Collection = "all" | "installed" | "favorites" | "hidden" | `category:${string}` | `tested:${TestStatus}`;
 
 export interface ViewOptions {
   query: string;
@@ -81,8 +77,7 @@ export function sortEntries(list: Entry[], sortBy: SortBy, meta: LibraryConfig):
   const byName = (a: Entry, b: Entry) => a.name.localeCompare(b.name);
   const activity = (entry: Entry) => meta.activity[entry.key];
   // Newest or most first; games without the value last, by name.
-  const descending = (value: (entry: Entry) => number | null | undefined) => (a: Entry, b: Entry) =>
-    (value(b) ?? -1) - (value(a) ?? -1) || byName(a, b);
+  const descending = (value: (entry: Entry) => number | null | undefined) => (a: Entry, b: Entry) => (value(b) ?? -1) - (value(a) ?? -1) || byName(a, b);
   // Not-installed games have no runner yet: last when sorting by runner.
   const runnerOf = (entry: Entry) => (entry.kind === "game" ? entry.game.runner_id : "￿");
   const sorted = [...list];
@@ -107,11 +102,7 @@ export interface LibraryView {
   available: Entry[];
 }
 
-export function libraryView(
-  entries: Entry[],
-  options: ViewOptions,
-  meta: LibraryConfig,
-): LibraryView {
+export function libraryView(entries: Entry[], options: ViewOptions, meta: LibraryConfig): LibraryView {
   const query = searchText(options.query);
   const shown = entries.filter(
     (entry) =>
@@ -127,11 +118,7 @@ export function libraryView(
 }
 
 /** How many games each chip of the toolbar would show, before the search. */
-export function collectionCounts(
-  entries: Entry[],
-  meta: LibraryConfig,
-  source: Source,
-): Record<Collection, number> {
+export function collectionCounts(entries: Entry[], meta: LibraryConfig, source: Source): Record<Collection, number> {
   const counts: Record<string, number> = {};
   const collections: Collection[] = [
     "all",
@@ -162,11 +149,7 @@ export function sourceCounts(entries: Entry[], meta: LibraryConfig): Record<stri
 /** The installed games played most recently, newest first, for "Weiterspielen". */
 export function recentlyPlayed(entries: Entry[], meta: LibraryConfig, limit: number): Entry[] {
   return entries
-    .filter(
-      (e) => e.kind === "game" && meta.activity[e.key]?.last_played && !meta.hidden.includes(e.key),
-    )
-    .sort(
-      (a, b) => (meta.activity[b.key]?.last_played ?? 0) - (meta.activity[a.key]?.last_played ?? 0),
-    )
+    .filter((e) => e.kind === "game" && meta.activity[e.key]?.last_played && !meta.hidden.includes(e.key))
+    .sort((a, b) => (meta.activity[b.key]?.last_played ?? 0) - (meta.activity[a.key]?.last_played ?? 0))
     .slice(0, limit);
 }

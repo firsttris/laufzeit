@@ -3,12 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), convertFileSrc: (p: string) => p }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
-const { entriesOf, libraryView, collectionCounts, sourceCounts, recentlyPlayed, searchText } =
-  await import("#lib/libraryView.ts");
+const { entriesOf, libraryView, collectionCounts, sourceCounts, recentlyPlayed, searchText } = await import("#lib/libraryView.ts");
 import type { Game, LibraryConfig, StoreGame } from "#lib/types.ts";
 
-const game = (id: string, name: string, extra: Partial<Game> = {}) =>
-  ({ id, name, runner_id: "wine", store: null, ...extra }) as Game;
+const game = (id: string, name: string, extra: Partial<Game> = {}) => ({ id, name, runner_id: "wine", store: null, ...extra }) as Game;
 const storeGame = (app: string, title: string, gameId: string | null = null): StoreGame => ({
   store: "epic",
   app_name: app,
@@ -17,15 +15,8 @@ const storeGame = (app: string, title: string, gameId: string | null = null): St
   game_id: gameId,
 });
 
-const games = [
-  game("a", "Quake"),
-  game("b", "Doom", { store: { store: "epic", app_name: "doom" } as Game["store"] }),
-];
-const store = [
-  storeGame("doom", "Doom", "b"),
-  storeGame("pokemon", "Pokémon: Blue"),
-  storeGame("free", "Giveaway"),
-];
+const games = [game("a", "Quake"), game("b", "Doom", { store: { store: "epic", app_name: "doom" } as Game["store"] })];
+const store = [storeGame("doom", "Doom", "b"), storeGame("pokemon", "Pokémon: Blue"), storeGame("free", "Giveaway")];
 
 const meta: LibraryConfig = {
   categories: [{ id: "k", name: "Kinder", games: ["epic:pokemon", "a"] }],
@@ -39,11 +30,7 @@ const meta: LibraryConfig = {
 };
 
 const view = (options: Partial<Parameters<typeof libraryView>[1]>) =>
-  libraryView(
-    entriesOf(games, store),
-    { query: "", sortBy: "name-asc", source: "all", collection: "all", ...options },
-    meta,
-  );
+  libraryView(entriesOf(games, store), { query: "", sortBy: "name-asc", source: "all", collection: "all", ...options }, meta);
 const names = (entries: { name: string }[]) => entries.map((e) => e.name);
 
 describe("the library view", () => {
@@ -62,10 +49,7 @@ describe("the library view", () => {
   it("filters by favorites, category, source and an accent-blind search", () => {
     expect(names(view({ collection: "favorites" }).installed)).toEqual(["Doom"]);
     const kids = view({ collection: "category:k" });
-    expect([...names(kids.installed), ...names(kids.available)]).toEqual([
-      "Quake",
-      "Pokémon: Blue",
-    ]);
+    expect([...names(kids.installed), ...names(kids.available)]).toEqual(["Quake", "Pokémon: Blue"]);
     expect(names(view({ source: "local" }).installed)).toEqual(["Quake"]);
     const installedEpic = view({ source: "epic", collection: "installed" });
     expect(names(installedEpic.installed)).toEqual(["Doom"]);
@@ -117,10 +101,7 @@ describe("the library view", () => {
     games[1] = { ...games[1], exe_path: "/d.exe" };
     const entries = entriesOf(games, store);
     const shown = (collection: Parameters<typeof libraryView>[1]["collection"]) =>
-      names(
-        libraryView(entries, { query: "", sortBy: "name-asc", source: "all", collection }, tested)
-          .installed,
-      );
+      names(libraryView(entries, { query: "", sortBy: "name-asc", source: "all", collection }, tested).installed);
     expect(shown("tested:works")).toEqual(["Quake"]);
     expect(shown("tested:broken")).toEqual([]);
     const counts = collectionCounts(entries, tested, "all");

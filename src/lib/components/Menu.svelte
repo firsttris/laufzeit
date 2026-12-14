@@ -53,9 +53,7 @@
     const fitsBelow = rect.bottom + 4 + menu.offsetHeight <= window.innerHeight;
     // Upward only where it fits better there.
     const up = !fitsBelow && rect.top > window.innerHeight / 2;
-    place = up
-      ? `${right}; bottom: ${window.innerHeight - rect.top + 4}px`
-      : `${right}; top: ${rect.bottom + 4}px`;
+    place = up ? `${right}; bottom: ${window.innerHeight - rect.top + 4}px` : `${right}; top: ${rect.bottom + 4}px`;
   }
 
   $effect(() => {
@@ -105,10 +103,7 @@
   }
 </script>
 
-<svelte:window
-  onpointerdown={open ? handleWindowPointerdown : undefined}
-  onresize={open ? () => (open = false) : undefined}
-/>
+<svelte:window onpointerdown={open ? handleWindowPointerdown : undefined} onresize={open ? () => (open = false) : undefined} />
 <svelte:document onscrollcapture={open ? handleScroll : undefined} />
 
 <div class="menu-anchor" bind:this={anchorEl}>
@@ -116,7 +111,10 @@
     bind:this={triggerEl}
     type="button"
     class={triggerClass}
-    onclick={() => (open ? close() : (open = true))}
+    onclick={() => {
+      if (open) close();
+      else open = true;
+    }}
     {disabled}
     aria-haspopup="menu"
     aria-expanded={open}
@@ -126,16 +124,7 @@
     {@render trigger()}
   </button>
   {#if open}
-    <div
-      bind:this={menuEl}
-      use:onBody
-      class="menu"
-      style={place}
-      role="menu"
-      tabindex="-1"
-      aria-label={label}
-      onkeydown={handleMenuKeydown}
-    >
+    <div bind:this={menuEl} use:onBody class="menu" style={place} role="menu" tabindex="-1" aria-label={label} onkeydown={handleMenuKeydown}>
       {@render items(close)}
     </div>
   {/if}

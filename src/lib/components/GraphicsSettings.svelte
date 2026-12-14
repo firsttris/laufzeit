@@ -3,11 +3,7 @@
   import { onMount } from "svelte";
   import GraphicsEditor from "#lib/components/GraphicsEditor.svelte";
   import SettingsPanel from "#lib/components/SettingsPanel.svelte";
-  import {
-    graphicsConfig,
-    refreshGraphicsConfig,
-    saveGraphicsConfig,
-  } from "#lib/stores/graphics.ts";
+  import { graphicsConfig, refreshGraphicsConfig, saveGraphicsConfig } from "#lib/stores/graphics.ts";
   import type { GraphicsConfig } from "#lib/types.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
@@ -46,14 +42,7 @@
   }
 </script>
 
-<SettingsPanel
-  title={m.graphicsSettings_title()}
-  hint={m.graphicsSettings_hint()}
-  {saving}
-  {saved}
-  error={backendError(error)}
-  onSave={handleSave}
->
+<SettingsPanel title={m.graphicsSettings_title()} hint={m.graphicsSettings_hint()} {saving} {saved} error={backendError(error)} onSave={handleSave}>
   {#if draft}
     <GraphicsEditor
       value={draft}

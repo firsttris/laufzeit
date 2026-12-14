@@ -5,11 +5,7 @@
 <script lang="ts">
   import * as m from "#lib/paraglide/messages.js";
 
-  let {
-    favorite,
-    onToggle,
-    onImage = false,
-  }: { favorite: boolean; onToggle: () => void; onImage?: boolean } = $props();
+  let { favorite, onToggle, onImage = false }: { favorite: boolean; onToggle: () => void; onImage?: boolean } = $props();
 </script>
 
 <button

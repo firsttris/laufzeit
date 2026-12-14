@@ -3,11 +3,7 @@
   import { onMount } from "svelte";
   import OverlayEditor from "#lib/components/OverlayEditor.svelte";
   import SettingsPanel from "#lib/components/SettingsPanel.svelte";
-  import {
-    mangoHudConfig,
-    refreshMangoHudConfig,
-    saveMangoHudConfig,
-  } from "#lib/stores/mangohud.ts";
+  import { mangoHudConfig, refreshMangoHudConfig, saveMangoHudConfig } from "#lib/stores/mangohud.ts";
   import type { MangoHudConfig } from "#lib/types.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
@@ -40,14 +36,7 @@
   }
 </script>
 
-<SettingsPanel
-  title={m.overlaySettings_title()}
-  hint={m.overlaySettings_hint()}
-  {saving}
-  {saved}
-  error={backendError(error)}
-  onSave={handleSave}
->
+<SettingsPanel title={m.overlaySettings_title()} hint={m.overlaySettings_hint()} {saving} {saved} error={backendError(error)} onSave={handleSave}>
   {#if draft}
     <OverlayEditor
       value={draft}

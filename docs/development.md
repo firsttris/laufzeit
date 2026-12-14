@@ -64,8 +64,8 @@ bun run tauri build   # release binary and bundles
 | --- | --- |
 | `bun run tauri dev` | Runs the app with the Vite dev server and hot reload |
 | `bun run check` | Compiles the texts, then type-checks the frontend with svelte-check |
-| `bun run lint` | Prettier format check and ESLint |
-| `bun run format` | Formats the frontend with Prettier |
+| `bun run lint` | Biome: format check and lints |
+| `bun run format` | Formats the frontend with Biome |
 | `bun run test` | Frontend tests (Vitest) |
 | `bun run screenshots` | Takes the screenshots in `docs/` from a demo library (see [Screenshots](#screenshots)) |
 | `cargo test` | Backend tests; also regenerates `src/lib/bindings` |

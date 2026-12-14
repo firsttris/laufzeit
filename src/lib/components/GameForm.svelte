@@ -113,14 +113,9 @@
   let proton = $state<Record<string, boolean>>({ ...(saved?.proton ?? {}) });
 
   onMount(() => {
-    loadAll(
-      refreshRunners(),
-      refreshPrefixes(),
-      refreshPerformanceConfig(),
-      refreshGraphicsConfig(),
-      refreshMangoHudConfig(),
-      refreshProtonConfig(),
-    ).catch((e) => (error = e));
+    loadAll(refreshRunners(), refreshPrefixes(), refreshPerformanceConfig(), refreshGraphicsConfig(), refreshMangoHudConfig(), refreshProtonConfig()).catch(
+      (e) => (error = e),
+    );
   });
 
   // --- Leistung ---
@@ -169,10 +164,7 @@
   });
   const gfxCount = $derived([gfx.gamescope, gfx.vkbasalt].filter((o) => o !== null).length);
 
-  function changeGfx(patch: {
-    gamescope?: Partial<GamescopeSettings>;
-    vkbasalt?: Partial<VkBasaltSettings>;
-  }) {
+  function changeGfx(patch: { gamescope?: Partial<GamescopeSettings>; vkbasalt?: Partial<VkBasaltSettings> }) {
     if (patch.gamescope) {
       const next = { ...gfxShown.gamescope, ...patch.gamescope };
       gfx.gamescope = sameBlock(next, globalGfx.gamescope) ? null : next;
@@ -198,9 +190,7 @@
   }
 
   const standardPreset = PRESETS.find((p) => p.key === "standard")!;
-  const globalOverlay = $derived<MangoHudConfig>(
-    $mangoHudConfig ?? { enabled: false, preset: "standard", ...standardPreset.values },
-  );
+  const globalOverlay = $derived<MangoHudConfig>($mangoHudConfig ?? { enabled: false, preset: "standard", ...standardPreset.values });
   const overlayShown = $derived<MangoHudConfig>({
     ...(overlay.layout ?? layoutOf(globalOverlay)),
     enabled: overlay.enabled ?? globalOverlay.enabled,
@@ -224,10 +214,7 @@
   const overlayHooks: OverrideHooks<"enabled" | "layout"> = {
     isOverridden: (key) => overlay[key] !== null,
     reset: (key) => (overlay[key] = null),
-    resetTitle: (key) =>
-      key === "enabled"
-        ? m.gameForm_resetToGlobal({ state: onOff(globalOverlay.enabled) })
-        : m.gameForm_resetOverlayLook(),
+    resetTitle: (key) => (key === "enabled" ? m.gameForm_resetToGlobal({ state: onOff(globalOverlay.enabled) }) : m.gameForm_resetOverlayLook()),
   };
 
   // --- Proton ---
@@ -352,18 +339,10 @@
 <form onsubmit={handleSubmit}>
   <div class="tabs" role="tablist">
     {#each tabs as tabItem (tabItem.id)}
-      <button
-        type="button"
-        role="tab"
-        aria-selected={activeTab === tabItem.id}
-        class:active={activeTab === tabItem.id}
-        onclick={() => (tab = tabItem.id)}
-      >
+      <button type="button" role="tab" aria-selected={activeTab === tabItem.id} class:active={activeTab === tabItem.id} onclick={() => (tab = tabItem.id)}>
         {tabItem.label}
         {#if tabItem.count > 0}
-          <span class="count" title={m.gameForm_tabCount({ count: tabItem.count })}
-            >{tabItem.count}</span
-          >
+          <span class="count" title={m.gameForm_tabCount({ count: tabItem.count })}>{tabItem.count}</span>
         {/if}
       </button>
     {/each}
@@ -372,23 +351,14 @@
   {#if activeTab === "general"}
     <label>
       {m.gameForm_nameLabel()}
-      <input
-        bind:value={name}
-        placeholder={m.gameForm_namePlaceholder()}
-        aria-invalid={showMissing && missing.name}
-      />
+      <input bind:value={name} placeholder={m.gameForm_namePlaceholder()} aria-invalid={showMissing && missing.name}>
       {@render requiredHint(missing.name)}
     </label>
 
     <label>
       {m.gameForm_exeLabel()}
       <div class="row">
-        <input
-          bind:value={exePath}
-          readonly
-          placeholder={m.gameForm_exePlaceholder()}
-          aria-invalid={showMissing && missing.exe}
-        />
+        <input bind:value={exePath} readonly placeholder={m.gameForm_exePlaceholder()} aria-invalid={showMissing && missing.exe}>
         <button type="button" onclick={pickExe}>{m.gameForm_exeChoose()}</button>
       </div>
       {@render requiredHint(missing.exe)}
@@ -426,13 +396,12 @@
 
     <label>
       {m.gameForm_launchArgsLabel()}
-      <input placeholder={m.gameForm_launchArgsPlaceholder()} bind:value={launchArgs} />
+      <input placeholder={m.gameForm_launchArgsPlaceholder()} bind:value={launchArgs}>
     </label>
   {:else if activeTab === "notes"}
     <label>
       {m.gameForm_notesLabel()}
-      <textarea class="notes" placeholder={m.gameForm_notesPlaceholder()} bind:value={notes}
-      ></textarea>
+      <textarea class="notes" placeholder={m.gameForm_notesPlaceholder()} bind:value={notes}></textarea>
       <span class="hint">{m.gameForm_notesFormatHint()}</span>
       <span class="hint">{m.gameForm_notesHint()}</span>
     </label>

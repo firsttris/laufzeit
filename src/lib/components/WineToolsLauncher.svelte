@@ -34,7 +34,9 @@
   }
 </script>
 
-{#snippet prefix()}<code>{prefixPath}</code>{/snippet}
+{#snippet prefix()}
+  <code>{prefixPath}</code>
+{/snippet}
 
 <div class="wine-tools">
   <p class="hint">
@@ -53,12 +55,7 @@
           <span class="tool-label">{pickMsg(msgGroup.wineTools_label, tool.id)}</span>
           <p class="tool-desc">{pickMsg(msgGroup.wineTools_description, tool.id)}</p>
         </div>
-        <button
-          type="button"
-          class="ghost"
-          disabled={!runnerId || launching !== ""}
-          onclick={() => handleLaunch(tool.id)}
-        >
+        <button type="button" class="ghost" disabled={!runnerId || launching !== ""} onclick={() => handleLaunch(tool.id)}>
           {launching === tool.id ? m.wineToolsLauncher_opening() : m.wineToolsLauncher_open()}
         </button>
       </div>

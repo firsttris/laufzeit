@@ -4,12 +4,7 @@
   import { loadAll } from "#lib/load.ts";
   import ProtonEditor from "#lib/components/ProtonEditor.svelte";
   import SettingsPanel from "#lib/components/SettingsPanel.svelte";
-  import {
-    listProtonOptions,
-    protonConfig,
-    refreshProtonConfig,
-    saveProtonConfig,
-  } from "#lib/stores/proton.ts";
+  import { listProtonOptions, protonConfig, refreshProtonConfig, saveProtonConfig } from "#lib/stores/proton.ts";
   import { refreshRunners, runners } from "#lib/stores/runners.ts";
   import type { ProtonOption } from "#lib/types.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
@@ -23,11 +18,7 @@
   // from one installed runner — the newest by name unless picked otherwise.
   const protonRunners = $derived($runners.filter((r) => r.kind === "proton"));
   let pickedRunnerId = $state("");
-  const runnerId = $derived(
-    protonRunners.some((r) => r.id === pickedRunnerId)
-      ? pickedRunnerId
-      : (protonRunners.at(-1)?.id ?? ""),
-  );
+  const runnerId = $derived(protonRunners.some((r) => r.id === pickedRunnerId) ? pickedRunnerId : (protonRunners.at(-1)?.id ?? ""));
   let options = $state<ProtonOption[]>([]);
   let optionsError = $state<unknown>(null);
 
@@ -78,14 +69,7 @@
   }
 </script>
 
-<SettingsPanel
-  title={m.protonSettings_title()}
-  hint={m.protonSettings_hint()}
-  {saving}
-  {saved}
-  error={backendError(error)}
-  onSave={handleSave}
->
+<SettingsPanel title={m.protonSettings_title()} hint={m.protonSettings_hint()} {saving} {saved} error={backendError(error)} onSave={handleSave}>
   {#if protonRunners.length === 0}
     <p class="hint">{m.protonSettings_noRunner()}</p>
   {:else}

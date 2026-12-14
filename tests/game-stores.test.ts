@@ -16,16 +16,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 
 const stores = await import("#lib/stores/gameStores.ts");
-const {
-  formatBytes,
-  notInstalled,
-  storeGameKey,
-  storeCoverUrl,
-  installStoreGame,
-  initStoreEvents,
-  storeInstalls,
-  storeInstallErrors,
-} = stores;
+const { formatBytes, notInstalled, storeGameKey, storeCoverUrl, installStoreGame, initStoreEvents, storeInstalls, storeInstallErrors } = stores;
 
 const game = (app_name: string, game_id: string | null = null) => ({
   store: "epic" as const,
@@ -76,9 +67,7 @@ describe("store helpers", () => {
   });
 
   it("loads covers through the asset protocol", () => {
-    expect(storeCoverUrl({ ...game("A"), cover_path: "/data/artwork/store-epic-A.jpg" })).toBe(
-      "asset:///data/artwork/store-epic-A.jpg",
-    );
+    expect(storeCoverUrl({ ...game("A"), cover_path: "/data/artwork/store-epic-A.jpg" })).toBe("asset:///data/artwork/store-epic-A.jpg");
     expect(storeCoverUrl(game("A"))).toBeNull();
   });
 });

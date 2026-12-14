@@ -60,9 +60,9 @@
 >
   <div class="thumb">
     {#if item.coverSrc}
-      <img class="cover" src={item.coverSrc} alt="" loading="lazy" decoding="async" />
+      <img class="cover" src={item.coverSrc} alt="" loading="lazy" decoding="async">
     {:else if game.icon}
-      <img class="icon" src={exeIconUrl(game)} alt="" />
+      <img class="icon" src={exeIconUrl(game)} alt="">
     {:else}
       <GameFallbackIcon class="icon fallback" />
     {/if}
@@ -71,14 +71,12 @@
   <FavoriteStar {favorite} onToggle={onToggleFavorite} />
   <div class="meta">
     <span class="name-line">
-      {#if test}<TestDot {test} />{/if}
-      <button type="button" class="name" title={m.details_open()} onclick={onOpenDetails}
-        >{game.name}</button
-      >
+      {#if test}
+        <TestDot {test} />
+      {/if}
+      <button type="button" class="name" title={m.details_open()} onclick={onOpenDetails}>{game.name}</button>
     </span>
-    <span class="runner"
-      >{game.store ? `${storeName(game.store.store)} · ` : ""}{game.runner_id}</span
-    >
+    <span class="runner">{game.store ? `${storeName(game.store.store)} · ` : ""}{game.runner_id}</span>
     <CompatBadges {compat} />
   </div>
 
@@ -104,26 +102,12 @@
       {onRemoveFromSteam}
       onShowNotes={game.notes ? onShowNotes : undefined}
     >
-      {#snippet trigger()}⋮{/snippet}
+      {#snippet trigger()}
+        ⋮
+      {/snippet}
     </GameActionsMenu>
-    <button
-      type="button"
-      class="icon-btn"
-      onclick={onEditArtwork}
-      aria-label={m.library_selectArtworkTitle()}
-      title={m.library_selectArtworkTitle()}
-    >
-      🖼
-    </button>
-    <button
-      type="button"
-      class="icon-btn"
-      onclick={onEdit}
-      aria-label={m.library_editGameTitle()}
-      title={m.library_editGameTitle()}
-    >
-      ✎
-    </button>
+    <button type="button" class="icon-btn" onclick={onEditArtwork} aria-label={m.library_selectArtworkTitle()} title={m.library_selectArtworkTitle()}>🖼</button>
+    <button type="button" class="icon-btn" onclick={onEdit} aria-label={m.library_editGameTitle()} title={m.library_editGameTitle()}>✎</button>
     <span class="divider"></span>
     <button
       type="button"
@@ -136,16 +120,9 @@
     </button>
 
     {#if runState?.running}
-      <button type="button" class="kill-sm" onclick={() => killGame(game.id)}
-        >{m.gameCard_kill()}</button
-      >
+      <button type="button" class="kill-sm" onclick={() => killGame(game.id)}>{m.gameCard_kill()}</button>
     {:else}
-      <button
-        type="button"
-        class="primary start-sm"
-        onclick={() => launchGame(game.id)}
-        disabled={runState?.initializing}
-      >
+      <button type="button" class="primary start-sm" onclick={() => launchGame(game.id)} disabled={runState?.initializing}>
         {runState?.initializing ? m.gameCard_initializingShort() : m.gameCard_start()}
       </button>
     {/if}

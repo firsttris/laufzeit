@@ -95,8 +95,7 @@ async function shot(name) {
 }
 
 // A sidebar entry, by its label (Downloads has its count after it).
-const nav = (label) =>
-  page.locator("nav.sidebar").getByRole("button", { name: new RegExp(`^${label}\\b`) });
+const nav = (label) => page.locator("nav.sidebar").getByRole("button", { name: new RegExp(`^${label}\\b`) });
 
 await page.goto(`${base}/`);
 await page.getByRole("heading", { name: "Library" }).waitFor();

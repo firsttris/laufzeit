@@ -2,13 +2,7 @@
   import * as m from "#lib/paraglide/messages.js";
   import Message from "#lib/components/Message.svelte";
   import { onMount } from "svelte";
-  import {
-    umuStatus,
-    latestUmuVersion,
-    refreshUmuStatus,
-    installUmu,
-    checkUmuUpdate,
-  } from "#lib/stores/umu.ts";
+  import { umuStatus, latestUmuVersion, refreshUmuStatus, installUmu, checkUmuUpdate } from "#lib/stores/umu.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
   let installing = $state(false);
@@ -17,12 +11,7 @@
 
   // Only when both are known: a missing version file (older installs) or
   // an unreachable GitHub is no reason to claim an update.
-  let updateAvailable = $derived(
-    !!$umuStatus?.installed &&
-      !!$umuStatus.version &&
-      !!$latestUmuVersion &&
-      $latestUmuVersion !== $umuStatus.version,
-  );
+  let updateAvailable = $derived(!!$umuStatus?.installed && !!$umuStatus.version && !!$latestUmuVersion && $latestUmuVersion !== $umuStatus.version);
 
   onMount(() => {
     refreshUmuStatus().catch((e) => (error = e));
@@ -44,7 +33,9 @@
   }
 </script>
 
-{#snippet options()}<code>PROTON_*</code>{/snippet}
+{#snippet options()}
+  <code>PROTON_*</code>
+{/snippet}
 
 <details class="umu">
   <summary>
@@ -52,9 +43,7 @@
     {#if $umuStatus?.installed}
       <span class="status">{$umuStatus.version ?? m.umuSettings_installed()}</span>
       {#if updateAvailable}
-        <span class="update"
-          >{m.umuSettings_updateAvailable({ version: $latestUmuVersion ?? "" })}</span
-        >
+        <span class="update">{m.umuSettings_updateAvailable({ version: $latestUmuVersion ?? "" })}</span>
       {/if}
     {:else if $umuStatus}
       <span class="status">{m.umuSettings_notInstalled()}</span>

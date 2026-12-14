@@ -31,5 +31,4 @@ export const isNumberIn =
   (value: unknown): value is number =>
     typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
 
-export const isStringList = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((item) => typeof item === "string");
+export const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");

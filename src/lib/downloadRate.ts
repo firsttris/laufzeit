@@ -26,10 +26,7 @@ export interface Estimate {
  * The speed and the time left, from the oldest and newest samples in the
  * window; `null` while there's too little to tell.
  */
-export function estimate(
-  samples: Sample[],
-  totalBytes: number | null | undefined,
-): Estimate | null {
+export function estimate(samples: Sample[], totalBytes: number | null | undefined): Estimate | null {
   if (!totalBytes || samples.length < 2) return null;
   const first = samples[0];
   const last = samples[samples.length - 1];

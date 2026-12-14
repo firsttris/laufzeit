@@ -27,9 +27,7 @@
 
   let byKey = $derived(new Map($storeGames.map((game) => [storeEntryKey(game), game])));
   let active = $derived(Object.entries($storeInstalls));
-  let failed = $derived(
-    Object.entries($storeInstallErrors).filter(([key]) => !(key in $storeInstalls)),
-  );
+  let failed = $derived(Object.entries($storeInstallErrors).filter(([key]) => !(key in $storeInstalls)));
 
   // Progress samples and download sizes, by key, while this view is open;
   // each progress update adds a sample.
@@ -66,7 +64,7 @@
 {#snippet thumb(game: StoreGame | undefined)}
   <div class="thumb">
     {#if game && storeCoverUrl(game)}
-      <img src={storeCoverUrl(game)} alt="" />
+      <img src={storeCoverUrl(game)} alt="">
     {:else}
       <GameFallbackIcon class="icon fallback" />
     {/if}
@@ -120,11 +118,7 @@
             {/if}
           </div>
         </div>
-        <button
-          type="button"
-          onclick={() => game && cancelStoreInstall(game.store, game.app_name)}
-          disabled={!game}>{m.common_cancel()}</button
-        >
+        <button type="button" onclick={() => game && cancelStoreInstall(game.store, game.app_name)} disabled={!game}>{m.common_cancel()}</button>
       </li>
     {/each}
   </ul>
@@ -142,15 +136,8 @@
           <span class="error">{backendError(error)}</span>
         </div>
         {#if game}
-          <button type="button" class="primary" onclick={() => onInstallStoreGame(game)}
-            >{m.downloads_retry()}</button
-          >
-          <button
-            type="button"
-            class="ghost"
-            onclick={() => dismissStoreInstallError(game.store, game.app_name)}
-            >{m.downloads_dismiss()}</button
-          >
+          <button type="button" class="primary" onclick={() => onInstallStoreGame(game)}>{m.downloads_retry()}</button>
+          <button type="button" class="ghost" onclick={() => dismissStoreInstallError(game.store, game.app_name)}>{m.downloads_dismiss()}</button>
         {/if}
       </li>
     {/each}

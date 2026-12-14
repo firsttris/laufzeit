@@ -32,10 +32,7 @@
 {#if compat}
   <span class="badges">
     {#if compat.protondb_tier}
-      <span
-        class="tier tier-{compat.protondb_tier}"
-        title={m.compat_tierTitle({ tier: tierName(compat.protondb_tier) })}
-      >
+      <span class="tier tier-{compat.protondb_tier}" title={m.compat_tierTitle({ tier: tierName(compat.protondb_tier) })}>
         {tierName(compat.protondb_tier)}
       </span>
     {/if}

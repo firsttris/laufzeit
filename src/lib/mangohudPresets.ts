@@ -111,18 +111,7 @@ export const PRESETS: MangoHudPreset[] = [
 ];
 
 // Names live in the i18n dictionaries under mangohud.colors.<hex>.
-export const COLORS = [
-  { hex: "ffffff" },
-  { hex: "00e5ff" },
-  { hex: "39ff14" },
-  { hex: "ff9100" },
-  { hex: "ff4da6" },
-];
+export const COLORS = [{ hex: "ffffff" }, { hex: "00e5ff" }, { hex: "39ff14" }, { hex: "ff9100" }, { hex: "ff4da6" }];
 
 // Labels live in the i18n dictionaries under mangohud.positions.<value>.
-export const POSITIONS: { value: MangoHudPosition }[] = [
-  { value: "top-left" },
-  { value: "top-right" },
-  { value: "bottom-left" },
-  { value: "bottom-right" },
-];
+export const POSITIONS: { value: MangoHudPosition }[] = [{ value: "top-left" }, { value: "top-right" }, { value: "bottom-left" }, { value: "bottom-right" }];

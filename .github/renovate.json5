@@ -182,8 +182,8 @@
       enabled: false,
     },
     {
-      // SvelteKit 3 (3.1.1) wants typescript ^6.0.0 as a peer, svelte-check ^5 || ^6 and
-      // typescript-eslint <6.1.0: TypeScript 7 cannot be installed beside them. Drop this rule
+      // SvelteKit 3 (3.1.1) wants typescript ^6.0.0 as a peer, svelte-check ^5 || ^6:
+      // TypeScript 7 cannot be installed beside them. Drop this rule
       // once they accept TypeScript 7.
       matchPackageNames: ["typescript"],
       allowedVersions: "<7",

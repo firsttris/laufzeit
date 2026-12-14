@@ -4,13 +4,7 @@
   import SettingToggle from "#lib/components/SettingToggle.svelte";
   import ExtensionHint from "#lib/components/ExtensionHint.svelte";
   import type { OverrideHooks } from "#lib/settings.ts";
-  import type {
-    GamescopeSettings,
-    GraphicsConfig,
-    GraphicsOverrides,
-    LaunchMonitor,
-    VkBasaltSettings,
-  } from "#lib/types.ts";
+  import type { GamescopeSettings, GraphicsConfig, GraphicsOverrides, LaunchMonitor, VkBasaltSettings } from "#lib/types.ts";
 
   // Bild — see settings.ts for how the editors are shared between the global
   // page and the game dialog. gamescope and vkBasalt are each overridden as
@@ -23,11 +17,7 @@
     compact = false,
   }: {
     value: GraphicsConfig;
-    onchange: (patch: {
-      gamescope?: Partial<GamescopeSettings>;
-      vkbasalt?: Partial<VkBasaltSettings>;
-      launch_monitor?: LaunchMonitor;
-    }) => void;
+    onchange: (patch: { gamescope?: Partial<GamescopeSettings>; vkbasalt?: Partial<VkBasaltSettings>; launch_monitor?: LaunchMonitor }) => void;
     overrides?: OverrideHooks<keyof GraphicsOverrides>;
     // Leaves out the vkBasalt preview, for the narrower game dialog.
     compact?: boolean;
@@ -77,7 +67,7 @@
             placeholder={m.graphicsEditor_widthPlaceholder()}
             value={value.gamescope.width ?? ""}
             oninput={(e) => onchange({ gamescope: { width: numberOrNull(e.currentTarget) } })}
-          />
+          >
         </label>
         <label>
           {m.graphicsEditor_heightLabel()}
@@ -87,7 +77,7 @@
             placeholder={m.graphicsEditor_heightPlaceholder()}
             value={value.gamescope.height ?? ""}
             oninput={(e) => onchange({ gamescope: { height: numberOrNull(e.currentTarget) } })}
-          />
+          >
         </label>
         <label>
           {m.graphicsEditor_fpsLimitLabel()}
@@ -97,15 +87,11 @@
             placeholder={m.graphicsEditor_fpsLimitPlaceholder()}
             value={value.gamescope.fps_limit ?? ""}
             oninput={(e) => onchange({ gamescope: { fps_limit: numberOrNull(e.currentTarget) } })}
-          />
+          >
         </label>
       </div>
       <label class="check">
-        <input
-          type="checkbox"
-          checked={value.gamescope.fullscreen}
-          onchange={(e) => onchange({ gamescope: { fullscreen: e.currentTarget.checked } })}
-        />
+        <input type="checkbox" checked={value.gamescope.fullscreen} onchange={(e) => onchange({ gamescope: { fullscreen: e.currentTarget.checked } })}>
         {m.graphicsEditor_forceFullscreen()}
       </label>
     {/if}
@@ -135,11 +121,7 @@
         <div class="effects">
           <div class="check-row">
             <label class="check">
-              <input
-                type="checkbox"
-                checked={value.vkbasalt.sharpen}
-                onchange={(e) => onchange({ vkbasalt: { sharpen: e.currentTarget.checked } })}
-              />
+              <input type="checkbox" checked={value.vkbasalt.sharpen} onchange={(e) => onchange({ vkbasalt: { sharpen: e.currentTarget.checked } })}>
               {m.graphicsEditor_sharpenLabel()}
             </label>
             <InfoIcon text={m.graphicsEditor_sharpenInfo()} />
@@ -153,18 +135,13 @@
                 max="1"
                 step="0.05"
                 value={value.vkbasalt.sharpness}
-                oninput={(e) =>
-                  onchange({ vkbasalt: { sharpness: e.currentTarget.valueAsNumber } })}
-              />
+                oninput={(e) => onchange({ vkbasalt: { sharpness: e.currentTarget.valueAsNumber } })}
+              >
             </label>
           {/if}
           <div class="check-row">
             <label class="check">
-              <input
-                type="checkbox"
-                checked={value.vkbasalt.smaa}
-                onchange={(e) => onchange({ vkbasalt: { smaa: e.currentTarget.checked } })}
-              />
+              <input type="checkbox" checked={value.vkbasalt.smaa} onchange={(e) => onchange({ vkbasalt: { smaa: e.currentTarget.checked } })}>
               {m.graphicsEditor_smaaLabel()}
             </label>
             <InfoIcon text={m.graphicsEditor_smaaInfo()} />
@@ -189,7 +166,7 @@
               name="launch-monitor"
               checked={value.launch_monitor === choice.value}
               onchange={() => onchange({ launch_monitor: choice.value })}
-            />
+            >
             {choice.label}
           </label>
         {/each}
@@ -342,8 +319,7 @@
     width: 100%;
     height: 100%;
     background:
-      radial-gradient(circle at 25% 30%, #ff9f6b, transparent 45%),
-      radial-gradient(circle at 70% 60%, #5b8cff, transparent 50%),
+      radial-gradient(circle at 25% 30%, #ff9f6b, transparent 45%), radial-gradient(circle at 70% 60%, #5b8cff, transparent 50%),
       linear-gradient(160deg, #1c2436, #0b0d13 80%);
     transition: filter 0.15s;
   }

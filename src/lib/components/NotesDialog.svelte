@@ -18,12 +18,7 @@
   let blocks = $derived(game ? parseNotes(game.notes) : []);
 </script>
 
-<Modal
-  open={game !== null}
-  title={game ? m.notesDialog_title({ name: game.name }) : ""}
-  wide
-  {onClose}
->
+<Modal open={game !== null} title={game ? m.notesDialog_title({ name: game.name }) : ""} wide {onClose}>
   {#if game}
     <div class="notes">
       {#each blocks as block, i (i)}

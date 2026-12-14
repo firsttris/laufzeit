@@ -13,14 +13,7 @@
   import { loadAll } from "#lib/load.ts";
   import { open } from "@tauri-apps/plugin-dialog";
   import { revealItemsInDir } from "@tauri-apps/plugin-opener";
-  import {
-    prefixes,
-    prefixStates,
-    refreshPrefixes,
-    refreshPrefixStates,
-    addPrefix,
-    deletePrefix,
-  } from "#lib/stores/prefixes.ts";
+  import { prefixes, prefixStates, refreshPrefixes, refreshPrefixStates, addPrefix, deletePrefix } from "#lib/stores/prefixes.ts";
   import { games, refreshGames } from "#lib/stores/games.ts";
   import { showLog } from "#lib/logViewer.ts";
   import Modal from "#lib/components/Modal.svelte";
@@ -108,15 +101,11 @@
 
   // The games that use the prefix about to be deleted, so the dialog can
   // name them.
-  let affectedGames = $derived(
-    deleting ? $games.filter((g) => samePath(g.prefix_path, deleting!)).map((g) => g.name) : [],
-  );
+  let affectedGames = $derived(deleting ? $games.filter((g) => samePath(g.prefix_path, deleting!)).map((g) => g.name) : []);
 
   // A game's prefix asked for that isn't in the list (any more).
   let unlisted = $state<string | null>(null);
-  let unlistedGames = $derived(
-    unlisted ? $games.filter((g) => samePath(g.prefix_path, unlisted!)).map((g) => g.name) : [],
-  );
+  let unlistedGames = $derived(unlisted ? $games.filter((g) => samePath(g.prefix_path, unlisted!)).map((g) => g.name) : []);
   let readding = $state(false);
   let readdError = $state<unknown>(null);
   // Read out when a prefix is revealed, for whoever can't see the mark.
@@ -229,30 +218,24 @@
   }
 </script>
 
-{#snippet drive()}<strong>{m.prefixManager_explainerDrive()}</strong>{/snippet}
-{#snippet gameNames()}<strong>{affectedGames.join(", ")}</strong>{/snippet}
+{#snippet drive()}
+  <strong>{m.prefixManager_explainerDrive()}</strong>
+{/snippet}
+{#snippet gameNames()}
+  <strong>{affectedGames.join(", ")}</strong>
+{/snippet}
 
 <section class="prefixes">
   <!-- Nothing to search, sort or toggle on the empty page: the form is open. -->
   {#if !empty}
     <div class="toolbar">
-      <input
-        type="search"
-        bind:value={query}
-        placeholder={m.prefixManager_searchPlaceholder()}
-        aria-label={m.prefixManager_searchPlaceholder()}
-      />
+      <input type="search" bind:value={query} placeholder={m.prefixManager_searchPlaceholder()} aria-label={m.prefixManager_searchPlaceholder()}>
       <select bind:value={sort} aria-label={m.prefixManager_sortLabel()}>
         <option value="name">{m.prefixManager_sortName()}</option>
         <option value="path">{m.prefixManager_sortPath()}</option>
         <option value="games">{m.prefixManager_sortGames()}</option>
       </select>
-      <button
-        type="button"
-        class="primary add-toggle"
-        aria-expanded={formOpen}
-        onclick={() => (adding = !adding)}
-      >
+      <button type="button" class="primary add-toggle" aria-expanded={formOpen} onclick={() => (adding = !adding)}>
         {m.prefixManager_addToggle()}
       </button>
     </div>
@@ -270,9 +253,7 @@
         <p class="error">{backendError(readdError)}</p>
       {/if}
       <div class="form-actions">
-        <button type="button" class="ghost" onclick={() => (unlisted = null)}
-          >{m.common_close()}</button
-        >
+        <button type="button" class="ghost" onclick={() => (unlisted = null)}>{m.common_close()}</button>
         <button type="button" class="primary" disabled={readding} onclick={addAgain}>
           {readding ? m.prefixManager_adding() : m.prefixManager_addAgain()}
         </button>
@@ -289,7 +270,7 @@
       <label>
         {m.prefixManager_pathLabel()}
         <div class="row">
-          <input placeholder={m.prefixManager_pathPlaceholder()} bind:value={path} />
+          <input placeholder={m.prefixManager_pathPlaceholder()} bind:value={path}>
           <button type="button" onclick={pickFolder}>{m.prefixManager_chooseFolder()}</button>
         </div>
       </label>
@@ -298,9 +279,7 @@
       {/if}
       <div class="form-actions">
         {#if $prefixes.length > 0}
-          <button type="button" class="ghost" onclick={() => (adding = false)}
-            >{m.common_cancel()}</button
-          >
+          <button type="button" class="ghost" onclick={() => (adding = false)}>{m.common_cancel()}</button>
         {/if}
         <button type="submit" class="primary" disabled={busy || !path}>
           {busy ? m.prefixManager_adding() : m.prefixManager_addPrefix()}
@@ -345,13 +324,7 @@
 </section>
 
 {#snippet chip(value: PrefixFilter, label: string)}
-  <button
-    type="button"
-    class="chip"
-    class:active={filter === value}
-    aria-pressed={filter === value}
-    onclick={() => (filter = value)}
-  >
+  <button type="button" class="chip" class:active={filter === value} aria-pressed={filter === value} onclick={() => (filter = value)}>
     {label}
     <span class="count">{counts[value]}</span>
   </button>
@@ -364,14 +337,11 @@
     <div class="prefix-info">
       <div class="names">
         {#each entry.games.slice(0, NAMES_SHOWN) as game, i (game.id)}
-          {#if i > 0}<span class="sep">,</span>{/if}
+          {#if i > 0}
+            <span class="sep">,</span>
+          {/if}
           {#if onEditGame}
-            <button
-              type="button"
-              class="game-link"
-              title={m.prefixManager_editGame()}
-              onclick={() => onEditGame(game)}>{game.name}</button
-            >
+            <button type="button" class="game-link" title={m.prefixManager_editGame()} onclick={() => onEditGame(game)}>{game.name}</button>
           {:else}
             <span class="game-name">{game.name}</span>
           {/if}
@@ -423,7 +393,9 @@
         {m.prefixManager_wineToolsTitle()}
       </button>
       <Menu label={m.prefixManager_moreActions()} triggerClass="icon-btn ghost-icon">
-        {#snippet trigger()}⋮{/snippet}
+        {#snippet trigger()}
+          ⋮
+        {/snippet}
         {#snippet items(close)}
           <button
             type="button"
@@ -454,11 +426,7 @@
   </li>
 {/snippet}
 
-<Modal
-  open={deleting !== null}
-  title={m.prefixManager_removeTitle()}
-  onClose={() => (deleting = null)}
->
+<Modal open={deleting !== null} title={m.prefixManager_removeTitle()} onClose={() => (deleting = null)}>
   {#if deleting}
     <p class="dialog-path">{deleting}</p>
     {#if affectedGames.length > 0}
@@ -471,9 +439,7 @@
       <p class="error">{backendError(deleteError)}</p>
     {/if}
     <div class="dialog-actions">
-      <button type="button" class="ghost" onclick={() => (deleting = null)}
-        >{m.common_cancel()}</button
-      >
+      <button type="button" class="ghost" onclick={() => (deleting = null)}>{m.common_cancel()}</button>
       <button type="button" class="danger" disabled={deleteBusy} onclick={confirmDelete}>
         {m.prefixManager_removeFromAppOnly()}
       </button>
@@ -483,9 +449,7 @@
 
 <Modal
   open={winetricksFor !== null}
-  title={winetricksFor
-    ? `${m.prefixManager_installDeps()} · ${entryLabel(winetricksFor)}`
-    : m.prefixManager_installDeps()}
+  title={winetricksFor ? `${m.prefixManager_installDeps()} · ${entryLabel(winetricksFor)}` : m.prefixManager_installDeps()}
   onClose={() => (winetricksFor = null)}
 >
   {#if winetricksFor}
@@ -495,9 +459,7 @@
 
 <Modal
   open={wineToolsFor !== null}
-  title={wineToolsFor
-    ? `${m.prefixManager_wineToolsTitle()} · ${entryLabel(wineToolsFor)}`
-    : m.prefixManager_wineToolsTitle()}
+  title={wineToolsFor ? `${m.prefixManager_wineToolsTitle()} · ${entryLabel(wineToolsFor)}` : m.prefixManager_wineToolsTitle()}
   onClose={() => (wineToolsFor = null)}
 >
   {#if wineToolsFor}

@@ -4,16 +4,8 @@
   import { loadAll } from "#lib/load.ts";
   import PerformanceEditor from "#lib/components/PerformanceEditor.svelte";
   import SettingsPanel from "#lib/components/SettingsPanel.svelte";
-  import {
-    performanceConfig,
-    refreshPerformanceConfig,
-    savePerformanceConfig,
-  } from "#lib/stores/performance.ts";
-  import {
-    maxMapCountStatus,
-    refreshMaxMapCountStatus,
-    fixMaxMapCount,
-  } from "#lib/stores/system.ts";
+  import { performanceConfig, refreshPerformanceConfig, savePerformanceConfig } from "#lib/stores/performance.ts";
+  import { maxMapCountStatus, refreshMaxMapCountStatus, fixMaxMapCount } from "#lib/stores/system.ts";
   import type { PerformanceConfig } from "#lib/types.ts";
   import { backendError, getLocale } from "#lib/i18n/index.svelte.ts";
 
@@ -77,8 +69,7 @@
         {/if}
         {#if !$maxMapCountStatus.can_fix}
           <code
-            >sudo sh -c 'echo "vm.max_map_count = {$maxMapCountStatus.recommended}" &gt;
-            /etc/sysctl.d/99-laufzeit-max-map-count.conf && sysctl --system'</code
+            >sudo sh -c 'echo "vm.max_map_count = {$maxMapCountStatus.recommended}" &gt; /etc/sysctl.d/99-laufzeit-max-map-count.conf && sysctl --system'</code
           >
         {/if}
       </div>
@@ -90,14 +81,7 @@
     </div>
   {/if}
 
-  <SettingsPanel
-    title={m.performanceSettings_title()}
-    hint={m.performanceSettings_hint()}
-    {saving}
-    {saved}
-    error={backendError(error)}
-    onSave={handleSave}
-  >
+  <SettingsPanel title={m.performanceSettings_title()} hint={m.performanceSettings_hint()} {saving} {saved} error={backendError(error)} onSave={handleSave}>
     {#if draft}
       <PerformanceEditor
         value={draft}

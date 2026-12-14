@@ -10,12 +10,7 @@
   import type { Entry } from "#lib/libraryView.ts";
   import type { Game, StoreGame, StoreInstallInfo } from "#lib/types.ts";
   import { gameRunState, killGame, launchGame } from "#lib/stores/games.ts";
-  import {
-    formatBytes,
-    getStoreInstallDefaults,
-    storeCoverUrl,
-    storeName,
-  } from "#lib/stores/gameStores.ts";
+  import { formatBytes, getStoreInstallDefaults, storeCoverUrl, storeName } from "#lib/stores/gameStores.ts";
   import { getGameCover } from "#lib/stores/steamgriddb.ts";
   import {
     categoryIdsOf,
@@ -64,9 +59,7 @@
   let compat = $derived($compatibility[key]);
   let test = $derived(testOf($libraryMeta, key, game ?? undefined));
   let runState = $derived(game ? $gameRunState[game.id] : undefined);
-  let source = $derived(
-    game?.store ? storeName(game.store.store) : storeGame ? storeName(storeGame.store) : null,
-  );
+  let source = $derived(game?.store ? storeName(game.store.store) : storeGame ? storeName(storeGame.store) : null);
 
   let coverSrc = $state<string | null>(null);
   $effect(() => {
@@ -74,7 +67,9 @@
     if (!game?.cover_url) return;
     let stale = false;
     getGameCover(game.id, game.cover_grid_id)
-      .then((src) => !stale && (coverSrc = src))
+      .then((src) => {
+        if (!stale) coverSrc = src;
+      })
       .catch(() => {});
     return () => {
       stale = true;
@@ -90,8 +85,12 @@
     let stale = false;
     sizes = "loading";
     getStoreInstallDefaults(store, app_name)
-      .then((defaults) => !stale && (sizes = defaults.sizes))
-      .catch(() => !stale && (sizes = null));
+      .then((defaults) => {
+        if (!stale) sizes = defaults.sizes;
+      })
+      .catch(() => {
+        if (!stale) sizes = null;
+      });
     return () => {
       stale = true;
     };
@@ -153,27 +152,14 @@
 
 {#if entry}
   <div class="backdrop" onclick={onClose} role="presentation"></div>
-  <div
-    bind:this={panel}
-    class="panel"
-    role="dialog"
-    aria-modal="true"
-    aria-label={entry.name}
-    tabindex="-1"
-  >
+  <div bind:this={panel} class="panel" role="dialog" aria-modal="true" aria-label={entry.name} tabindex="-1">
     <div class="hero">
       {#if coverSrc}
-        <img class="cover" src={coverSrc} alt="" class:muted={!game} />
+        <img class="cover" src={coverSrc} alt="" class:muted={!game}>
       {:else}
         <div class="cover placeholder"><GameFallbackIcon class="icon fallback" /></div>
       {/if}
-      <button
-        type="button"
-        class="close icon-btn"
-        aria-label={m.details_close()}
-        title={m.details_close()}
-        onclick={onClose}>✕</button
-      >
+      <button type="button" class="close icon-btn" aria-label={m.details_close()} title={m.details_close()} onclick={onClose}>✕</button>
     </div>
 
     <div class="content">
@@ -192,24 +178,16 @@
       <div class="actions">
         {#if game}
           {#if runState?.running}
-            <button type="button" class="danger" onclick={() => killGame(game.id)}
-              >{m.details_stop()}</button
-            >
+            <button type="button" class="danger" onclick={() => killGame(game.id)}>{m.details_stop()}</button>
           {:else}
-            <button
-              type="button"
-              class="primary"
-              disabled={runState?.initializing}
-              onclick={() => launchGame(game.id)}
-              >{runState?.initializing ? m.gameCard_initializing() : m.details_play()}</button
-            >
+            <button type="button" class="primary" disabled={runState?.initializing} onclick={() => launchGame(game.id)}>
+              {runState?.initializing ? m.gameCard_initializing() : m.details_play()}
+            </button>
           {/if}
           <button type="button" onclick={() => onEdit(game)}>{m.details_edit()}</button>
           <button type="button" onclick={() => onEditArtwork(game)}>{m.details_artwork()}</button>
         {:else if storeGame}
-          <button type="button" class="primary" onclick={() => onInstallStoreGame(storeGame)}
-            >{m.details_install()}</button
-          >
+          <button type="button" class="primary" onclick={() => onInstallStoreGame(storeGame)}>{m.details_install()}</button>
         {/if}
       </div>
 
@@ -251,8 +229,10 @@
                   const path = game?.prefix_path;
                   onClose();
                   if (path) onShowPrefix(path);
-                }}>{m.details_showPrefix()} →</button
+                }}
               >
+                {m.details_showPrefix()} →
+              </button>
             {/if}
           </dd>
           <dt>{m.details_exe()}</dt>
@@ -264,8 +244,10 @@
               onclick={() => {
                 const exe = game?.exe_path;
                 if (exe) revealItemsInDir(exe).catch((e) => (error = e));
-              }}>{m.gameCard_menuShowInFileManager()} →</button
+              }}
             >
+              {m.gameCard_menuShowInFileManager()} →
+            </button>
           </dd>
         {/if}
       </dl>
@@ -279,12 +261,7 @@
           <p class="muted">{m.details_umuFix({ id: compat.umu_id })}</p>
         {/if}
         {#if compat.steam_app_id}
-          <a
-            class="link"
-            href="https://www.protondb.com/app/{compat.steam_app_id}"
-            target="_blank"
-            rel="noreferrer">{m.details_protondbLink()} ↗</a
-          >
+          <a class="link" href="https://www.protondb.com/app/{compat.steam_app_id}" target="_blank" rel="noreferrer">{m.details_protondbLink()} ↗</a>
         {/if}
       {:else}
         <p class="muted">{m.details_noUmuFix()}</p>

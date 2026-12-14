@@ -12,15 +12,7 @@
  * Run: bun scripts/tauri.ts <tauri arguments>   (package.json: bun run tauri …)
  */
 import { createHash } from "node:crypto";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-} from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -73,22 +65,9 @@ const buildPatchedCli = (version: string, files: string[], binary: string) => {
   const source = mkdtempSync(join(tmpdir(), "tauri-cli-"));
   try {
     const tag = `tauri-cli-v${version}`;
-    run([
-      "git",
-      "clone",
-      "--quiet",
-      "--depth",
-      "1",
-      "--branch",
-      tag,
-      "https://github.com/tauri-apps/tauri",
-      source,
-    ]);
+    run(["git", "clone", "--quiet", "--depth", "1", "--branch", tag, "https://github.com/tauri-apps/tauri", source]);
     for (const file of files) applyPatch(file, source, version);
-    run(
-      ["cargo", "build", "--release", "--locked", "-p", "tauri-cli", "--bin", "cargo-tauri"],
-      source,
-    );
+    run(["cargo", "build", "--release", "--locked", "-p", "tauri-cli", "--bin", "cargo-tauri"], source);
     mkdirSync(join(binary, ".."), { recursive: true });
     copyFileSync(join(source, "target/release/cargo-tauri"), binary);
   } finally {

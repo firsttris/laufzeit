@@ -75,11 +75,7 @@ export function sharedRoots(paths: string[]): Map<string, string> {
   return roots;
 }
 
-export function prefixEntries(
-  prefixes: PrefixInfo[],
-  games: Game[],
-  states: Record<string, PrefixState> = {},
-): PrefixEntry[] {
+export function prefixEntries(prefixes: PrefixInfo[], games: Game[], states: Record<string, PrefixState> = {}): PrefixEntry[] {
   // Keyed as samePath compares.
   const byPath = new Map<string, Game[]>();
   for (const game of games) {
@@ -117,27 +113,15 @@ export function matchesFilter(entry: PrefixEntry, filter: PrefixFilter): boolean
 }
 
 export function filterCounts(entries: PrefixEntry[]): Record<PrefixFilter, number> {
-  const filters: PrefixFilter[] = [
-    "all",
-    "unused",
-    "shared",
-    "not_set_up",
-    "missing",
-    "unreadable",
-  ];
-  return Object.fromEntries(
-    filters.map((filter) => [filter, entries.filter((e) => matchesFilter(e, filter)).length]),
-  ) as Record<PrefixFilter, number>;
+  const filters: PrefixFilter[] = ["all", "unused", "shared", "not_set_up", "missing", "unreadable"];
+  return Object.fromEntries(filters.map((filter) => [filter, entries.filter((e) => matchesFilter(e, filter)).length])) as Record<PrefixFilter, number>;
 }
 
 /** By path or by the name of any game in it. */
 export function matchesQuery(entry: PrefixEntry, query: string): boolean {
   const wanted = searchText(query);
   if (!wanted) return true;
-  return (
-    searchText(entry.path).includes(wanted) ||
-    entry.games.some((game) => searchText(game.name).includes(wanted))
-  );
+  return searchText(entry.path).includes(wanted) || entry.games.some((game) => searchText(game.name).includes(wanted));
 }
 
 export function sortPrefixes(entries: PrefixEntry[], sort: PrefixSort): PrefixEntry[] {
@@ -196,11 +180,7 @@ export function namesLabel(names: string[], shown = 2): string {
 export function prefixOptions(prefixes: PrefixInfo[], games: Game[]): PrefixOption[] {
   const options = prefixEntries(prefixes, games).map((entry) => ({
     path: entry.path,
-    label: entry.games.length
-      ? namesLabel(entry.games.map((g) => g.name))
-      : entry.root
-        ? `…/${entry.rest}`
-        : entry.path,
+    label: entry.games.length ? namesLabel(entry.games.map((g) => g.name)) : entry.root ? `…/${entry.rest}` : entry.path,
     used: entry.games.length > 0,
   }));
   const seen = new Map<string, number>();

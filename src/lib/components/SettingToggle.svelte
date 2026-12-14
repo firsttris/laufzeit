@@ -34,7 +34,9 @@
     <div>
       <span class="label">
         {label}
-        {#if info}<InfoIcon text={info} />{/if}
+        {#if info}
+          <InfoIcon text={info} />
+        {/if}
       </span>
       <p class="desc">{description}</p>
     </div>
@@ -45,12 +47,7 @@
         </button>
       {/if}
       <label class="switch">
-        <input
-          type="checkbox"
-          aria-label={label}
-          {checked}
-          onchange={(e) => onToggle(e.currentTarget.checked)}
-        />
+        <input type="checkbox" aria-label={label} {checked} onchange={(e) => onToggle(e.currentTarget.checked)}>
         <span class="track"><span class="thumb"></span></span>
       </label>
     </div>

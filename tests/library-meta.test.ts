@@ -27,9 +27,7 @@ beforeEach(() => {
 describe("the library's organization", () => {
   it("keys store games by their store entry, others by id", () => {
     expect(meta.gameKey({ id: "a", store: null } as Game)).toBe("a");
-    expect(meta.gameKey({ id: "b", store: { store: "gog", app_name: "123" } } as Game)).toBe(
-      "gog:123",
-    );
+    expect(meta.gameKey({ id: "b", store: { store: "gog", app_name: "123" } } as Game)).toBe("gog:123");
     expect(
       meta.storeEntryKey({
         store: "epic",
@@ -87,9 +85,7 @@ describe("the library's organization", () => {
 
 describe("compatibility", () => {
   it("shows the umu-database's matches first, then ProtonDB's ratings", async () => {
-    invoke
-      .mockResolvedValueOnce({ a: { umu_id: "umu-1", protondb_tier: null } })
-      .mockResolvedValueOnce({ a: { umu_id: "umu-1", protondb_tier: "gold" } });
+    invoke.mockResolvedValueOnce({ a: { umu_id: "umu-1", protondb_tier: null } }).mockResolvedValueOnce({ a: { umu_id: "umu-1", protondb_tier: "gold" } });
     await meta.refreshCompatibility(["a", "b"]);
     expect(invoke.mock.calls).toEqual([
       ["get_compatibility", { keys: ["a", "b"], protondb: false }],
@@ -110,9 +106,7 @@ describe("compatibility", () => {
   });
 
   it("keeps the umu badges when ProtonDB can't be reached", async () => {
-    invoke
-      .mockResolvedValueOnce({ y: { umu_id: "umu-5" } })
-      .mockRejectedValueOnce(new Error("offline"));
+    invoke.mockResolvedValueOnce({ y: { umu_id: "umu-5" } }).mockRejectedValueOnce(new Error("offline"));
     await meta.refreshCompatibility(["y"]);
     expect(get(meta.compatibility).y?.umu_id).toBe("umu-5");
   });

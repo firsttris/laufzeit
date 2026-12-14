@@ -46,13 +46,7 @@
   <p class="hint">{m.githubSettings_hint()}</p>
 
   <div class="row">
-    <input
-      type="password"
-      class="text-input"
-      placeholder={m.githubSettings_tokenPlaceholder()}
-      bind:value={config.token}
-      oninput={() => (saved = false)}
-    />
+    <input type="password" class="text-input" placeholder={m.githubSettings_tokenPlaceholder()} bind:value={config.token} oninput={() => (saved = false)}>
     <button type="button" class="ghost" disabled={saving} onclick={handleSave}>
       {saving ? m.githubSettings_saving() : m.common_save()}
     </button>

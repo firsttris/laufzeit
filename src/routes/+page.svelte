@@ -29,27 +29,11 @@
     listenForPendingLaunch,
   } from "#lib/stores/games.ts";
   import { listenForConfigChanges } from "#lib/stores/library.ts";
-  import {
-    notInstalled,
-    storeGames,
-    storeInstallErrors,
-    storeInstalls,
-  } from "#lib/stores/gameStores.ts";
+  import { notInstalled, storeGames, storeInstallErrors, storeInstalls } from "#lib/stores/gameStores.ts";
   import { appVersion, openReleaseNotes, refreshAppVersion } from "#lib/stores/system.ts";
   import type { Game, StoreGame } from "#lib/types.ts";
 
-  type View =
-    | "library"
-    | "prefixes"
-    | "runners"
-    | "performance"
-    | "graphics"
-    | "overlay"
-    | "proton"
-    | "stores"
-    | "downloads"
-    | "steamgriddb"
-    | "backup";
+  type View = "library" | "prefixes" | "runners" | "performance" | "graphics" | "overlay" | "proton" | "stores" | "downloads" | "steamgriddb" | "backup";
   // Right after a restore (which reloads the window), back on the Backup
   // page, saying what was restored.
   const restoredBackup = takeRestoredBackup();
@@ -73,13 +57,9 @@
   let installingStoreGame = $state<StoreGame | null>(null);
 
   let availableCount = $derived(notInstalled($storeGames).length);
-  let downloadCount = $derived(
-    new Set([...Object.keys($storeInstalls), ...Object.keys($storeInstallErrors)]).size,
-  );
+  let downloadCount = $derived(new Set([...Object.keys($storeInstalls), ...Object.keys($storeInstallErrors)]).size);
   let modalGame = $derived(editing && editing !== "new" ? editing : undefined);
-  let modalTitle = $derived(
-    editing === "new" ? m.library_addGameTitle() : m.library_editGameTitle(),
-  );
+  let modalTitle = $derived(editing === "new" ? m.library_addGameTitle() : m.library_editGameTitle());
 
   // If the app was started via a desktop shortcut (--launch <id>), jump
   // straight into starting that game instead of just showing the library.
@@ -100,16 +80,15 @@
     listeners.then(takePending);
     refreshAppVersion().catch(() => {});
     return () => {
-      listeners.then((unlisten) => unlisten.forEach((stop) => stop()));
+      listeners.then((unlisten) => {
+        for (const stop of unlisten) stop();
+      });
     };
   });
 
   async function takePending() {
     // Each on its own, so one that fails doesn't skip the other.
-    const [pendingGameId, pendingExePath] = await Promise.all([
-      takePendingLaunch().catch(() => null),
-      takePendingInstall().catch(() => null),
-    ]);
+    const [pendingGameId, pendingExePath] = await Promise.all([takePendingLaunch().catch(() => null), takePendingInstall().catch(() => null)]);
     if (pendingGameId) {
       view = "library";
       initGameEvents();
@@ -124,25 +103,13 @@
 <div class="shell">
   <nav class="sidebar">
     <div class="brand">Laufzeit</div>
-    <button
-      type="button"
-      class="nav-item"
-      class:active={view === "library"}
-      onclick={() => (view = "library")}
-    >
+    <button type="button" class="nav-item" class:active={view === "library"} onclick={() => (view = "library")}>
       {m.nav_library()}
     </button>
-    <button
-      type="button"
-      class="nav-item"
-      class:active={view === "downloads"}
-      onclick={() => (view = "downloads")}
-    >
+    <button type="button" class="nav-item" class:active={view === "downloads"} onclick={() => (view = "downloads")}>
       {m.nav_downloads()}
       {#if downloadCount > 0}
-        <span class="nav-badge" class:failed={Object.keys($storeInstalls).length === 0}
-          >{downloadCount}</span
-        >
+        <span class="nav-badge" class:failed={Object.keys($storeInstalls).length === 0}>{downloadCount}</span>
       {/if}
     </button>
     <button
@@ -156,74 +123,37 @@
     >
       {m.nav_prefixes()}
     </button>
-    <button
-      type="button"
-      class="nav-item"
-      class:active={view === "runners"}
-      onclick={() => (view = "runners")}
-    >
+    <button type="button" class="nav-item" class:active={view === "runners"} onclick={() => (view = "runners")}>
       {m.nav_runners()}
     </button>
     <div class="nav-group" title={m.nav_perGameGroupTitle()}>
       {m.nav_perGameGroupLabel()}
     </div>
     {#each SETTINGS_VIEWS as item (item.view)}
-      <button
-        type="button"
-        class="nav-item"
-        class:active={view === item.view}
-        onclick={() => (view = item.view)}
-      >
+      <button type="button" class="nav-item" class:active={view === item.view} onclick={() => (view = item.view)}>
         {item.label()}
       </button>
     {/each}
     <div class="nav-divider"></div>
-    <button
-      type="button"
-      class="nav-item"
-      class:active={view === "stores"}
-      onclick={() => (view = "stores")}
-    >
+    <button type="button" class="nav-item" class:active={view === "stores"} onclick={() => (view = "stores")}>
       {m.nav_stores()}
     </button>
-    <button
-      type="button"
-      class="nav-item"
-      class:active={view === "steamgriddb"}
-      onclick={() => (view = "steamgriddb")}
-    >
+    <button type="button" class="nav-item" class:active={view === "steamgriddb"} onclick={() => (view = "steamgriddb")}>
       {m.nav_steamgriddb()}
     </button>
-    <button
-      type="button"
-      class="nav-item"
-      class:active={view === "backup"}
-      onclick={() => (view = "backup")}
-    >
+    <button type="button" class="nav-item" class:active={view === "backup"} onclick={() => (view = "backup")}>
       {m.nav_backup()}
     </button>
     <div class="nav-spacer"></div>
     <div class="lang-switch" role="group" aria-label={m.nav_languageSwitcher()}>
       {#each ["de", "en"] as const as lng (lng)}
-        <button
-          type="button"
-          class="lang-item"
-          class:active={getLocale() === lng}
-          onclick={() => setLocale(lng as Locale)}
-        >
+        <button type="button" class="lang-item" class:active={getLocale() === lng} onclick={() => setLocale(lng as Locale)}>
           {lng.toUpperCase()}
         </button>
       {/each}
     </div>
     {#if $appVersion}
-      <button
-        type="button"
-        class="version"
-        title={m.nav_versionTitle()}
-        onclick={() => openReleaseNotes().catch(() => {})}
-      >
-        v{$appVersion}
-      </button>
+      <button type="button" class="version" title={m.nav_versionTitle()} onclick={() => openReleaseNotes().catch(() => {})}>v{$appVersion}</button>
     {/if}
   </nav>
 
@@ -320,11 +250,7 @@
   <GameForm existingGame={modalGame} initialTab={editingTab} onSuccess={() => (editing = null)} />
 </Modal>
 
-<Modal
-  open={pickingArtworkFor !== null}
-  title={m.library_selectArtworkTitle()}
-  onClose={() => (pickingArtworkFor = null)}
->
+<Modal open={pickingArtworkFor !== null} title={m.library_selectArtworkTitle()} onClose={() => (pickingArtworkFor = null)}>
   {#if pickingArtworkFor}
     <ArtworkPicker game={pickingArtworkFor} onDone={() => (pickingArtworkFor = null)} />
   {/if}
@@ -332,9 +258,7 @@
 
 <Modal
   open={installingStoreGame !== null}
-  title={installingStoreGame
-    ? m.storeInstall_title({ name: installingStoreGame.title })
-    : m.storeInstall_titleFallback()}
+  title={installingStoreGame ? m.storeInstall_title({ name: installingStoreGame.title }) : m.storeInstall_titleFallback()}
   onClose={() => (installingStoreGame = null)}
 >
   {#if installingStoreGame}
@@ -342,18 +266,9 @@
   {/if}
 </Modal>
 
-<Modal
-  open={installingExePath !== null}
-  title={m.library_installTitle()}
-  closable={!installerRunning}
-  onClose={() => (installingExePath = null)}
->
+<Modal open={installingExePath !== null} title={m.library_installTitle()} closable={!installerRunning} onClose={() => (installingExePath = null)}>
   {#if installingExePath}
-    <InstallDialog
-      exePath={installingExePath}
-      onClose={() => (installingExePath = null)}
-      onBusyChange={(busy) => (installerRunning = busy)}
-    />
+    <InstallDialog exePath={installingExePath} onClose={() => (installingExePath = null)} onBusyChange={(busy) => (installerRunning = busy)} />
   {/if}
 </Modal>
 

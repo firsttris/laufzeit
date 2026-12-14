@@ -119,13 +119,7 @@
             <option value="" disabled selected>{m.gameForm_prefixChoose()}</option>
           {/snippet}
           {#snippet beside()}
-            <button
-              type="button"
-              class="icon-button"
-              title={m.installDialog_newPrefixTitle()}
-              disabled={creatingPrefix || busy}
-              onclick={createNewPrefix}
-            >
+            <button type="button" class="icon-button" title={m.installDialog_newPrefixTitle()} disabled={creatingPrefix || busy} onclick={createNewPrefix}>
               {creatingPrefix ? "…" : "+"}
             </button>
           {/snippet}
@@ -151,24 +145,14 @@
       <div class="candidates">
         {#each candidates as candidate (candidate.exe_path)}
           <label class="candidate">
-            <input
-              type="radio"
-              name="candidate"
-              checked={chosenExePath === candidate.exe_path}
-              onchange={() => selectCandidate(candidate)}
-            />
+            <input type="radio" name="candidate" checked={chosenExePath === candidate.exe_path} onchange={() => selectCandidate(candidate)}>
             <span class="candidate-name">{candidate.name}</span>
             <span class="candidate-path">{candidate.exe_path}</span>
           </label>
         {/each}
       </div>
       <div class="row">
-        <button
-          type="button"
-          class="primary"
-          disabled={!chosenExePath}
-          onclick={() => (phase = "add")}
-        >
+        <button type="button" class="primary" disabled={!chosenExePath} onclick={() => (phase = "add")}>
           {m.installDialog_continueButton()}
         </button>
         <button type="button" onclick={pickExeManually}>{m.installDialog_pickOtherFile()}</button>
@@ -176,25 +160,15 @@
     {:else}
       <p class="hint">{m.installDialog_noCandidatesHint()}</p>
       <div class="row">
-        <button type="button" class="primary" onclick={pickExeManually}
-          >{m.installDialog_pickFile()}</button
-        >
+        <button type="button" class="primary" onclick={pickExeManually}>{m.installDialog_pickFile()}</button>
         {#if logPath}
-          <button type="button" onclick={() => showLog(logPath)}
-            >{m.installDialog_showSetupLog()}</button
-          >
+          <button type="button" onclick={() => showLog(logPath)}>{m.installDialog_showSetupLog()}</button>
         {/if}
       </div>
     {/if}
   {:else if phase === "add"}
     <p class="hint">{m.installDialog_addToLibraryHint()}</p>
-    <GameForm
-      initialName={chosenName}
-      initialExePath={chosenExePath}
-      initialPrefixPath={prefixPath}
-      initialRunnerId={runnerId}
-      onSuccess={onClose}
-    />
+    <GameForm initialName={chosenName} initialExePath={chosenExePath} initialPrefixPath={prefixPath} initialRunnerId={runnerId} onSuccess={onClose} />
   {/if}
 
   {#if error}

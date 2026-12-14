@@ -55,14 +55,10 @@
 </script>
 
 {#snippet chip(value: Collection, label: string, icon?: string, iconClass = "")}
-  <button
-    type="button"
-    class="chip"
-    class:active={collection === value}
-    aria-pressed={collection === value}
-    onclick={() => (collection = value)}
-  >
-    {#if icon}<span class="icon {iconClass}" aria-hidden="true">{icon}</span>{/if}
+  <button type="button" class="chip" class:active={collection === value} aria-pressed={collection === value} onclick={() => (collection = value)}>
+    {#if icon}
+      <span class="icon {iconClass}" aria-hidden="true">{icon}</span>
+    {/if}
     {label}
     <span class="count">{counts[value] ?? 0}</span>
   </button>
@@ -101,7 +97,7 @@
         onblur={() => {
           if (!newName.trim()) adding = false;
         }}
-      />
+      >
       <button type="submit" class="primary">{m.categories_add()}</button>
     </form>
   {:else}
@@ -110,13 +106,7 @@
     </button>
   {/if}
   {#if categories.length > 0}
-    <button
-      type="button"
-      class="chip manage"
-      aria-label={m.gameList_chips_manage()}
-      title={m.gameList_chips_manage()}
-      onclick={() => (managing = true)}
-    >
+    <button type="button" class="chip manage" aria-label={m.gameList_chips_manage()} title={m.gameList_chips_manage()} onclick={() => (managing = true)}>
       ⚙
     </button>
   {/if}

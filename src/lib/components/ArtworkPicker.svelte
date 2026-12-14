@@ -44,9 +44,7 @@
     // Cleans up leftover ".exe"/camelCase artifacts in names stored before
     // GameForm started prettifying them — a no-op on an already-clean name.
     query: prettifyExeName(game.name),
-    selectedGame: game.steamgriddb_id
-      ? { id: game.steamgriddb_id, name: game.name, verified: false }
-      : null,
+    selectedGame: game.steamgriddb_id ? { id: game.steamgriddb_id, name: game.name, verified: false } : null,
   }));
 
   let kind = $state<Kind>("cover");
@@ -60,13 +58,7 @@
   let picking = $state(false);
   let removing = $state(false);
 
-  const currentUrl = $derived(
-    kind === "cover"
-      ? game.cover_url
-      : kind === "icon"
-        ? game.steamgriddb_icon_url
-        : (game.artwork[kind] ?? null),
-  );
+  const currentUrl = $derived(kind === "cover" ? game.cover_url : kind === "icon" ? game.steamgriddb_icon_url : (game.artwork[kind] ?? null));
 
   onMount(async () => {
     if (stage === "assets" && selectedGame) {
@@ -181,14 +173,7 @@
 <div class="picker">
   <div class="kind-tabs" role="tablist">
     {#each Object.keys(kindLabels) as k (k)}
-      <button
-        type="button"
-        role="tab"
-        aria-selected={kind === k}
-        class="kind-tab"
-        class:active={kind === k}
-        onclick={() => switchKind(k as Kind)}
-      >
+      <button type="button" role="tab" aria-selected={kind === k} class="kind-tab" class:active={kind === k} onclick={() => switchKind(k as Kind)}>
         {kindLabels[k as Kind]}
       </button>
     {/each}
@@ -202,7 +187,7 @@
     <div class="current">
       <span class="tune-title">{m.artworkPicker_currentSelection()}</span>
       <div class="current-row">
-        <img class="current-asset shape-{kind}" src={currentUrl} alt="" />
+        <img class="current-asset shape-{kind}" src={currentUrl} alt="">
         <button type="button" class="ghost" disabled={removing} onclick={handleRemove}>
           {removing ? m.artworkPicker_removing() : m.common_remove()}
         </button>
@@ -218,10 +203,8 @@
         placeholder={m.artworkPicker_searchPlaceholder()}
         bind:value={query}
         onkeydown={(e) => e.key === "Enter" && handleSearch()}
-      />
-      <button type="button" onclick={handleSearch} disabled={loading}
-        >{m.artworkPicker_searchButton()}</button
       >
+      <button type="button" onclick={handleSearch} disabled={loading}>{m.artworkPicker_searchButton()}</button>
     </div>
 
     {#if loading}
@@ -236,16 +219,16 @@
           <li>
             <button type="button" class="match" onclick={() => selectMatch(match)}>
               <span>{match.name}</span>
-              {#if match.verified}<span class="badge">{m.artworkPicker_verified()}</span>{/if}
+              {#if match.verified}
+                <span class="badge">{m.artworkPicker_verified()}</span>
+              {/if}
             </button>
           </li>
         {/each}
       </ul>
     {/if}
   {:else}
-    <button type="button" class="ghost back" onclick={backToSearch}
-      >{m.artworkPicker_backToSearch()}</button
-    >
+    <button type="button" class="ghost back" onclick={backToSearch}>{m.artworkPicker_backToSearch()}</button>
 
     {#if loading}
       <p class="hint">{m.artworkPicker_loadingKind({ kind: kindLabels[kind] })}</p>
@@ -254,18 +237,10 @@
     {:else if assetOptions.length === 0}
       <p class="hint">{m.artworkPicker_noKindOptions({ kind: kindLabels[kind] })}</p>
     {:else}
-      <div
-        class="grid-options"
-        class:landscape={kind === "wide" || kind === "hero" || kind === "logo"}
-      >
+      <div class="grid-options" class:landscape={kind === "wide" || kind === "hero" || kind === "logo"}>
         {#each assetOptions as asset (asset.id)}
-          <button
-            type="button"
-            class="grid-option shape-{kind}"
-            disabled={picking}
-            onclick={() => pickAsset(asset)}
-          >
-            <img src={asset.thumb} alt="" loading="lazy" />
+          <button type="button" class="grid-option shape-{kind}" disabled={picking} onclick={() => pickAsset(asset)}>
+            <img src={asset.thumb} alt="" loading="lazy">
           </button>
         {/each}
       </div>

@@ -81,7 +81,9 @@
   }
 </script>
 
-{#snippet defaultId()}<code>umu-default</code>{/snippet}
+{#snippet defaultId()}
+  <code>umu-default</code>
+{/snippet}
 
 <section class="umu-picker">
   <div>
@@ -93,15 +95,13 @@
     {#if umuId}
       <span>
         <code>GAMEID={umuId}</code>
-        {#if umuStore}<code>STORE={umuStore}</code>{/if}
+        {#if umuStore}
+          <code>STORE={umuStore}</code>
+        {/if}
       </span>
-      <button type="button" class="reset" onclick={() => onchange(null, null)}
-        >{m.common_remove()}</button
-      >
+      <button type="button" class="reset" onclick={() => onchange(null, null)}>{m.common_remove()}</button>
     {:else}
-      <span class="hint"
-        ><Message message={m.umuPicker_noneSetHint} parts={{ id: defaultId }} /></span
-      >
+      <span class="hint"><Message message={m.umuPicker_noneSetHint} parts={{ id: defaultId }} /></span>
     {/if}
   </div>
 
@@ -117,10 +117,8 @@
           handleSearch();
         }
       }}
-    />
-    <button type="button" onclick={handleSearch} disabled={loading}
-      >{m.umuPicker_searchButton()}</button
     >
+    <button type="button" onclick={handleSearch} disabled={loading}>{m.umuPicker_searchButton()}</button>
   </div>
 
   {#if loading}
@@ -152,12 +150,7 @@
 
   <details class="manual">
     <summary>{m.umuPicker_manualSummary()}</summary>
-    <input
-      type="text"
-      placeholder={m.umuPicker_manualPlaceholder()}
-      value={umuId ?? ""}
-      oninput={(e) => onchange(e.currentTarget.value || null, null)}
-    />
+    <input type="text" placeholder={m.umuPicker_manualPlaceholder()} value={umuId ?? ""} oninput={(e) => onchange(e.currentTarget.value || null, null)}>
     <p class="hint">
       {m.umuPicker_manualHintBefore()} <code>umu-&lt;ID&gt;</code>
       {m.umuPicker_manualHintAfter()}
@@ -193,6 +186,12 @@
     align-items: center;
     gap: 1em;
     min-height: 2em;
+  }
+
+  .match code {
+    flex-shrink: 0;
+    font-size: 0.78em;
+    color: var(--text-muted);
   }
 
   .current code {
@@ -262,12 +261,6 @@
     background: var(--surface-raised);
     padding: 0.15em 0.6em;
     border-radius: 999px;
-  }
-
-  .match code {
-    flex-shrink: 0;
-    font-size: 0.78em;
-    color: var(--text-muted);
   }
 
   .manual summary {

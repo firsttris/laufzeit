@@ -29,20 +29,12 @@
   } = $props();
 
   const curated = $derived(
-    options
-      .filter((o) => PROTON_OPTION_ORDER.includes(o.config))
-      .sort(
-        (a, b) => PROTON_OPTION_ORDER.indexOf(a.config) - PROTON_OPTION_ORDER.indexOf(b.config),
-      ),
+    options.filter((o) => PROTON_OPTION_ORDER.includes(o.config)).sort((a, b) => PROTON_OPTION_ORDER.indexOf(a.config) - PROTON_OPTION_ORDER.indexOf(b.config)),
   );
   const others = $derived(options.filter((o) => !PROTON_OPTION_ORDER.includes(o.config)));
   // Set here, but unknown to the runner — e.g. carried over from an older
   // Proton version. Harmless, but shown so they can be cleared.
-  const unknown = $derived(
-    Object.keys(values).filter(
-      (name) => !options.some((o) => o.env === name || o.aliases.includes(name)),
-    ),
-  );
+  const unknown = $derived(Object.keys(values).filter((name) => !options.some((o) => o.env === name || o.aliases.includes(name))));
 
   // Looks under every name the runner accepts for this switch, so a value
   // saved under an alias (or under a name an older runner preferred) shows up.
@@ -71,9 +63,7 @@
   function neutralLabel(option: ProtonOption): string {
     if (!inherited) return m.protonEditor_neutralDefault();
     const global = lookup(inherited, option);
-    return global === null
-      ? m.protonEditor_neutralGlobal()
-      : m.protonEditor_neutralGlobalState({ state: global ? m.common_on() : m.common_off() });
+    return global === null ? m.protonEditor_neutralGlobal() : m.protonEditor_neutralGlobalState({ state: global ? m.common_on() : m.common_off() });
   }
 </script>
 
@@ -117,11 +107,7 @@
       <div class="compact-list">
         {#each others as option (option.config)}
           <div class="compact-row" class:overridden={lookup(values, option) !== null}>
-            <code
-              title={option.aliases.length
-                ? m.protonEditor_alsoAliases({ aliases: option.aliases.join(", ") })
-                : ""}
-            >
+            <code title={option.aliases.length ? m.protonEditor_alsoAliases({ aliases: option.aliases.join(", ") }) : ""}>
               {option.env}
             </code>
             {@render tristate(option)}
@@ -137,9 +123,7 @@
       {#each unknown as name (name)}
         <div class="compact-row overridden">
           <code>{name}={values[name] ? "1" : "0"}</code>
-          <button type="button" class="reset" onclick={() => remove(name)}
-            >{m.common_remove()}</button
-          >
+          <button type="button" class="reset" onclick={() => remove(name)}>{m.common_remove()}</button>
         </div>
       {/each}
     </div>

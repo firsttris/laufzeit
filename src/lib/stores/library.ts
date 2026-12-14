@@ -10,11 +10,6 @@ import { refreshLibraryMeta } from "#lib/stores/libraryMeta.ts";
 // library's categories, favorites and play times.
 export function listenForConfigChanges(): Promise<UnlistenFn> {
   return listen("config-changed", async () => {
-    await Promise.allSettled([
-      refreshGames(),
-      refreshPrefixes(),
-      refreshSteamGames(),
-      refreshLibraryMeta(),
-    ]);
+    await Promise.allSettled([refreshGames(), refreshPrefixes(), refreshSteamGames(), refreshLibraryMeta()]);
   });
 }
