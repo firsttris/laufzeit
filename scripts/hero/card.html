@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- The README's hero (docs/hero.png) and the link preview (docs/social-preview.png), drawn from the app's
+     own screenshots: bun scripts/hero/render.mjs (see render.mjs). -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      * {
+        margin: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: var(--w);
+        height: var(--h);
+      }
+      body {
+        font-family: Inter, "Segoe UI", system-ui, sans-serif;
+        color: #e8eaed;
+        overflow: hidden;
+        background:
+          radial-gradient(ellipse at 15% 20%, #2a2f6b 0, transparent 55%),
+          radial-gradient(ellipse at 90% 90%, #0f4a63 0, transparent 55%), #0e0f13;
+        display: flex;
+        align-items: center;
+        gap: var(--gap);
+        padding: 0 var(--pad);
+      }
+      .text {
+        flex: 0 0 var(--tw);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.5em;
+        font-size: var(--brand);
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .brand img {
+        width: 1.6em;
+        height: 1.6em;
+      }
+      h1 {
+        font-size: var(--h1);
+        line-height: 1.08;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        margin: 0.55em 0 0.45em;
+      }
+      h1 span {
+        background: linear-gradient(90deg, #8f7dff, #5b8cff 50%, #3cc4f0);
+        -webkit-background-clip: text;
+        color: transparent;
+      }
+      p {
+        font-size: var(--p);
+        line-height: 1.45;
+        color: #aab1bd;
+      }
+      .cmd {
+        margin-top: 1.1em;
+        font:
+          500 var(--code) "JetBrains Mono",
+          "Fira Code",
+          monospace;
+        color: #c9d4ff;
+        background: #171a21;
+        border: 1px solid #2a2f3a;
+        border-radius: 0.6em;
+        padding: 0.75em 1em;
+        display: inline-block;
+      }
+      .cmd b {
+        color: #3ecf8e;
+        font-weight: 500;
+      }
+      .shot {
+        flex: 1;
+        position: relative;
+        height: 100%;
+      }
+      .shot > img {
+        position: absolute;
+        border-radius: 14px;
+        box-shadow:
+          0 0 0 1px rgb(255 255 255/0.12),
+          0 30px 80px rgb(0 0 0/0.55),
+          0 0 60px rgb(91 140 255/0.18);
+      }
+      .a {
+        width: var(--sw);
+        top: var(--st);
+        left: 0;
+      }
+      /* The details panel of screenshot-game.png: its right 420 px, the upper 640 */
+      .b {
+        position: absolute;
+        width: var(--bw);
+        aspect-ratio: 420/640;
+        top: var(--bt);
+        right: var(--br);
+        overflow: hidden;
+        border-radius: 14px;
+        box-shadow:
+          0 0 0 1px rgb(255 255 255/0.12),
+          0 30px 80px rgb(0 0 0/0.55),
+          0 0 60px rgb(91 140 255/0.18);
+      }
+      .b img {
+        position: static;
+        width: calc(100% * 1280 / 420);
+        margin-left: calc(-100% * 860 / 420);
+        border-radius: 0;
+        box-shadow: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="text">
+      <div class="brand"><img src="../../src-tauri/icons/icon.svg" />Laufzeit</div>
+      <h1>Hand your games to an agent. <span>Then play.</span></h1>
+      <p>
+        Windows games on Linux with Wine and Proton. An AI agent adds, fixes and tests them, or you
+        do it in a few clicks.
+      </p>
+      <div class="cmd"><b>$</b> laufzeit game add --name "Fallout 4" …</div>
+    </div>
+    <div class="shot">
+      <img class="a" src="../../docs/screenshot-library.png" />
+      <div class="b"><img src="../../docs/screenshot-game.png" /></div>
+    </div>
+  </body>
+</html>

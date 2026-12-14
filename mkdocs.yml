@@ -1,6 +1,7 @@
 # The documentation as a website: https://firsttris.github.io/laufzeit/
-# Source is docs/, built with MkDocs Material (.github/workflows/docs.yml).
-# Locally: pip install -r requirements-docs.txt && mkdocs serve
+# Source is docs/, built with Zensical (.github/workflows/docs.yml), the successor of MkDocs Material;
+# it reads this file as it is (https://zensical.org/docs/setup/basics/).
+# Locally: pip install -r requirements-docs.txt && zensical serve
 site_name: Laufzeit
 site_description: >-
   The agentic game launcher for Linux: let an AI agent add, fix and organize
@@ -12,7 +13,7 @@ repo_url: https://github.com/firsttris/laufzeit
 repo_name: firsttris/laufzeit
 edit_uri: edit/main/docs/
 copyright: >-
-  MIT License · Laufzeit is not affiliated with Valve, Steam, WineHQ,
+  License GPL-3.0 · Laufzeit is not affiliated with Valve, Steam, WineHQ,
   CodeWeavers or SteamGridDB.
 
 docs_dir: docs
@@ -21,7 +22,8 @@ docs_dir: docs
 use_directory_urls: false
 
 nav:
-  - Overview: README.md
+  - Home: index.md
+  - Overview: overview.md
   - For players:
       - Getting started: getting-started.md
       - User guide: user-guide.md
@@ -35,8 +37,10 @@ nav:
 
 theme:
   name: material
+  # Search engines and link previews (overrides/main.html)
+  custom_dir: overrides
   language: en
-  logo: assets/logo.png
+  logo: assets/icon.svg
   favicon: assets/favicon.png
   icon:
     repo: fontawesome/brands/github
@@ -69,22 +73,25 @@ theme:
     - toc.follow
     - content.code.copy
     - content.action.edit
+    - content.tabs.link
 
 extra_css:
   - assets/stylesheets/extra.css
+  - assets/stylesheets/home.css
 
 plugins:
   - search
-  - git-revision-date-localized:
-      type: date
-      fallback_to_build_date: true
-
-validation:
-  links:
-    anchors: warn
+  # Fonts and other external files are downloaded by the build and served from the site itself, so a
+  # visitor's browser asks neither Google Fonts nor a CDN. Only in CI (GitHub sets CI=true): offline,
+  # a local --strict build would fail otherwise.
+  - privacy:
+      enabled: !ENV [CI, false]
 
 markdown_extensions:
   - admonition
+  # GitHub-style notes (> [!NOTE]) as boxes, on GitHub as on the website
+  - pymdownx.quotes:
+      callouts: true
   - attr_list
   - md_in_html
   - tables
