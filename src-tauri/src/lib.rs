@@ -127,6 +127,55 @@ fn find_flag_arg(args: &[String], flag: &str) -> Option<String> {
         .map(|pair| pair[1].clone())
 }
 
+/// The browser engine: Chromium through CEF (Cargo.toml says why not WebKitGTK).
+///
+/// Chromium as CEF builds it talks to Google on its own: secure DNS probes, sign-in state,
+/// search, the translation model, network time and component updates. Laufzeit only shows its
+/// own pages, so each is switched off, and Google's sign-in, search, update and translation-model
+/// addresses point to a closed local port. Switches need their dashes: without them and a value
+/// the runtime appends them as plain arguments, which Chromium ignores. The same switches as
+/// Schreibzeug's (Speicherstadt/schreibzeug, apps/desktop/src-tauri/src/lib.rs), which checked
+/// them against a net log.
+pub(crate) fn runtime() -> tauri_runtime_cef::Cef {
+    const NOWHERE: &str = "http://127.0.0.1:9";
+    const OFF: [&str; 6] = [
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-domain-reliability",
+        "--disable-sync",
+        "--no-default-browser-check",
+        "--no-pings",
+    ];
+    let elsewhere = [
+        ("--gaia-url", NOWHERE.to_owned()),
+        ("--google-base-url", NOWHERE.to_owned()),
+        ("--component-updater", format!("url-source={NOWHERE}")),
+        ("--translate-ranker-model-url", NOWHERE.to_owned()),
+    ];
+    // Inside a Flatpak, Chromium cannot set up its own process sandbox (no user namespaces, no
+    // setuid helper) and would stop with "No usable sandbox!"; Flatpak's sandbox stands in for it,
+    // as for other Chromium-based apps there that do without zypak.
+    let sandbox = if flatpak_id().is_some() {
+        tauri_runtime_cef::SandboxPolicy::Disabled
+    } else {
+        tauri_runtime_cef::SandboxPolicy::Auto
+    };
+    let cef = tauri_runtime_cef::Cef::default()
+        .sandbox(sandbox)
+        .profile_preference("safebrowsing.enabled", false)
+        .profile_preference("signin.allowed", false)
+        .profile_preference("translate.enabled", false)
+        .global_preference("dns_over_https.mode", "off")
+        .spell_checking(false)
+        .disable_features(["DnsOverHttps", "NetworkTimeServiceQuerying"]);
+    let cef = OFF.into_iter().fold(cef, |cef, switch| {
+        cef.command_line_arg(switch, None::<String>)
+    });
+    elsewhere.into_iter().fold(cef, |cef, (switch, value)| {
+        cef.command_line_arg(switch, Some(value))
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let args: Vec<String> = std::env::args().collect();
@@ -151,7 +200,7 @@ pub fn run() {
         glib::set_prgname(Some(id.as_str()));
     }
 
-    let mut builder = tauri::Builder::default();
+    let mut builder = tauri::Builder::default().runtime(runtime());
     // A `--run` game runs in a process of its own, next to an open Laufzeit,
     // so it stays out of the single-instance handoff.
     if run_game_id.is_none() {

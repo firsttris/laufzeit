@@ -44,7 +44,6 @@ finish-args:
   - --unset-env=STEAM_RUNTIME
   - --unset-env=STEAM_RUNTIME_PREFER_HOST_LIBRARIES
   - --unset-env=SDL_VIDEODRIVER
-  - --env=WEBKIT_DISABLE_DMABUF_RENDERER=1
 
 add-extensions:
   org.freedesktop.Platform.Compat.i386:
@@ -74,9 +73,6 @@ modules:
         dest-filename: ld.so.conf
         contents: |
           /app/lib/i386-linux-gnu
-
-  # Tray icon (tauri's tray-icon loads it at runtime).
-  - shared-modules/libayatana-appindicator/libayatana-appindicator-gtk3.json
 
   # winetricks needs these for a Wine runner (Heroic builds the same three).
   - name: 7zip
@@ -129,6 +125,9 @@ modules:
         XDG_CACHE_HOME: /run/build/laufzeit/flatpak-node/cache
         npm_config_cache: /run/build/laufzeit/flatpak-node/npm-cache
         npm_config_offline: "true"
+        # Chromium (CEF), laid out below the way the cef crate's build expects it, so that it
+        # doesn't download it (which the Flatpak build can't).
+        CEF_PATH: /run/build/laufzeit/cef
     sources:
       # The checkout this manifest is in. Flathub would use a git source with the release tag.
       - type: dir
@@ -143,12 +142,26 @@ modules:
           - .svelte-kit
       - node-sources.json
       - cargo-sources.json
+      # The CEF version the cef crate in Cargo.lock builds against (its version's "+156.0.30" part);
+      # update it with that crate.
+      - type: archive
+        url: https://cef-builds.spotifycdn.com/cef_binary_156.0.30%2Bg6028375%2Bchromium-156.0.8078.96_linux64_minimal.tar.bz2
+        sha256: 356db99d653698aa9ba78b22965032b4fa5b23ba079ffdbaa5d28a8530f04011
+        dest: cef-archive
     build-commands:
+      # The layout download-cef makes from the archive: Release/ and Resources/ in one folder,
+      # with the headers and the wrapper's sources, and archive.json naming the version.
+      - mkdir cef && mv cef-archive/Release/* cef-archive/Resources/* cef/
+      - mv cef-archive/include cef-archive/cmake cef-archive/libcef_dll cef-archive/CMakeLists.txt cef-archive/CREDITS.html cef/
+      - printf '{"type":"minimal","name":"cef_binary_156.0.30+g6028375+chromium-156.0.8078.96_linux64_minimal.tar.bz2","sha1":""}' > cef/archive.json
       - npm ci --offline
       - cargo --offline fetch --manifest-path src-tauri/Cargo.toml
       # tauri.conf.json builds the frontend with bun, which the SDK doesn't have.
       - npx tauri build --no-bundle --config '{"build":{"beforeBuildCommand":"npm run build"}}'
-      - install -Dm755 src-tauri/target/release/laufzeit /app/bin/laufzeit
+      # Chromium loads its files from next to the executable, so both live in /app/lib/laufzeit.
+      - install -Dm755 src-tauri/target/release/laufzeit /app/lib/laufzeit/laufzeit
+      - cd cef && cp -a libcef.so libvk_swiftshader.so libvulkan.so.1 vk_swiftshader_icd.json *.pak icudtl.dat v8_context_snapshot.bin locales /app/lib/laufzeit/
+      - ln -s ../lib/laufzeit/laufzeit /app/bin/laufzeit
       - install -Dm644 src-tauri/icons/32x32.png /app/share/icons/hicolor/32x32/apps/io.github.firsttris.Laufzeit.png
       - install -Dm644 src-tauri/icons/64x64.png /app/share/icons/hicolor/64x64/apps/io.github.firsttris.Laufzeit.png
       - install -Dm644 src-tauri/icons/128x128.png /app/share/icons/hicolor/128x128/apps/io.github.firsttris.Laufzeit.png

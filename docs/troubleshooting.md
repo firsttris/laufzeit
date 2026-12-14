@@ -3,8 +3,7 @@
 - [A game doesn't start](#a-game-doesnt-start)
 - [Common messages](#common-messages)
 - [The app itself](#the-app-itself)
-  - [AppImage crashes (EGL_BAD_PARAMETER) or shows a blank window](#appimage-crashes-egl_bad_parameter-or-shows-a-blank-window)
-  - [Clearing the WebKit cache](#clearing-the-webkit-cache)
+  - [Clearing the browser data](#clearing-the-browser-data)
   - [No tray icon](#no-tray-icon)
 - [FAQ](#faq)
 - [Reporting a bug](#reporting-a-bug)
@@ -59,56 +58,16 @@ skips GameMode on purpose and uses the performance power profile instead. The ga
 
 ## The app itself
 
-### AppImage crashes (EGL_BAD_PARAMETER) or shows a blank window
+### Clearing the browser data
 
-**Symptom:** Launching the AppImage immediately fails with
-
-```text
-Could not create default EGL display: EGL_BAD_PARAMETER. Aborting...
-```
-
-or the window opens but stays completely white. This was seen with an AMD GPU on a very recent
-distribution (Bazzite/Fedora 44, Mesa 26.2.2), but not on another PC with an NVIDIA GPU.
-
-**Cause:** The AppImage bundles the WebKitGTK version that was current when it was built (in an
-Ubuntu 24.04 build container). That version doesn't work with very recent Mesa and graphics driver
-versions. Neither `WEBKIT_DISABLE_DMABUF_RENDERER=1`, `WEBKIT_DISABLE_COMPOSITING_MODE=1`,
-`GDK_BACKEND=x11` nor `LIBGL_ALWAYS_SOFTWARE=1` fix it reliably: at best they prevent the crash, but
-the window stays white.
-
-**Workaround:** Use the `.deb` or `.rpm` package where your distribution supports it, or build
-Laufzeit yourself. Both link against your system's WebKitGTK, which renders normally on the same
-machine:
+The window is Chromium (CEF), whose profile lives in `~/.cache/com.tristan.laufzeit/cef/`: caches,
+and in its LocalStorage the remembered language and library view. Quit Laufzeit first, then:
 
 ```bash
-bun install
-bun run tauri build   # not "cargo build --release": that doesn't embed the frontend,
-                      # and the app then tries to reach the dev server
-./src-tauri/target/release/laufzeit
+rm -rf ~/.cache/com.tristan.laufzeit/cef
 ```
 
-See [Building from source](development.md#building-from-source) for the build requirements.
-
-**Proper fix (still open):** Build the AppImage without bundling WebKitGTK and GTK, so it always uses
-the host's libraries. Swapping only the bundled `libwebkit2gtk-4.1.so.0` for the system's failed on a
-further incompatibility with the also-bundled GLib, so the bundle needs to be reworked as a whole.
-
-On crashing, the process sometimes stays behind as a zombie and has to be ended with `kill -9`.
-
-### Clearing the WebKit cache
-
-The window is a WebKitGTK webview, whose cache lives in
-`~/.local/share/com.tristan.laufzeit/WebKitCache/`. Next to it are `CacheStorage/` (Cache API),
-`storage/` (IndexedDB) and `localstorage/` (LocalStorage).
-
-Quit Laufzeit first (otherwise WebKit writes the files back on exit), then:
-
-```bash
-rm -rf ~/.local/share/com.tristan.laufzeit/WebKitCache
-```
-
-Deleting `localstorage/` as well resets the remembered language and library view. Your library and
-settings are not stored there and stay.
+Your library and settings are not stored there and stay.
 
 ### No tray icon
 
