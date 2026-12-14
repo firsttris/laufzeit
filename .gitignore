@@ -25,3 +25,4 @@ vite.config.ts.timestamp-*
 
 # Zensical build cache (zensical build / serve)
 /.cache
+/.cef

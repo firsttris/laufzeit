@@ -21,3 +21,5 @@ src/lib/bindings/
 overrides/
 # Zensical build cache
 .cache/
+# Chromium (CEF), downloaded by the Rust build into CEF_PATH (CI keeps it in .cef).
+.cef/
