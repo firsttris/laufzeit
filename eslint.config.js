@@ -34,6 +34,8 @@ export default ts.config(
       // flatpak-builder's state and build output.
       ".flatpak-builder/",
       "flatpak/",
+      // Chromium (CEF), downloaded by the Rust build into CEF_PATH in CI.
+      ".cef/",
     ],
   },
 );
