@@ -29,9 +29,12 @@ jobs:
   build:
     name: Build release bundles
     needs: tested
-    # The oldest Ubuntu LTS still in standard support (glibc 2.35), so the AppImage runs on
-    # older distributions too; Renovate leaves this runner alone (.github/renovate.json5).
-    runs-on: ubuntu-22.04
+    # The oldest Ubuntu LTS with GTK 4.14, which the Chromium (CEF) runtime needs (glibc 2.39);
+    # Renovate leaves this runner alone (.github/renovate.json5).
+    runs-on: ubuntu-24.04
+    env:
+      # Where the Rust build downloads Chromium (CEF) to; the cache step below keeps it
+      CEF_PATH: ${{ github.workspace }}/.cef
 
     steps:
       - name: Checkout
@@ -50,18 +53,36 @@ jobs:
         with:
           workspaces: src-tauri
 
+      # GTK 4 (4.14 or newer), which the Chromium (CEF) runtime builds against. Chromium itself is
+      # downloaded by the Rust build, about 1 GB, into CEF_PATH and kept in the Actions cache.
       # The packages come from the Actions cache: the Ubuntu mirror is sometimes very slow (this
       # step once took 12 minutes)
       - name: Install Linux system dependencies for Tauri
         uses: firsttris/workflows/actions/apt-install@v1
         with:
           packages: |
-            libwebkit2gtk-4.1-dev
-            libxdo-dev
-            libssl-dev
-            libayatana-appindicator3-dev
+            libgtk-4-dev
             librsvg2-dev
             patchelf
+
+      - name: Cache Chromium (CEF)
+        uses: actions/cache@v6
+        with:
+          path: .cef
+          key: cef-linux-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: cef-linux-
+
+      # The patched Tauri CLI (patches/README.md), built once per CLI version and patch set.
+      # Remove it with the patches.
+      - name: Patched Tauri CLI cache key
+        id: tauri-cli
+        run: echo "key=patched-tauri-cli-$ImageOS-$(jq -r '.devDependencies["@tauri-apps/cli"]' package.json)-${{ hashFiles('patches/*.patch') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache patched Tauri CLI
+        uses: actions/cache@v6
+        with:
+          path: src-tauri/target/patched-cli
+          key: ${{ steps.tauri-cli.outputs.key }}
 
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile

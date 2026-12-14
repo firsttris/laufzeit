@@ -145,9 +145,7 @@ Download the latest build from the [releases page](https://github.com/firsttris/
 | `.rpm` | Fedora, openSUSE, Nobara | `sudo dnf install ./laufzeit-*.x86_64.rpm` |
 | `.flatpak` | Any distribution with Flatpak (releases after 0.1.10) | `flatpak install --user ./laufzeit_*_x86_64.flatpak` |
 
-On immutable distributions such as Bazzite or SteamOS, use the Flatpak or the AppImage. If the AppImage shows a
-blank window or crashes with `EGL_BAD_PARAMETER`, see
-[Troubleshooting](https://firsttris.github.io/laufzeit/troubleshooting.html#appimage-crashes-egl_bad_parameter-or-shows-a-blank-window).
+On immutable distributions such as Bazzite or SteamOS, use the Flatpak or the AppImage.
 
 To build Laufzeit yourself, follow [Building from source](https://firsttris.github.io/laufzeit/development.html#building-from-source).
 

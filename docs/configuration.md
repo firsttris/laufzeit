@@ -57,7 +57,11 @@ before editing the file.
 | `logs/prefixes/<prefix>/` | The last 10 logs of setup programs, winetricks and Wine tools run in a prefix. |
 | `logs/stores/<store>/<app>/` | The last 10 install logs of each store game. |
 | `shortcut-icons/` | The icon of the *Install Laufzeit* file-manager entry. |
-| `WebKitCache/`, `storage/`, `localstorage/` | The window's own browser data (see [Troubleshooting](troubleshooting.md#clearing-the-webkit-cache)). |
+| `WebKitCache/`, `storage/`, `localstorage/` | Browser data of versions up to 0.2.5, which used WebKitGTK; no longer read. |
+
+`~/.cache/com.tristan.laufzeit/cef/` holds the window's own browser data (Chromium's profile: the
+remembered language and library view, caches; see
+[Troubleshooting](troubleshooting.md#clearing-the-browser-data)).
 
 `~/.cache/com.tristan.laufzeit/umu-database.json` caches the umu database for the protonfixes search
 and the library's umu fix badges for a day, and `protondb.json` the games' ProtonDB ratings for a

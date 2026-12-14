@@ -1,0 +1,34 @@
+# Patches for the Tauri CLI (temporary)
+
+`scripts/tauri.ts` builds the Tauri CLI from Tauri's sources at the version in `package.json` (tag
+`tauri-cli-v<version>`) with these patches applied, and `bun run tauri` uses it instead of the
+published CLI. The same workaround as in Schreibzeug.
+
+## tauri-cli-cef-angle-optional.patch
+
+The bundler copies `libEGL.so` and `libGLESv2.so` from the CEF distribution into every Linux package
+(`crates/tauri-bundler/src/bundle/linux/debian.rs`, `rpm.rs`, `appimage/sharun_cef.rs`). CEF 154 and
+newer no longer ship them on Linux, so the .deb, the .rpm and the AppImage fail. The patch skips the
+two when CEF has none; Chromium then uses the system's `libEGL.so.1` and `libGLESv2.so.2`.
+Everything else CEF needs stays required.
+
+## Settings for the AppImage
+
+`scripts/tauri.ts` also sets two variables for quick-sharun, which the bundler runs to make the
+AppImage (a value already set wins):
+
+- `STRACE_BINARY=laufzeit`: quick-sharun starts every binary for a few seconds to find the libraries
+  it loads, and cannot stop one that keeps running without a terminal. Only the app is traced.
+- `ANYLINUX_LIB=0`: its `anylinux.c` was removed from pkgforge-dev/Anylinux-AppImages, so its
+  download fails; the library is an optional compatibility helper.
+
+## Remove it again
+
+Once a Tauri release copies the two only when they exist:
+
+- delete this folder and `scripts/tauri.ts`;
+- in `package.json`, set the `tauri` script back to `tauri`;
+- in `.github/workflows/ci.yml` and `release.yml`, remove the cache step for the patched CLI.
+
+`scripts/tauri.ts` stops with a pointer here when a patch no longer applies to a new CLI version,
+which is the usual sign that Tauri changed or fixed that code.

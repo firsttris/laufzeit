@@ -14,8 +14,11 @@ How to build Laufzeit, how the code is organized, and what CI checks before a ch
 
 ## Building from source
 
-Laufzeit is a [Tauri 2](https://v2.tauri.app/) app: a Rust backend with a
-[SvelteKit](https://svelte.dev/docs/kit) frontend (Svelte 5, TypeScript) rendered by WebKitGTK.
+Laufzeit is a [Tauri](https://tauri.app/) app: a Rust backend with a
+[SvelteKit](https://svelte.dev/docs/kit) frontend (Svelte 5, TypeScript) rendered by Chromium.
+It uses Tauri 3 (alpha) with its CEF runtime (`tauri-runtime-cef`) instead of WebKitGTK: WebKitGTK's
+renderer aborted the whole window on some colour emoji (the COLRv1 fonts most distributions now
+ship), for example while typing in the search.
 
 **You need:**
 
@@ -26,14 +29,17 @@ Laufzeit is a [Tauri 2](https://v2.tauri.app/) app: a Rust backend with a
   ```
 
 - [Bun](https://bun.sh/) as the package manager and script runner
-- Tauri's system libraries. On Debian/Ubuntu:
+- GTK 4.14 or newer with its headers, CMake and git. On Debian/Ubuntu (24.04 or newer):
 
   ```bash
-  sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file \
-    libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+  sudo apt install libgtk-4-dev build-essential cmake curl file git librsvg2-dev patchelf
   ```
 
-  For Fedora, Arch and others, see [Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/#linux).
+  On Fedora: `sudo dnf install gtk4-devel cmake gcc-c++ librsvg2-devel patchelf`.
+
+The first build downloads Chromium (CEF, about 1 GB unpacked) into the build folder; set `CEF_PATH`
+to a folder of your own to keep one copy for all checkouts. `bun run tauri` also builds a patched
+Tauri CLI once (see `patches/README.md`): the published alpha can't make the Linux packages yet.
 
 **Then:**
 
@@ -220,7 +226,7 @@ CI (`.github/workflows/ci.yml`) runs on every pull request to `main` that isn't 
 6. `cargo test`, then a check that `src/lib/bindings` is up to date
 7. `bun run build` and `cargo build --release`
 
-The Tauri system packages come from the Actions cache (`apt-install` from
+The system packages and Chromium (CEF) come from the Actions cache (`apt-install` from
 [firsttris/workflows](https://github.com/firsttris/workflows)), because the Ubuntu mirror is
 sometimes very slow.
 
@@ -327,9 +333,8 @@ Releases are built by CI from a tag `vX.Y.Z`, with the shared workflows from
    Ubuntu 24.04, and attaches them to a GitHub release.
 
 The AppImage is published as `laufzeit_<version>_amd64.AppImage` (up to 0.1.10 as
-`…_amd64-ubuntu-compat.AppImage`). It bundles WebKitGTK from its build environment, which can clash
-with very new graphics drivers; see
-[Troubleshooting](troubleshooting.md#appimage-crashes-egl_bad_parameter-or-shows-a-blank-window).
+`…_amd64-ubuntu-compat.AppImage`). It bundles Chromium (CEF) and GTK 4 from its build environment
+(Ubuntu 24.04), so it needs glibc 2.39 or newer.
 
 ## Documentation website
 

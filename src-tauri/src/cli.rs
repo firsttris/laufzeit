@@ -407,7 +407,7 @@ static EXIT_CODE: AtomicI32 = AtomicI32::new(0);
 
 /// Runs the command line in `args` and exits. Usage errors exit with 2, a
 /// failed command with 1.
-pub fn run(args: &[String], context: tauri::Context<tauri::Wry>) -> ! {
+pub fn run(args: &[String], context: tauri::Context) -> ! {
     let cli = Cli::try_parse_from(args).unwrap_or_else(|e| e.exit());
     let locale = LocaleState::default().get();
     // Needs neither the config nor the desktop session.
@@ -429,7 +429,13 @@ pub fn run(args: &[String], context: tauri::Context<tauri::Wry>) -> ! {
         std::process::exit(1);
     }
 
+    // Chromium starts with the app even though the command line opens no window: no GPU process
+    // for it, and only fatal messages on stderr, which carries the command's own output.
+    let runtime = crate::runtime()
+        .command_line_arg("--disable-gpu", None::<String>)
+        .command_line_arg("--log-level", Some("3"));
     let result = tauri::Builder::default()
+        .runtime(runtime)
         .setup(move |app| {
             app.manage(LocaleState::default());
             // Taken before the config is read, and kept until the process

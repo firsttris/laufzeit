@@ -24,7 +24,7 @@ This guide takes you from a fresh install to a running game in a few minutes.
 Download a package from the [latest release](https://github.com/firsttris/laufzeit/releases/latest):
 
 - **Flatpak** (any distribution with Flatpak, including immutable ones like Bazzite and SteamOS;
-  releases after 0.1.10). It brings its own WebKitGTK, and MangoHud and Gamescope come as Flathub
+  releases after 0.1.10). It brings its own Chromium, and MangoHud and Gamescope come as Flathub
   extensions; Laufzeit shows the command when one is missing:
 
   ```bash
