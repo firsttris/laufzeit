@@ -28,6 +28,8 @@ Steam artwork. Everything an agent does on the command line also works with a fe
 
 🖼️ **[Tour in pictures](https://firsttris.github.io/laufzeit/)**: library, game details, stores, runners and the overlay
 
+🤖 **Let an agent set it up**: run `laufzeit skill install` once and hand your games to Claude Code or another coding agent, see [Let an agent do it](#let-an-agent-do-it)
+
 <sub>🇩🇪 Laufzeit startet Windows-Spiele unter Linux mit Wine und Proton, und ein KI-Agent wie Claude Code richtet sie für dich ein, repariert und testet sie. Die App gibt es auf Deutsch und Englisch.</sub>
 
 </div>
@@ -318,7 +320,7 @@ report of which games run, and how, helps just as much.
 
 ⭐ **Like Laufzeit?** A [star on GitHub](https://github.com/firsttris/laufzeit) helps others find it.
 
-[Report a bug](https://github.com/firsttris/laufzeit/issues/new) &nbsp;·&nbsp; [Request a feature](https://github.com/firsttris/laufzeit/issues/new) &nbsp;·&nbsp; [Releases](https://github.com/firsttris/laufzeit/releases)
+[Report a bug](https://github.com/firsttris/laufzeit/issues/new) &nbsp;·&nbsp; [Request a feature](https://github.com/firsttris/laufzeit/issues/new) &nbsp;·&nbsp; [Documentation](https://firsttris.github.io/laufzeit/) &nbsp;·&nbsp; [Releases](https://github.com/firsttris/laufzeit/releases)
 
 <sub>License: <a href="LICENSE">GPL-3.0</a> · © Tristan Teufel and contributors<br>
 Changed versions you pass on must stay under the GPL and come with their source code; a commercial license without these obligations is available via <a href="https://teufel-it.de">teufel-it.de</a>.<br>
