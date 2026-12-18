@@ -55,6 +55,24 @@
   <url type="homepage">https://github.com/firsttris/laufzeit</url>
   <url type="bugtracker">https://github.com/firsttris/laufzeit/issues</url>
   <url type="vcs-browser">https://github.com/firsttris/laufzeit</url>
+  <keywords>
+    <keyword>Wine</keyword>
+    <keyword>Proton</keyword>
+    <keyword>Proton-GE</keyword>
+    <keyword>umu</keyword>
+    <keyword>Windows games</keyword>
+    <keyword>game launcher</keyword>
+    <keyword>Epic Games</keyword>
+    <keyword>GOG</keyword>
+    <keyword>Amazon Games</keyword>
+    <keyword>Steam</keyword>
+    <keyword>DXVK</keyword>
+    <keyword>MangoHud</keyword>
+    <keyword>Gamescope</keyword>
+    <keyword>Lutris</keyword>
+    <keyword>Heroic</keyword>
+    <keyword>Bottles</keyword>
+  </keywords>
   <categories>
     <category>Game</category>
   </categories>
