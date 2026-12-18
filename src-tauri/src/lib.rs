@@ -330,7 +330,12 @@ pub fn run() {
                 commands::backup::daily_backup(&backup_app)
             });
             check_tray_host(app.handle());
-            setup_tray(app.handle())?;
+            // Without a tray icon Laufzeit still has to start: closing the
+            // window then quits instead of hiding into a tray that isn't there.
+            if let Err(err) = setup_tray(app.handle()) {
+                eprintln!("Laufzeit: no tray icon: {err}");
+                app.state::<TrayAvailable>().mark_missing();
+            }
             // Best-effort: a file manager's "Öffnen mit" context menu working
             // is a nice-to-have, not something worth failing startup over —
             // or delaying it for, since it waits on update-desktop-database.
