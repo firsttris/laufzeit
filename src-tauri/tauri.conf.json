@@ -7,6 +7,7 @@
     "beforeDevCommand": "bun run dev",
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "bun run build",
+    "beforeBundleCommand": "sh scripts/appimage-metainfo.sh",
     "frontendDist": "../build"
   },
   "app": {
@@ -41,6 +42,9 @@
       "icons/icon.ico"
     ],
     "linux": {
+      "appimage": {
+        "files": { "/usr/share/metainfo/laufzeit.appdata.xml": "target/appimage/laufzeit.appdata.xml" }
+      },
       "deb": {
         "conflicts": ["prefixr"],
         "replaces": ["prefixr"]

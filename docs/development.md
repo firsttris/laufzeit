@@ -348,6 +348,12 @@ The AppImage is published as `laufzeit_<version>_amd64.AppImage` (up to 0.1.10 a
 `…_amd64-ubuntu-compat.AppImage`). It bundles Chromium (CEF) and GTK 4 from its build environment
 (Ubuntu 24.04), so it needs glibc 2.39 or newer.
 
+The AppImage carries the Flatpak's metainfo as `usr/share/metainfo/laufzeit.appdata.xml`:
+`scripts/appimage-metainfo.sh` (Tauri's `beforeBundleCommand`) points its launchable at the
+AppImage's desktop entry and sets the release entry. The AppImage catalog
+([appimage.github.io](https://appimage.github.io/)) takes the description, screenshots and links
+from this file, so edit `flatpak/io.github.firsttris.Laufzeit.metainfo.xml` for both.
+
 ## Documentation website
 
 These pages are published at [firsttris.github.io/laufzeit](https://firsttris.github.io/laufzeit/),
