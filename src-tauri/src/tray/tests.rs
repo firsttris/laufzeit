@@ -69,3 +69,20 @@ fn running_games_are_sorted_by_name() {
         vec!["Anno 1800", "Baldur's Gate 3", "Zelda"]
     );
 }
+
+#[test]
+fn a_failed_tray_setup_is_not_undone_by_the_host_check() {
+    let tray = TrayAvailable(AtomicBool::new(true));
+    tray.mark_missing();
+    tray.record_host_check(true);
+    assert!(!tray.get());
+}
+
+#[test]
+fn the_host_check_can_still_report_a_missing_host() {
+    let tray = TrayAvailable(AtomicBool::new(true));
+    tray.record_host_check(true);
+    assert!(tray.get());
+    tray.record_host_check(false);
+    assert!(!tray.get());
+}

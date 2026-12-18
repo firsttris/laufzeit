@@ -46,6 +46,18 @@ impl TrayAvailable {
     pub fn get(&self) -> bool {
         self.0.load(Ordering::SeqCst)
     }
+
+    /// The tray icon couldn't be created (no session bus, e.g. in a sandbox
+    /// without D-Bus). Final: a later host check can't bring it back.
+    pub fn mark_missing(&self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+
+    /// The background host check's answer. Only ever lowers the flag, so it
+    /// can't override `mark_missing` when it answers after the failed setup.
+    fn record_host_check(&self, found: bool) {
+        self.0.fetch_and(found, Ordering::SeqCst);
+    }
 }
 
 /// Manages `TrayAvailable` and asks the session bus in the background.
@@ -54,8 +66,7 @@ pub fn check_tray_host(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         app.state::<TrayAvailable>()
-            .0
-            .store(tray_host_available(), Ordering::SeqCst);
+            .record_host_check(tray_host_available());
     });
 }
 
