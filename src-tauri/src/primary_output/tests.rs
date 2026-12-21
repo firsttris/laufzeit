@@ -402,3 +402,103 @@ fn a_crashed_laufzeits_window_rule_goes_at_the_next_start() {
     assert_eq!(std::fs::read_to_string(&file).unwrap(), USER_RULES);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A `kwinrulesrc` from before KWin 5.20 lists its rules by `count=` alone,
+/// in groups `[1]`, `[2]`, …; KWin still reads it that way while `rules=` is
+/// missing (`RuleBookSettings::usrRead`).
+const LEGACY_USER_RULES: &str = "[1]\nDescription=Firefox on desktop 2\nwmclass=firefox\nwmclassmatch=1\n\n[2]\nDescription=Steam small\nwmclass=steam\nwmclassmatch=1\n\n[General]\ncount=2\n";
+
+fn listed_rules(text: &str) -> Vec<String> {
+    text.split("[General]\n")
+        .nth(1)
+        .expect("[General]")
+        .lines()
+        .find_map(|line| line.strip_prefix("rules="))
+        .map(|ids| {
+            ids.split(',')
+                .filter(|id| !id.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_legacy_rules_file_keeps_the_users_rules_with_and_after_the_window_rule() {
+    let text = kwin::with_rule(LEGACY_USER_RULES, 1);
+    assert_eq!(
+        listed_rules(&text),
+        ["laufzeit-launch-monitor", "1", "2"],
+        "the user's rules are no longer listed in\n{text}"
+    );
+    let restored = kwin::without_rule(&text).expect("the rule was there");
+    assert_eq!(
+        listed_rules(&restored),
+        ["1", "2"],
+        "the user's rules are gone for good in\n{restored}"
+    );
+    assert!(restored.contains("count=2"), "{restored}");
+}
+
+#[test]
+fn a_rule_that_cant_be_rewritten_for_a_later_launch_still_goes_with_the_last_game() {
+    let (_one, _bus) = fake_kwin::start();
+    let dir = std::env::temp_dir().join(format!("laufzeit-kwin-rule-stuck-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("kwinrulesrc");
+    std::fs::write(&file, USER_RULES).unwrap();
+    let rule = |screen| {
+        Some(kwin::RulePlacement {
+            file: file.clone(),
+            screen,
+        })
+    };
+    let targets = ["DP-2".to_string()];
+
+    let first = kwin::move_game_windows(&dir, &targets, rule(1)).expect("first launch");
+    // The next write fails: its temporary file can't be created.
+    std::fs::create_dir_all(file.with_extension("laufzeit-tmp")).unwrap();
+    let second = kwin::move_game_windows(&dir, &targets, rule(0)).expect("second launch");
+    std::fs::remove_dir_all(file.with_extension("laufzeit-tmp")).unwrap();
+    drop(first);
+    drop(second);
+
+    let text = std::fs::read_to_string(&file).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(text, USER_RULES, "the rule outlived the games");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_rules_file_stays_a_symlink() {
+    let (_one, _bus) = fake_kwin::start();
+    let dir = std::env::temp_dir().join(format!("laufzeit-kwin-rule-link-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    // As dotfile managers (GNU Stow, home-manager, chezmoi's symlink mode) do.
+    let target = dir.join("dotfiles-kwinrulesrc");
+    std::fs::write(&target, USER_RULES).unwrap();
+    let file = dir.join("kwinrulesrc");
+    std::os::unix::fs::symlink(&target, &file).unwrap();
+
+    let game = kwin::move_game_windows(
+        &dir,
+        &["DP-2".to_string()],
+        Some(kwin::RulePlacement {
+            file: file.clone(),
+            screen: 1,
+        }),
+    )
+    .expect("launch");
+    let during = std::fs::read_to_string(&target).unwrap();
+    drop(game);
+
+    let still_link = std::fs::symlink_metadata(&file)
+        .unwrap()
+        .file_type()
+        .is_symlink();
+    let after = std::fs::read_to_string(&target).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(still_link, "kwinrulesrc was replaced by a regular file");
+    assert!(during.contains("[laufzeit-launch-monitor]"), "{during}");
+    assert_eq!(after, USER_RULES);
+}
