@@ -31,9 +31,17 @@
       }
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ0NTkxRTkwNjkzMjhGMTQKUldRVWp6SnBrQjVaMUxyWXhIa0tsT2F0N2hmdjJQSFVtY2pkbHJNT2FBWDlhZ09EVUJPeGh5ZzMK",
+      "requireSignedVersion": true,
+      "endpoints": ["https://github.com/firsttris/laufzeit/releases/latest/download/latest.json"]
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "category": "Game",
     "icon": [
       "icons/32x32.png",

@@ -54,6 +54,20 @@ Download a package from the [latest release](https://github.com/firsttris/laufze
 Start Laufzeit as your normal user, not with `sudo`. A prefix created as root would be owned by
 root, and your desktop session couldn't use it afterwards, so Laufzeit refuses to start as root.
 
+### Updates
+
+Laufzeit looks for a new release when it starts and every six hours after. When there is one,
+**Update to …** shows at the bottom of the sidebar:
+
+- **AppImage**: *Update now* downloads the new AppImage and puts it in place of the file you
+  started; *Restart now* starts the new version.
+- **.deb** and **.rpm**: *Update now* installs the new package after asking for your password.
+- **Flatpak**: the dialog links to the release page; download the new `.flatpak` and install it
+  as above.
+
+Each update is signed, and Laufzeit installs only one whose signature matches the release key.
+While a game runs, Laufzeit restarts only once the game is closed.
+
 ## 2. Get a runner
 
 Open **Runners** in the sidebar and click **Download runner**. Pick a source and a version:

@@ -24,7 +24,8 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 use host_env::flatpak_id;
 
-use commands::about::open_release_notes;
+use commands::about::{open_release_notes, open_release_page};
+use commands::app_update::{check_app_update, install_app_update, restart_app, PendingAppUpdate};
 use commands::backup::{
     create_backup, get_backup_config, inspect_backup, list_backups, native_library, restore_backup,
     save_backup_config,
@@ -258,6 +259,7 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             // Managed first and only ever from an env-var best guess here:
             // the frontend (and its own locale detection/choice) doesn't
@@ -310,6 +312,7 @@ pub fn run() {
             app.manage(RunningGames::default());
             app.manage(LaunchingGames::default());
             app.manage(StoreInstalls::default());
+            app.manage(PendingAppUpdate::default());
             app.manage(WindowVisible::new(true));
 
             if let Some(game_id) = run_game_id {
@@ -376,6 +379,10 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            check_app_update,
+            open_release_page,
+            install_app_update,
+            restart_app,
             list_runners,
             delete_runner,
             list_proton_options,

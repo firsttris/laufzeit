@@ -24,6 +24,11 @@ pub enum AppError {
     GameAlreadyRunning,
     /// games::remove_game — the game is still starting or running.
     GameRunning,
+    /// app_update::install_app_update — this build can't replace itself (a
+    /// Flatpak, or not a package); it's updated the way it was installed.
+    UpdateNotInstallable,
+    /// app_update::restart_app — a game is still starting or running.
+    RestartWhileGamesRun,
     /// games::stop_game_in_other_instance — another Laufzeit process runs the
     /// game (in a Flatpak, out of sight of this one) and didn't take the stop:
     /// it's still preparing the launch, or it's an older Laufzeit.

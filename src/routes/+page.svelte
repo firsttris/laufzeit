@@ -17,6 +17,7 @@
   import BackupSettings from "#lib/components/BackupSettings.svelte";
   import { takeRestoredBackup } from "#lib/stores/backup.ts";
   import DownloadsView from "#lib/components/DownloadsView.svelte";
+  import AppUpdateNotice from "#lib/components/AppUpdateNotice.svelte";
   import Modal from "#lib/components/Modal.svelte";
   import { getLocale, setLocale, type Locale } from "#lib/i18n/index.svelte.ts";
   import {
@@ -152,6 +153,7 @@
         </button>
       {/each}
     </div>
+    <AppUpdateNotice />
     {#if $appVersion}
       <button type="button" class="version" title={m.nav_versionTitle()} onclick={() => openReleaseNotes().catch(() => {})}>v{$appVersion}</button>
     {/if}

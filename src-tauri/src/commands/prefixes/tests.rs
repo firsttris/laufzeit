@@ -133,7 +133,10 @@ fn a_prefix_named_through_a_link_is_the_one_in_the_config() {
     assert!(same_folder(&listed, &prefix));
     assert_eq!(listed_prefix(&config, &prefix), Some(listed.as_path()));
     // The name the config has, so it compares equal with its other paths.
-    assert_eq!(known_prefix(&config, prefix.to_str().unwrap()), Ok(listed.clone()));
+    assert_eq!(
+        known_prefix(&config, prefix.to_str().unwrap()),
+        Ok(listed.clone())
+    );
     assert_eq!(
         known_prefix_path(&config, &used),
         Some(home.join("u/Games/used-by-a-game"))

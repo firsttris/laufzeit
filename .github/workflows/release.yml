@@ -100,8 +100,17 @@ jobs:
         if: needs.tested.outputs.tested != 'true'
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
 
+      # Signs each bundle for the updater (a .sig next to it, see createUpdaterArtifacts in
+      # tauri.conf.json) with the key whose public half is in tauri.conf.json
       - name: Build Tauri release bundles
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: bun run tauri build
+
+      # What the apps' updater reads: the version and the signed file of each package
+      - name: Updater manifest
+        run: sh scripts/updater-manifest.sh src-tauri/target/release/bundle src-tauri/target/release/bundle/latest.json
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v7
@@ -109,10 +118,10 @@ jobs:
           name: release-bundles
           path: |
             src-tauri/target/release/bundle/**/*.AppImage
-            src-tauri/target/release/bundle/**/*.AppImage.tar.gz
             src-tauri/target/release/bundle/**/*.deb
             src-tauri/target/release/bundle/**/*.rpm
             src-tauri/target/release/bundle/**/*.sig
+            src-tauri/target/release/bundle/latest.json
 
   flatpak:
     needs: tested

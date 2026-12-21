@@ -160,7 +160,9 @@ pub async fn delete_prefix(
     }
 
     let mut config = state.locked();
-    config.prefixes.retain(|p| !same_folder(&p.path, &prefix_path));
+    config
+        .prefixes
+        .retain(|p| !same_folder(&p.path, &prefix_path));
     save_config(&app, &config).map_err(AppError::from)
 }
 

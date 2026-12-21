@@ -1,4 +1,5 @@
 pub mod about;
+pub mod app_update;
 pub mod backup;
 pub mod binary_vdf;
 pub mod compatibility;

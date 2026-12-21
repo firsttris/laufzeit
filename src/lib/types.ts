@@ -4,6 +4,9 @@
 // Rust types, not these.
 export type { ActiveGame } from "./bindings/ActiveGame";
 export type { AppError } from "./bindings/AppError";
+export type { AppUpdate } from "./bindings/AppUpdate";
+export type { AppUpdateProgress } from "./bindings/AppUpdateProgress";
+export type { UpdateMethod } from "./bindings/UpdateMethod";
 export type { BackupConfig } from "./bindings/BackupConfig";
 export type { BackupInfo } from "./bindings/BackupInfo";
 export type { BackupReason } from "./bindings/BackupReason";
