@@ -7,7 +7,7 @@ Exec=laufzeit
 Icon=io.github.firsttris.Laufzeit
 Terminal=false
 Categories=Game;
-Keywords=wine;proton;umu;windows;games;prefix;prefixr;
+Keywords=wine;proton;umu;windows;games;prefix;
 StartupWMClass=io.github.firsttris.Laufzeit
 # Prefixr's app ID, the name Laufzeit had before: Flatpak carries its ~/.var/app folder over.
 X-Flatpak-RenamedFrom=io.github.firsttris.Prefixr.desktop;

@@ -5,7 +5,7 @@ description: Run the user's Linux game library through Laufzeit's command line. 
 
 # Laufzeit
 
-Laufzeit is a Linux launcher for Windows games (called Prefixr until version 0.2). Everything its window does, its command line
+Laufzeit is a Linux launcher for Windows games. Everything its window does, its command line
 `laufzeit` does too, with the same checks and the same launch. The user usually keeps the window
 open: it shows every change within a second, so they can watch and try a game right away.
 
