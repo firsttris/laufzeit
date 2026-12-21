@@ -191,7 +191,9 @@ fn add_rule(rule: &RulePlacement) {
     let text = fs::read_to_string(&rule.file).unwrap_or_default();
     let mut file = RULES_FILE.lock().unwrap_or_else(|e| e.into_inner());
     // A rule from an earlier launch in another file (HOME changed, say).
-    if let Some(old) = file.take().filter(|old| *old != rule.file) {
+    // The same file keeps its entry until written: a rule that couldn't be
+    // replaced still goes when the last game exits.
+    if let Some(old) = file.take_if(|old| *old != rule.file) {
         drop_rule_from(&old);
     }
     if write_rules_file(&rule.file, &with_rule(&text, rule.screen)).is_ok() {
