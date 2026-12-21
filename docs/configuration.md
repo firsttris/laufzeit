@@ -82,31 +82,6 @@ Your prefixes live wherever you created or found them; Laufzeit only remembers t
 | `~/.claude/skills/laufzeit/SKILL.md` | Only when you run `laufzeit skill install`: the [Laufzeit skill](cli.md#the-laufzeit-skill) for Claude Code. |
 | `/etc/sysctl.d/99-laufzeit-max-map-count.conf` | Only when you click **Increase now** for `vm.max_map_count`, after a password prompt. |
 
-## Coming from Prefixr
-
-Laufzeit was called Prefixr until version 0.2. The first start under the new name, from the window,
-a shortcut, Steam or the command line, carries everything over:
-
-- `~/.config/com.tristan.prefixr/`, `~/.local/share/com.tristan.prefixr/` and
-  `~/.cache/com.tristan.prefixr/` move to the `com.tristan.laufzeit` folders, and the paths in
-  `config.json` that pointed into them are changed to match. A folder that already exists under the
-  new name is left alone. `~/.local/share/com.tristan.prefixr` stays behind as a symlink to the new
-  folder, so whatever else points into it (a prefix's own files, the store tools' install lists)
-  keeps working.
-- Desktop and start menu shortcuts and Steam entries that start a game through Prefixr are rewritten
-  to start it through Laufzeit. Steam's are rewritten only while Steam is closed (in the Flatpak
-  always), so start Laufzeit once with Steam closed. *Install Prefixr* leaves the file manager's
-  *Open With* menu.
-- An installed Prefixr skill (`~/.claude/skills/prefixr`) is replaced by the Laufzeit skill.
-- A backup Prefixr made restores as one of Laufzeit's.
-- The `.deb` and `.rpm` packages replace the `prefixr` package.
-- The Flatpak's app ID is now `io.github.firsttris.Laufzeit`. Its `.desktop` file names the old one
-  in `X-Flatpak-RenamedFrom`, so Flatpak moves `~/.var/app/io.github.firsttris.Prefixr` over on
-  the first start. Uninstall the old Flatpak afterwards with
-  `flatpak uninstall io.github.firsttris.Prefixr`. Should the library still come up empty, make a
-  backup in the old Flatpak and restore it in Laufzeit (see [Backing up and
-  resetting](#backing-up-and-resetting)).
-
 ## Command-line options
 
 | Option | Effect |

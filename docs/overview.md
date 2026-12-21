@@ -6,8 +6,6 @@ driven by an AI agent through its [command line](cli.md). These pages cover ever
 first launch to how the code is put together.
 Also as a website with search: **https://firsttris.github.io/laufzeit/**
 
-Laufzeit was called **Prefixr** until version 0.2; see [Coming from Prefixr](configuration.md#coming-from-prefixr).
-
 ## For players
 
 - **[Getting started](getting-started.md)**: install Laufzeit, download a runner, create a prefix

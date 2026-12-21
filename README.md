@@ -34,12 +34,6 @@ Steam artwork. Everything an agent does on the command line also works with a fe
 
 </div>
 
-> [!NOTE]
-> **Laufzeit was called Prefixr until version 0.2.** It was renamed because of the similarly named
-> [prefixer](https://github.com/wojtmic/prefixer). Updating carries your library, settings, shortcuts
-> and Steam entries over on the first start; see
-> [Coming from Prefixr](https://firsttris.github.io/laufzeit/configuration.html#coming-from-prefixr).
-
 ## Why Laufzeit?
 
 **Your Windows games next to your Steam library, without editing launch scripts.**
@@ -262,8 +256,7 @@ key. There is no telemetry.
 <details>
 <summary><b>Why the name?</b></summary>
 
-*Laufzeit* is German for *runtime*, which is what it gives your games. Until version 0.2 it was called
-Prefixr.
+*Laufzeit* is German for *runtime*, which is what it gives your games.
 </details>
 
 ## Documentation
