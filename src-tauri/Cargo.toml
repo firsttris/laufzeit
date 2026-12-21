@@ -63,6 +63,8 @@ glib = "0.22"
 x11-dl = "2"
 
 [dev-dependencies]
+# The KWin window rule's pattern, checked as KWin (PCRE) reads it.
+regex = "1"
 tempfile = "3"
 ts-rs = { version = "12", features = ["uuid-impl", "no-serde-warnings"] }
 

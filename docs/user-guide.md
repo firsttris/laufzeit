@@ -390,9 +390,13 @@ itself already runs inside a Gamescope session (as in Steam's Game Mode).
 
 **Monitor for games** is for setups with several monitors. Wine opens fullscreen games on the
 **Primary monitor** (the default), wherever Laufzeit's window is. With **Laufzeit's monitor**, the game
-starts on the monitor Laufzeit is on instead. On KDE Plasma with Wayland, a KWin script moves the
-game's windows there while it runs (KWin would reset a changed primary monitor right away); as Wine
-still thinks the game is on the primary monitor, this is for monitors with the same resolution.
+starts on the monitor Laufzeit is on instead. On KDE Plasma with Wayland (KWin would reset a changed
+primary monitor right away), Laufzeit adds a window rule while games run (in `~/.config/kwinrulesrc`,
+taken out again when the last game exits), so KWin puts a game's windows on that monitor before they
+show; while the game runs it stays there. Where the rule can't be added (no `kscreen-doctor`, as in
+the Flatpak), a KWin script moves the windows there once they show, so they appear on the primary
+monitor for a moment. As Wine still thinks the game is on the primary monitor, this is for monitors
+with the same resolution.
 Elsewhere, the monitor Laufzeit is on becomes the primary one for X11 programs (Xwayland included)
 while the game runs, and the previous one comes back when it exits; Proton's Wayland driver ignores
 that. A Wayland desktop's panels don't move. On KDE Plasma, when Laufzeit's window is hidden, e.g.
