@@ -36,13 +36,44 @@ pub fn effective_prefix_path(path: &Path) -> PathBuf {
 /// handed.
 pub(crate) fn known_prefix(config: &AppConfig, path: &str) -> Result<PathBuf, String> {
     let path = PathBuf::from(path);
-    let known = config.prefixes.iter().any(|p| p.path == path)
-        || config.games.iter().any(|g| g.prefix_path == path);
-    if known {
-        Ok(path)
-    } else {
-        Err(format!("No prefix known at {}", path.display()))
-    }
+    known_prefix_path(config, &path).ok_or_else(|| format!("No prefix known at {}", path.display()))
+}
+
+/// Whether `a` and `b` are the same folder: the same name, or the same folder
+/// once links are resolved. On Fedora Atomic (Bazzite, Silverblue, Kinoite)
+/// `/home` is a link to `/var/home`, so one folder has two names: the file
+/// chooser can hand over `/var/home/u/…` for the `/home/u/…` in the config.
+/// A folder that doesn't exist (yet) compares by name only.
+pub(crate) fn same_folder(a: &Path, b: &Path) -> bool {
+    a == b
+        || match (fs::canonicalize(a), fs::canonicalize(b)) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => false,
+        }
+}
+
+/// The name the prefix list has for the folder at `path`, if it's listed.
+pub(crate) fn listed_prefix<'a>(config: &'a AppConfig, path: &Path) -> Option<&'a Path> {
+    config
+        .prefixes
+        .iter()
+        .map(|p| p.path.as_path())
+        .find(|listed| same_folder(listed, path))
+}
+
+/// The name Laufzeit already has for the prefix at `path`: the list's, else a
+/// game's (a prefix removed from the list is still that game's own). Always
+/// the stored name, so it compares equal with the config's other paths.
+pub(crate) fn known_prefix_path(config: &AppConfig, path: &Path) -> Option<PathBuf> {
+    listed_prefix(config, path)
+        .or_else(|| {
+            config
+                .games
+                .iter()
+                .map(|g| g.prefix_path.as_path())
+                .find(|used| same_folder(used, path))
+        })
+        .map(Path::to_path_buf)
 }
 
 /// Registers a prefix path with the app — either a brand-new, empty folder
@@ -62,7 +93,7 @@ pub fn add_prefix(
 
     let mut config = state.locked();
 
-    if config.prefixes.iter().any(|p| p.path == prefix_path) {
+    if listed_prefix(&config, &prefix_path).is_some() {
         return Err(AppError::PrefixAlreadyExists {
             path: prefix_path.display().to_string(),
         });
@@ -111,10 +142,14 @@ pub async fn delete_prefix(
     let mut guards = Vec::new();
     {
         let config = state.locked();
-        if !config.prefixes.iter().any(|p| p.path == prefix_path) {
+        if listed_prefix(&config, &prefix_path).is_none() {
             return Err(format!("No prefix known at {path}").into());
         }
-        for game in config.games.iter().filter(|g| g.prefix_path == prefix_path) {
+        for game in config
+            .games
+            .iter()
+            .filter(|g| same_folder(&g.prefix_path, &prefix_path))
+        {
             let Some(guard) = launching.claim(game.id) else {
                 return Err(AppError::PrefixInUse {
                     game_name: game.name.clone(),
@@ -125,7 +160,7 @@ pub async fn delete_prefix(
     }
 
     let mut config = state.locked();
-    config.prefixes.retain(|p| p.path != prefix_path);
+    config.prefixes.retain(|p| !same_folder(&p.path, &prefix_path));
     save_config(&app, &config).map_err(AppError::from)
 }
 

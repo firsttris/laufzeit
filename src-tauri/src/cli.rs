@@ -24,7 +24,7 @@ use crate::commands::games::{
 };
 use crate::commands::library::game_key;
 use crate::commands::logs::game_log_dir;
-use crate::commands::prefixes::{add_prefix, delete_prefix};
+use crate::commands::prefixes::{add_prefix, delete_prefix, known_prefix_path, same_folder};
 use crate::commands::runner_downloads::{
     download_runner, list_runner_releases, list_runner_sources,
 };
@@ -770,13 +770,8 @@ fn check_runner(app: &AppHandle, runner_id: &str) -> Result<RunnerKind, AppError
 /// The prefix at `path`, added to Laufzeit first if it doesn't know it yet.
 fn ensure_prefix(app: &AppHandle, out: Out, path: &Path) -> Result<PathBuf, AppError> {
     let path = absolute(path)?;
-    let known = {
-        let config = config(app);
-        config.prefixes.iter().any(|p| p.path == path)
-            || config.games.iter().any(|g| g.prefix_path == path)
-    };
-    if known {
-        return Ok(path);
+    if let Some(known) = known_prefix_path(&config(app), &path) {
+        return Ok(known);
     }
     let added = add_prefix(app.clone(), app.state(), path.display().to_string())?;
     out.note(&format!("Added the prefix {}", added.display()));
@@ -1231,7 +1226,7 @@ fn prefix_runner(config: &AppConfig, prefix: &Path, runner: RunnerArg) -> Result
     let used: HashSet<&str> = config
         .games
         .iter()
-        .filter(|g| g.prefix_path == prefix)
+        .filter(|g| same_folder(&g.prefix_path, prefix))
         .map(|g| g.runner_id.as_str())
         .collect();
     match used.into_iter().collect::<Vec<_>>().as_slice() {
@@ -1264,7 +1259,7 @@ async fn prefix_command(app: &AppHandle, out: Out, command: PrefixCommand) -> Re
                     games: config
                         .games
                         .iter()
-                        .filter(|g| g.prefix_path == p.path)
+                        .filter(|g| same_folder(&g.prefix_path, &p.path))
                         .map(|g| g.name.clone())
                         .collect(),
                     exists: p.path.join("drive_c").is_dir(),

@@ -102,3 +102,44 @@ fn states_come_back_in_order_and_a_slow_folder_times_out() {
         ]
     );
 }
+
+/// Fedora Atomic: `/home` links to `/var/home`, so one prefix has two names.
+#[test]
+fn a_prefix_named_through_a_link_is_the_one_in_the_config() {
+    let dir = TestDir::new("dir");
+    let var_home = dir.join("var/home");
+    let prefix = var_home.join("u/Games/prefix");
+    fs::create_dir_all(prefix.join("drive_c")).unwrap();
+    let home = dir.join("home");
+    std::os::unix::fs::symlink(&var_home, &home).unwrap();
+    let listed = home.join("u/Games/prefix");
+    let used = var_home.join("u/Games/used-by-a-game");
+    fs::create_dir_all(&used).unwrap();
+    let game: crate::models::Game = serde_json::from_value(serde_json::json!({
+        "id": uuid::Uuid::new_v4(),
+        "name": "Game",
+        "exe_path": "/games/game.exe",
+        "prefix_path": home.join("u/Games/used-by-a-game"),
+        "runner_id": "wine",
+    }))
+    .unwrap();
+    let config: AppConfig = serde_json::from_value(serde_json::json!({
+        "runners_dir": "/runners",
+        "prefixes": [{ "path": listed }],
+        "games": [game],
+    }))
+    .unwrap();
+
+    assert!(same_folder(&listed, &prefix));
+    assert_eq!(listed_prefix(&config, &prefix), Some(listed.as_path()));
+    // The name the config has, so it compares equal with its other paths.
+    assert_eq!(known_prefix(&config, prefix.to_str().unwrap()), Ok(listed.clone()));
+    assert_eq!(
+        known_prefix_path(&config, &used),
+        Some(home.join("u/Games/used-by-a-game"))
+    );
+    assert_eq!(listed_prefix(&config, &used), None);
+    // Folders that don't exist compare by name only.
+    assert!(!same_folder(&home.join("u/gone"), &var_home.join("u/gone")));
+    assert!(same_folder(&home.join("u/gone"), &home.join("u/gone")));
+}

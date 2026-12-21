@@ -28,7 +28,7 @@ use crate::commands::games::{remove_game, LaunchingGames};
 use crate::commands::icons::{extract_icon_png, save_exe_icon};
 use crate::commands::library::{game_key, now_secs};
 use crate::commands::logs::{new_log_file, store_log_dir};
-use crate::commands::prefixes::{effective_prefix_path, known_prefix};
+use crate::commands::prefixes::{effective_prefix_path, known_prefix, listed_prefix};
 use crate::commands::steamgriddb::{
     artwork_dir, asset_cache_path, download_image_unchecked, image_extension,
     remove_stale_asset_files,
@@ -980,15 +980,10 @@ fn install_prefix(
     }
     let path = effective_prefix_path(&new_prefix_path(app, store, app_name)?);
     fs::create_dir_all(&path).map_err(|e| format!("Could not create prefix directory: {e}"))?;
-    if !state
-        .locked()
-        .prefixes
-        .iter()
-        .any(|prefix| prefix.path == path)
-    {
+    if listed_prefix(&state.locked(), &path).is_none() {
         // An install takes minutes; the config may have changed meanwhile.
         update_config(app, |config| {
-            if !config.prefixes.iter().any(|prefix| prefix.path == path) {
+            if listed_prefix(config, &path).is_none() {
                 config.prefixes.push(PrefixInfo { path: path.clone() });
             }
             Ok(())
