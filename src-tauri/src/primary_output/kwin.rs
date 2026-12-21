@@ -267,22 +267,35 @@ fn groups(text: &str) -> (Vec<&str>, Vec<(&str, Vec<&str>)>) {
     (head, groups)
 }
 
-/// The rule groups `[General]`'s `rules=` lists, in order.
+/// The value of `key` in `general`'s lines.
+fn general_value<'a>(general: &[&'a str], key: &str) -> Option<&'a str> {
+    general.iter().find_map(|line| {
+        let (k, value) = line.split_once('=')?;
+        (k.trim() == key).then_some(value)
+    })
+}
+
+/// The rule groups `[General]` lists, in order: its `rules=`, or, as KWin
+/// reads a file from before that (`RuleBookSettings::usrRead`), the groups
+/// `1` to `count=` while `rules=` lists none.
 fn rule_list(general: &[&str]) -> Vec<String> {
-    general
-        .iter()
-        .find_map(|line| {
-            let (key, value) = line.split_once('=')?;
-            (key.trim() == "rules").then(|| {
-                value
-                    .split(',')
-                    .map(str::trim)
-                    .filter(|id| !id.is_empty())
-                    .map(str::to_string)
-                    .collect()
-            })
+    let ids: Vec<String> = general_value(general, "rules")
+        .map(|value| {
+            value
+                .split(',')
+                .map(str::trim)
+                .filter(|id| !id.is_empty())
+                .map(str::to_string)
+                .collect()
         })
-        .unwrap_or_default()
+        .unwrap_or_default();
+    if !ids.is_empty() {
+        return ids;
+    }
+    let count = general_value(general, "count")
+        .and_then(|count| count.trim().parse::<usize>().ok())
+        .unwrap_or(0);
+    (1..=count).map(|id| id.to_string()).collect()
 }
 
 /// `general`'s lines with `rules=` set to `ids` (and the legacy `count=`,
