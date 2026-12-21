@@ -223,11 +223,13 @@ fn drop_rule_from(file: &Path) {
 }
 
 /// Replaces `file` with `text` in one step, so KWin and System Settings
-/// never read half of it.
+/// never read half of it. A symlinked `file` (from a dotfile manager, say)
+/// stays one: the file it points to is replaced.
 fn write_rules_file(file: &Path, text: &str) -> std::io::Result<()> {
+    let file = fs::canonicalize(file).unwrap_or_else(|_| file.to_path_buf());
     let tmp = file.with_extension("laufzeit-tmp");
     fs::write(&tmp, text)?;
-    fs::rename(&tmp, file).inspect_err(|_| {
+    fs::rename(&tmp, &file).inspect_err(|_| {
         let _ = fs::remove_file(&tmp);
     })
 }
