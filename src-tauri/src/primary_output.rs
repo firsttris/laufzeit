@@ -133,7 +133,8 @@ pub fn switch_to_active_output(app: &AppHandle) -> Option<PrimaryOutputSwitch> {
             .flatten()
             .collect();
         let dir = app.path().app_cache_dir().ok()?;
-        let guard = kwin::move_game_windows(&dir, &targets)?;
+        let rule = kwin_rule_placement(&targets);
+        let guard = kwin::move_game_windows(&dir, &targets, rule)?;
         return Some(PrimaryOutputSwitch {
             name: targets[0].clone(),
             kwin: Some(guard),
@@ -157,6 +158,50 @@ pub fn switch_to_active_output(app: &AppHandle) -> Option<PrimaryOutputSwitch> {
         takes_part.then_some(PrimaryOutputSwitch { name, kwin: None })
     })
     .flatten()
+}
+
+/// Where the KWin window rule goes, and the place of the first of `targets`
+/// in Plasma's monitor order. `None` without `kscreen-doctor` (as in the
+/// Flatpak) or a monitor it knows: the script then moves the windows alone.
+fn kwin_rule_placement(targets: &[String]) -> Option<kwin::RulePlacement> {
+    let file = kwin_rules_file()?;
+    let json = kscreen_doctor_json()?;
+    let screen = kwin::screen_index(&json, targets)?;
+    Some(kwin::RulePlacement { file, screen })
+}
+
+/// The user's `kwinrulesrc`.
+fn kwin_rules_file() -> Option<std::path::PathBuf> {
+    Some(crate::host_env::host_config_home(&crate::env::process)?.join("kwinrulesrc"))
+}
+
+/// What `kscreen-doctor -j` prints: Plasma's monitors, with their priority.
+/// `None` if it's missing, fails or takes over two seconds (a launch waits
+/// for it).
+fn kscreen_doctor_json() -> Option<String> {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let output = crate::host_env::host_std_command("kscreen-doctor")
+            .arg("-j")
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .output();
+        let _ = sender.send(output);
+    });
+    let output = receiver
+        .recv_timeout(std::time::Duration::from_secs(2))
+        .ok()?
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    String::from_utf8(output.stdout).ok()
+}
+
+/// Unloads a KWin script, and takes out a window rule, that a crashed
+/// Laufzeit left behind.
+pub fn unload_leftover_kwin_script() {
+    kwin::unload_leftover(kwin_rules_file().as_deref());
 }
 
 /// The monitor Laufzeit's window is on, while it's shown.
@@ -257,7 +302,6 @@ fn with_display<T>(f: impl FnOnce(&X11) -> T) -> Option<T> {
 }
 
 mod kwin;
-pub use kwin::unload_leftover as unload_leftover_kwin_script;
 
 #[cfg(test)]
 mod tests;
