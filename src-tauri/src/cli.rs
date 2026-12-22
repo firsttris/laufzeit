@@ -26,7 +26,7 @@ use crate::commands::library::game_key;
 use crate::commands::logs::game_log_dir;
 use crate::commands::prefixes::{add_prefix, delete_prefix};
 use crate::commands::runner_downloads::{
-    download_runner, list_runner_releases, list_runner_sources,
+    download_runner, list_runner_releases, list_runner_sources, recommended_release,
 };
 use crate::commands::runners::{delete_runner, scan_runners, wineserver_binary};
 use crate::commands::steam::{export_to_steam, remove_from_steam, SteamChange};
@@ -1436,22 +1436,33 @@ async fn runner_command(app: &AppHandle, out: Out, command: RunnerCommand) -> Re
                             r.tag.clone(),
                             r.published_at.get(..10).unwrap_or_default().to_string(),
                             format!("{} MB", r.size / 1_000_000),
+                            match (r.withdrawn, r.prerelease) {
+                                (true, _) => "do not use".to_string(),
+                                (false, true) => "pre-release".to_string(),
+                                (false, false) => String::new(),
+                            },
                         ]
                     })
                     .collect();
-                table(&["TAG", "DATE", "SIZE"], &rows)
+                table(&["TAG", "DATE", "SIZE", "NOTE"], &rows)
             })
         }
         RunnerCommand::Download { source, tag } => {
             let releases = list_runner_releases(app.state(), source.clone()).await?;
             let release = match &tag {
                 Some(tag) => releases.iter().find(|r| &r.tag == tag),
-                None => releases.first(),
+                None => recommended_release(&releases),
             }
             .ok_or_else(|| match &tag {
                 Some(tag) => format!("No release {tag} of {source}"),
                 None => format!("No releases of {source}"),
             })?;
+            if release.withdrawn {
+                out.note(&format!(
+                    "Warning: its developers say not to use {}",
+                    release.tag
+                ));
+            }
             out.note(&format!("Downloading {} …", release.tag));
             let progress = std::io::stderr().is_terminal().then(|| {
                 app.listen_any("runner-download-progress", |event| {

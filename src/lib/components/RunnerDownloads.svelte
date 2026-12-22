@@ -96,7 +96,12 @@
       <li class="release">
         <div class="row">
           <div class="info">
-            <span class="name">{release.name}</span>
+            <span class="name">
+              {release.name}
+              {#if release.prerelease}
+                <span class="badge">{m.runnerDownloads_prerelease()}</span>
+              {/if}
+            </span>
             <span class="meta">{formatDate(release.published_at)} · {formatSize(release.size)}</span>
           </div>
 
@@ -113,6 +118,9 @@
           {/if}
         </div>
 
+        {#if release.withdrawn}
+          <p class="error">{m.runnerDownloads_withdrawn()}</p>
+        {/if}
         {#if state?.error}
           <p class="error">{backendError(state.error)}</p>
         {/if}
@@ -217,5 +225,6 @@
   .error {
     color: var(--danger);
     font-size: 0.85em;
+    margin: 0;
   }
 </style>

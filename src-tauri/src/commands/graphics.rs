@@ -5,8 +5,12 @@ use std::path::PathBuf;
 use tauri::{AppHandle, Manager, State};
 
 use crate::config::{save_config, ConfigState};
+use crate::env::{self, Env};
+use crate::host_env::is_flatpak;
 use crate::lock::LockExt;
-use crate::models::{GraphicsConfig, VkBasaltSettings};
+use crate::models::{
+    GamescopeFilter, GamescopeSettings, GraphicsConfig, MakoMode, MakoSettings, VkBasaltSettings,
+};
 
 /// One file per game, since vkBasalt settings can be overridden per game
 /// (see `GraphicsOverrides`) — a shared file would let a second game's launch
@@ -73,6 +77,107 @@ pub fn ensure_vkbasalt_conf(
     fs::write(&path, render_vkbasalt_conf(settings))
         .map_err(|e| format!("Could not write {}: {e}", path.display()))?;
     Ok(path)
+}
+
+/// gamescope's own command line up to and including the `--`.
+///
+/// gamescope exits when it's given a width without a height, so a lone width
+/// is left out; from a lone height it works out a 16:9 width itself.
+pub(crate) fn gamescope_command(settings: &GamescopeSettings, mangoapp: bool) -> Vec<String> {
+    let mut command = vec!["gamescope".to_string()];
+    let mut size = |width_flag: &str, height_flag: &str, width: Option<u32>, height| {
+        let Some(height): Option<u32> = height else {
+            return;
+        };
+        if let Some(width) = width {
+            command.extend([width_flag.to_string(), width.to_string()]);
+        }
+        command.extend([height_flag.to_string(), height.to_string()]);
+    };
+    size("-w", "-h", settings.width, settings.height);
+    size("-W", "-H", settings.output_width, settings.output_height);
+
+    if let Some(filter) = settings.filter {
+        let name = match filter {
+            GamescopeFilter::Fsr => "fsr",
+            GamescopeFilter::Nis => "nis",
+            GamescopeFilter::Linear => "linear",
+            GamescopeFilter::Pixel => "pixel",
+            GamescopeFilter::Nearest | GamescopeFilter::Integer => "nearest",
+        };
+        if filter == GamescopeFilter::Integer {
+            command.extend(["-S".to_string(), "integer".to_string()]);
+        }
+        command.extend(["-F".to_string(), name.to_string()]);
+        if matches!(filter, GamescopeFilter::Fsr | GamescopeFilter::Nis) {
+            if let Some(sharpness) = settings.sharpness {
+                let value = 20_u8.saturating_sub(sharpness);
+                command.extend(["--sharpness".to_string(), value.to_string()]);
+            }
+        }
+    }
+    if let Some(fps) = settings.fps_limit {
+        command.extend(["-r".to_string(), fps.to_string()]);
+    }
+    if settings.fullscreen {
+        command.push("-f".to_string());
+    }
+    if mangoapp {
+        command.push("--mangoapp".to_string());
+    }
+    command.push("--".to_string());
+    command
+}
+
+/// MAKO's launcher, which loads its Vulkan layer into the command it's given:
+/// on `PATH` (the Arch package), or in `~/.local/bin`, where MAKO's installer
+/// puts it and which not every desktop has on `PATH`. In a Flatpak, MAKO
+/// needs a runtime extension instead, so there's none.
+pub(crate) fn mako_launcher() -> Option<PathBuf> {
+    if is_flatpak() {
+        return None;
+    }
+    mako_launcher_in(&env::process)
+}
+
+fn mako_launcher_in(env: Env) -> Option<PathBuf> {
+    let on_path = env("PATH")
+        .map(|paths| std::env::split_paths(&paths).collect::<Vec<_>>())
+        .unwrap_or_default();
+    let local_bin = env("HOME").map(|home| PathBuf::from(home).join(".local/bin"));
+    on_path
+        .into_iter()
+        .chain(local_bin)
+        .map(|dir| dir.join("mako-launch"))
+        .find(|path| path.is_file())
+}
+
+/// Whether MAKO is there to use, for the settings to say so if it isn't.
+#[tauri::command]
+pub fn mako_available() -> bool {
+    mako_launcher().is_some()
+}
+
+/// Laufzeit's MAKO settings as MAKO's environment-only configuration, which
+/// stands in for a profile in its `conf.toml`, so that file stays the user's.
+pub(crate) fn mako_env(settings: &MakoSettings) -> Vec<(String, String)> {
+    let mode = match settings.mode {
+        MakoMode::Quality => "quality",
+        MakoMode::Balanced => "balanced",
+        MakoMode::Performance => "performance",
+        MakoMode::ExtraPerformance => "extra-performance",
+    };
+    [
+        ("MAKO_ENV", "1".to_string()),
+        ("MAKO_FRAME_GENERATION_MODEL", "mako-fg".to_string()),
+        (
+            "MAKO_MULTIPLIER",
+            settings.multiplier.clamp(2, 5).to_string(),
+        ),
+        ("MAKO_FG_MODE", mode.to_string()),
+    ]
+    .map(|(name, value)| (name.to_string(), value))
+    .to_vec()
 }
 
 #[tauri::command]

@@ -205,3 +205,35 @@ fn restore_replaced_dir_brings_back_an_interrupted_swap() {
     assert_eq!(fs::read_to_string(target.join("file")).unwrap(), "old");
     assert!(!old.exists());
 }
+
+#[test]
+fn a_withdrawn_release_is_told_by_its_title() {
+    // Real titles of Proton-GE releases.
+    assert!(is_withdrawn(
+        "GE-Proton11-18 Released - bugged, do not use."
+    ));
+    assert!(!is_withdrawn("GE-Proton11-19 Released"));
+}
+
+#[test]
+fn the_recommended_release_skips_withdrawn_ones_and_prereleases() {
+    let release = |tag: &str, prerelease: bool, withdrawn: bool| RunnerRelease {
+        source: "proton-ge".into(),
+        tag: tag.into(),
+        name: tag.into(),
+        published_at: String::new(),
+        download_url: String::new(),
+        size: 0,
+        prerelease,
+        withdrawn,
+    };
+    let releases = [
+        release("nightly", true, false),
+        release("bugged", false, true),
+        release("good", false, false),
+    ];
+    assert_eq!(recommended_release(&releases).unwrap().tag, "good");
+    // Nothing better there: still the newest rather than none.
+    assert_eq!(recommended_release(&releases[..2]).unwrap().tag, "nightly");
+    assert!(recommended_release(&[]).is_none());
+}

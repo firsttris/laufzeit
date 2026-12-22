@@ -21,6 +21,7 @@
       draft = {
         gamescope: { ...$graphicsConfig.gamescope },
         vkbasalt: { ...$graphicsConfig.vkbasalt },
+        mako: { ...$graphicsConfig.mako },
         launch_monitor: $graphicsConfig.launch_monitor,
       };
     }
@@ -50,6 +51,7 @@
         draft = {
           gamescope: { ...draft!.gamescope, ...patch.gamescope },
           vkbasalt: { ...draft!.vkbasalt, ...patch.vkbasalt },
+          mako: { ...draft!.mako, ...patch.mako },
           launch_monitor: patch.launch_monitor ?? draft!.launch_monitor,
         };
         saved = false;

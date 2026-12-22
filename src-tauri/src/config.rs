@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -37,6 +37,11 @@ pub struct AppConfig {
     pub graphics: GraphicsConfig,
     #[serde(default)]
     pub proton: ProtonConfig,
+    /// DXVK/VKD3D-Proton versions the user picked for Wine runners: the
+    /// layer's cache folder → release tag. A missing one follows the latest
+    /// release. See `commands::graphics_layers`.
+    #[serde(default)]
+    pub layer_versions: BTreeMap<String, String>,
     #[serde(default)]
     pub steamgriddb: SteamGridDbConfig,
     #[serde(default)]
@@ -63,6 +68,7 @@ impl AppConfig {
             performance: PerformanceConfig::default(),
             graphics: GraphicsConfig::default(),
             proton: ProtonConfig::default(),
+            layer_versions: BTreeMap::new(),
             steamgriddb: SteamGridDbConfig::default(),
             github: GitHubConfig::default(),
             stores: StoresConfig::default(),

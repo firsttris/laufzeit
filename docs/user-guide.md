@@ -340,9 +340,13 @@ Heroic and other umu-based launchers. If one of them already downloaded it, Lauf
 
 Plain Wine builds don't include [DXVK](https://github.com/doitsujin/dxvk) (Direct3D 8 to 11 on
 Vulkan) or [VKD3D-Proton](https://github.com/HansKristian-Work/vkd3d-proton) (Direct3D 12 on
-Vulkan). Laufzeit downloads the latest release of each the first time a Wine game starts and links
+Vulkan). Laufzeit downloads each of them the first time a Wine game starts and links
 them into the prefix on every launch. The **DXVK / VKD3D-Proton** section shows the versions in use
 and updates both on request. Proton runners bring their own.
+
+There you can also settle each of them on one version. DXVK 3 needs a driver with Vulkan 1.4; if
+games stop starting on an older graphics card, pick a 2.x version such as `v2.7.1`. **Always the
+latest** goes back to following new releases.
 
 ### GitHub token
 
@@ -382,11 +386,29 @@ Steam's value permanently through a `/etc/sysctl.d` file (with a password prompt
 ### Graphics
 
 **Gamescope** runs the game in its own nested compositor. You can set the width and height it renders
-at, an FPS limit, and force fullscreen. It's skipped when Gamescope isn't installed or when Laufzeit
+at, an FPS limit, and force fullscreen. To upscale a game, enter a smaller resolution as its width and
+height and the monitor's as the output, and choose how the picture is scaled: **FSR 1** or **NIS**
+(with adjustable sharpness), **linear**, **nearest neighbour**, **pixel**, or **integer** for pixel
+art. This works for any game that follows the resolution it's told. It's skipped when Gamescope isn't installed or when Laufzeit
 itself already runs inside a Gamescope session (as in Steam's Game Mode).
 
 **vkBasalt** adds post-processing: **Sharpen (CAS)**, with adjustable strength, and **Anti-aliasing
 (SMAA)**. Sharpening costs almost nothing and helps when rendering below native resolution.
+
+**Frame generation (MAKO FG)** computes in-between frames for smoother motion in almost any Vulkan or
+Direct3D 8 to 12 game. It uses [MAKO Renderer](https://github.com/eugeniosegala/MAKO), which you
+install yourself, and its free model, so it doesn't need the paid *Lossless Scaling*. Set how many
+frames are shown per real one (2 to 5) and the mode, from *Quality* to *Extra performance*. Without
+MAKO Renderer, the game starts as usual, and its log says so.
+
+- If a game has its own frame generation (FSR, DLSS, XeSS), prefer that: it knows how things move,
+  while MAKO has to guess it from the finished picture.
+- It works best from about 60 real FPS. Below that, artifacts and input lag show more.
+- MAKO switches off the Steam overlay and HDR in the game by default, and can't run vkBasalt together
+  with MangoHud; Laufzeit then leaves vkBasalt out.
+- It isn't available in Laufzeit's Flatpak yet.
+- MAKO FG by Eugenio Segala is free for non-commercial use
+  ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)).
 
 **Monitor for games** is for setups with several monitors. Wine opens fullscreen games on the
 **Primary monitor** (the default), wherever Laufzeit's window is. With **Laufzeit's monitor**, the game
@@ -427,8 +449,13 @@ three states: **Default** leaves the decision to Proton and protonfixes, **On** 
 
 The common switches have a description, for example HDR, the Wayland driver, WineD3D instead of
 DXVK, updating DLSS, FSR 4 or XeSS, NVAPI, NTSync and Fsync, a per-game shader cache, more memory for
-32-bit games, and controllers via SDL. All other switches the runner understands are listed under
+32-bit games, controllers via SDL, AMD's machine-learning frame generation, and OptiScaler, which
+swaps a game's DLSS, FSR or XeSS for another upscaler. All other switches the runner understands are listed under
 **Advanced**.
+
+**FSR 4 model** picks the variant of FSR 4 that runs (`FSR4_MODEL`), for example INT8 where FP8 is slow
+or shows errors. It takes Proton-GE 11-16 or Proton-CachyOS 11.0-20261203 or newer; older versions
+ignore it.
 
 In a game's **Proton** tab you also set its **protonfixes match** (the UMU ID). With the right ID,
 umu applies the fixes known for exactly that game, and Proton its game-specific tweaks. Search by

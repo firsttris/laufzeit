@@ -6,10 +6,11 @@
   import SettingsPanel from "#lib/components/SettingsPanel.svelte";
   import { listProtonOptions, protonConfig, refreshProtonConfig, saveProtonConfig } from "#lib/stores/proton.ts";
   import { refreshRunners, runners } from "#lib/stores/runners.ts";
-  import type { ProtonOption } from "#lib/types.ts";
+  import type { Fsr4Model, ProtonOption } from "#lib/types.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
   let draft = $state<Record<string, boolean> | null>(null);
+  let fsr4Model = $state<Fsr4Model>("auto");
   let saving = $state(false);
   let error = $state<unknown>(null);
   let saved = $state(false);
@@ -27,7 +28,10 @@
   });
 
   $effect(() => {
-    if (!draft && $protonConfig) draft = { ...$protonConfig.options };
+    if (!draft && $protonConfig) {
+      draft = { ...$protonConfig.options };
+      fsr4Model = $protonConfig.fsr4_model;
+    }
   });
 
   $effect(() => {
@@ -59,7 +63,7 @@
     error = null;
     saved = false;
     try {
-      await saveProtonConfig({ options: draft });
+      await saveProtonConfig({ options: draft, fsr4_model: fsr4Model });
       saved = true;
     } catch (e) {
       error = e;
@@ -88,6 +92,11 @@
         error={backendError(optionsError)}
         onchange={(next) => {
           draft = next;
+          saved = false;
+        }}
+        {fsr4Model}
+        onFsr4Model={(model) => {
+          fsr4Model = model ?? "auto";
           saved = false;
         }}
       />

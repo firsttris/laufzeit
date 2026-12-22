@@ -3,4 +3,8 @@
 /**
  * A downloadable runner build, as surfaced to the frontend.
  */
-export type RunnerRelease = { source: string, tag: string, name: string, published_at: string, download_url: string, size: number, };
+export type RunnerRelease = { source: string, tag: string, name: string, published_at: string, download_url: string, size: number, prerelease: boolean, 
+/**
+ * Its own title warns against using it (see `is_withdrawn`).
+ */
+withdrawn: boolean, };

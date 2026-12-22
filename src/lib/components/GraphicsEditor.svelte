@@ -1,13 +1,26 @@
 <script lang="ts">
   import * as m from "#lib/paraglide/messages.js";
+  import { onMount } from "svelte";
   import InfoIcon from "#lib/components/InfoIcon.svelte";
   import SettingToggle from "#lib/components/SettingToggle.svelte";
   import ExtensionHint from "#lib/components/ExtensionHint.svelte";
+  import { msgGroup } from "#lib/i18n/msg-groups.ts";
+  import { pickMsg } from "#lib/i18n/index.svelte.ts";
+  import { makoAvailable, refreshMakoAvailable } from "#lib/stores/graphics.ts";
   import type { OverrideHooks } from "#lib/settings.ts";
-  import type { GamescopeSettings, GraphicsConfig, GraphicsOverrides, LaunchMonitor, VkBasaltSettings } from "#lib/types.ts";
+  import type {
+    GamescopeFilter,
+    GamescopeSettings,
+    GraphicsConfig,
+    GraphicsOverrides,
+    LaunchMonitor,
+    MakoMode,
+    MakoSettings,
+    VkBasaltSettings,
+  } from "#lib/types.ts";
 
   // Bild — see settings.ts for how the editors are shared between the global
-  // page and the game dialog. gamescope and vkBasalt are each overridden as
+  // page and the game dialog. gamescope, vkBasalt and MAKO are each overridden as
   // a whole block (see `GraphicsOverrides` in models.rs). The monitor choice
   // is global only, so the game dialog (with `overrides`) leaves it out.
   let {
@@ -17,7 +30,12 @@
     compact = false,
   }: {
     value: GraphicsConfig;
-    onchange: (patch: { gamescope?: Partial<GamescopeSettings>; vkbasalt?: Partial<VkBasaltSettings>; launch_monitor?: LaunchMonitor }) => void;
+    onchange: (patch: {
+      gamescope?: Partial<GamescopeSettings>;
+      vkbasalt?: Partial<VkBasaltSettings>;
+      mako?: Partial<MakoSettings>;
+      launch_monitor?: LaunchMonitor;
+    }) => void;
     overrides?: OverrideHooks<keyof GraphicsOverrides>;
     // Leaves out the vkBasalt preview, for the narrower game dialog.
     compact?: boolean;
@@ -27,6 +45,16 @@
     { value: "primary", label: m.graphicsEditor_monitorPrimary() },
     { value: "laufzeit", label: m.graphicsEditor_monitorLaufzeit() },
   ];
+
+  const filters: GamescopeFilter[] = ["fsr", "nis", "linear", "nearest", "pixel", "integer"];
+  const makoModes: MakoMode[] = ["quality", "balanced", "performance", "extra-performance"];
+  const sharpens = $derived(value.gamescope.filter === "fsr" || value.gamescope.filter === "nis");
+  // What gamescope uses on its own: 2 on its scale, where 0 is the sharpest.
+  const DEFAULT_SHARPNESS = 18;
+
+  onMount(() => {
+    refreshMakoAvailable().catch(() => {});
+  });
 
   // Emptied number inputs read as NaN; 0 is no valid size or limit either.
   function numberOrNull(input: HTMLInputElement): number | null {
@@ -80,6 +108,38 @@
           >
         </label>
         <label>
+          {m.graphicsEditor_outputWidthLabel()}
+          <input
+            type="number"
+            min="0"
+            placeholder={m.graphicsEditor_outputPlaceholder()}
+            value={value.gamescope.output_width ?? ""}
+            oninput={(e) => onchange({ gamescope: { output_width: numberOrNull(e.currentTarget) } })}
+          >
+        </label>
+        <label>
+          {m.graphicsEditor_outputHeightLabel()}
+          <input
+            type="number"
+            min="0"
+            placeholder={m.graphicsEditor_outputPlaceholder()}
+            value={value.gamescope.output_height ?? ""}
+            oninput={(e) => onchange({ gamescope: { output_height: numberOrNull(e.currentTarget) } })}
+          >
+        </label>
+        <label>
+          {m.graphicsEditor_filterLabel()}
+          <select
+            value={value.gamescope.filter ?? ""}
+            onchange={(e) => onchange({ gamescope: { filter: (e.currentTarget.value || null) as GamescopeFilter | null } })}
+          >
+            <option value="">{pickMsg(msgGroup.gamescopeFilters, "default")}</option>
+            {#each filters as filter (filter)}
+              <option value={filter}>{pickMsg(msgGroup.gamescopeFilters, filter)}</option>
+            {/each}
+          </select>
+        </label>
+        <label>
           {m.graphicsEditor_fpsLimitLabel()}
           <input
             type="number"
@@ -90,6 +150,20 @@
           >
         </label>
       </div>
+      {#if sharpens}
+        <label>
+          {m.graphicsEditor_filterSharpnessLabel({ value: value.gamescope.sharpness ?? DEFAULT_SHARPNESS })}
+          <input
+            type="range"
+            min="0"
+            max="20"
+            step="1"
+            value={value.gamescope.sharpness ?? DEFAULT_SHARPNESS}
+            oninput={(e) => onchange({ gamescope: { sharpness: e.currentTarget.valueAsNumber } })}
+          >
+        </label>
+      {/if}
+      <p class="desc">{m.graphicsEditor_scalingHint()}</p>
       <label class="check">
         <input type="checkbox" checked={value.gamescope.fullscreen} onchange={(e) => onchange({ gamescope: { fullscreen: e.currentTarget.checked } })}>
         {m.graphicsEditor_forceFullscreen()}
@@ -147,6 +221,44 @@
             <InfoIcon text={m.graphicsEditor_smaaInfo()} />
           </div>
         </div>
+      </div>
+    {/if}
+  </SettingToggle>
+
+  <SettingToggle
+    label={m.graphicsEditor_makoLabel()}
+    description={m.graphicsEditor_makoDescription()}
+    info={m.graphicsEditor_makoInfo()}
+    checked={value.mako.enabled}
+    onToggle={(enabled) => onchange({ mako: { enabled } })}
+    overridden={overrides?.isOverridden("mako")}
+    resetTitle={overrides?.resetTitle("mako")}
+    onReset={overrides && (() => overrides.reset("mako"))}
+  >
+    {#if value.mako.enabled}
+      {#if $makoAvailable === false}
+        <p class="desc">
+          {m.graphicsEditor_makoMissing()}
+          <a href="https://github.com/eugeniosegala/MAKO#use-mako-renderer-directly" target="_blank" rel="noreferrer">MAKO ↗</a>
+        </p>
+      {/if}
+      <div class="field-grid">
+        <label>
+          {m.graphicsEditor_makoMultiplierLabel()}
+          <select value={value.mako.multiplier} onchange={(e) => onchange({ mako: { multiplier: Number(e.currentTarget.value) } })}>
+            {#each [2, 3, 4, 5] as factor (factor)}
+              <option value={factor}>{factor}×</option>
+            {/each}
+          </select>
+        </label>
+        <label>
+          {m.graphicsEditor_makoModeLabel()}
+          <select value={value.mako.mode} onchange={(e) => onchange({ mako: { mode: e.currentTarget.value as MakoMode } })}>
+            {#each makoModes as mode (mode)}
+              <option value={mode}>{pickMsg(msgGroup.makoModes, mode)}</option>
+            {/each}
+          </select>
+        </label>
       </div>
     {/if}
   </SettingToggle>
@@ -255,7 +367,8 @@
     gap: 0.7em;
   }
 
-  .field-grid input {
+  .field-grid input,
+  .field-grid select {
     width: 100%;
   }
 

@@ -30,9 +30,11 @@
   import type {
     Game,
     GameInput,
+    Fsr4Model,
     GamescopeSettings,
     GraphicsConfig,
     GraphicsOverrides,
+    MakoSettings,
     MangoHudConfig,
     MangoHudLayout,
     OverlayOverrides,
@@ -103,6 +105,7 @@
   let gfx = $state<GraphicsOverrides>({
     gamescope: saved?.graphics.gamescope ? { ...saved.graphics.gamescope } : null,
     vkbasalt: saved?.graphics.vkbasalt ? { ...saved.graphics.vkbasalt } : null,
+    mako: saved?.graphics.mako ? { ...saved.graphics.mako } : null,
   });
   let overlay = $state<OverlayOverrides>({
     enabled: saved?.overlay.enabled ?? null,
@@ -111,6 +114,7 @@
   // Kept when switching to a Wine runner (which ignores them), so switching
   // back doesn't lose them.
   let proton = $state<Record<string, boolean>>({ ...(saved?.proton ?? {}) });
+  let fsr4Model = $state<Fsr4Model | null>(saved?.fsr4_model ?? null);
 
   onMount(() => {
     loadAll(refreshRunners(), refreshPrefixes(), refreshPerformanceConfig(), refreshGraphicsConfig(), refreshMangoHudConfig(), refreshProtonConfig()).catch(
@@ -152,19 +156,31 @@
 
   const globalGfx = $derived<GraphicsConfig>(
     $graphicsConfig ?? {
-      gamescope: { enabled: false, width: null, height: null, fps_limit: null, fullscreen: false },
+      gamescope: {
+        enabled: false,
+        width: null,
+        height: null,
+        output_width: null,
+        output_height: null,
+        filter: null,
+        sharpness: null,
+        fps_limit: null,
+        fullscreen: false,
+      },
       vkbasalt: { enabled: false, sharpen: true, sharpness: 0.4, smaa: false },
+      mako: { enabled: false, multiplier: 2, mode: "balanced" },
       launch_monitor: "primary",
     },
   );
   const gfxShown = $derived<GraphicsConfig>({
     gamescope: gfx.gamescope ?? globalGfx.gamescope,
     vkbasalt: gfx.vkbasalt ?? globalGfx.vkbasalt,
+    mako: gfx.mako ?? globalGfx.mako,
     launch_monitor: globalGfx.launch_monitor,
   });
-  const gfxCount = $derived([gfx.gamescope, gfx.vkbasalt].filter((o) => o !== null).length);
+  const gfxCount = $derived([gfx.gamescope, gfx.vkbasalt, gfx.mako].filter((o) => o !== null).length);
 
-  function changeGfx(patch: { gamescope?: Partial<GamescopeSettings>; vkbasalt?: Partial<VkBasaltSettings> }) {
+  function changeGfx(patch: { gamescope?: Partial<GamescopeSettings>; vkbasalt?: Partial<VkBasaltSettings>; mako?: Partial<MakoSettings> }) {
     if (patch.gamescope) {
       const next = { ...gfxShown.gamescope, ...patch.gamescope };
       gfx.gamescope = sameBlock(next, globalGfx.gamescope) ? null : next;
@@ -172,6 +188,10 @@
     if (patch.vkbasalt) {
       const next = { ...gfxShown.vkbasalt, ...patch.vkbasalt };
       gfx.vkbasalt = sameBlock(next, globalGfx.vkbasalt) ? null : next;
+    }
+    if (patch.mako) {
+      const next = { ...gfxShown.mako, ...patch.mako };
+      gfx.mako = sameBlock(next, globalGfx.mako) ? null : next;
     }
   }
 
@@ -222,7 +242,7 @@
   const isProton = $derived($runners.find((r) => r.id === runnerId)?.kind === "proton");
   let protonOptions = $state<ProtonOption[]>([]);
   let protonOptionsError = $state<unknown>(null);
-  const protonCount = $derived(Object.keys(proton).length);
+  const protonCount = $derived(Object.keys(proton).length + (fsr4Model === null ? 0 : 1));
 
   $effect(() => {
     const id = runnerId;
@@ -305,7 +325,7 @@
       notes: notes.trim(),
       umu_id: umuId,
       umu_store: umuStore,
-      overrides: $state.snapshot({ performance: perf, graphics: gfx, overlay, proton }),
+      overrides: $state.snapshot({ performance: perf, graphics: gfx, overlay, proton, fsr4_model: fsr4Model }),
     };
     try {
       if (existingGame) {
@@ -432,6 +452,9 @@
       inherited={$protonConfig?.options ?? {}}
       error={backendError(protonOptionsError)}
       onchange={(next) => (proton = next)}
+      {fsr4Model}
+      inheritedFsr4Model={$protonConfig?.fsr4_model ?? "auto"}
+      onFsr4Model={(model) => (fsr4Model = model)}
     />
   {/if}
 

@@ -1,8 +1,8 @@
 <script lang="ts">
   import * as m from "#lib/paraglide/messages.js";
   import { msgGroup } from "#lib/i18n/msg-groups.ts";
-  import { PROTON_OPTION_ORDER } from "#lib/protonOptions.ts";
-  import type { ProtonOption } from "#lib/types.ts";
+  import { FSR4_MODELS, PROTON_OPTION_ORDER } from "#lib/protonOptions.ts";
+  import type { Fsr4Model, ProtonOption } from "#lib/types.ts";
   import { pickMsg } from "#lib/i18n/index.svelte.ts";
 
   // Proton — see settings.ts for how the editors are shared between the
@@ -15,6 +15,9 @@
     values,
     inherited,
     onchange,
+    fsr4Model,
+    inheritedFsr4Model,
+    onFsr4Model,
     error = "",
   }: {
     // What the runner's `proton` script understands.
@@ -25,6 +28,10 @@
     // back to.
     inherited?: Record<string, boolean>;
     onchange: (values: Record<string, boolean>) => void;
+    // null: follows the global setting (game dialog only).
+    fsr4Model: Fsr4Model | null;
+    inheritedFsr4Model?: Fsr4Model;
+    onFsr4Model: (model: Fsr4Model | null) => void;
     error?: string;
   } = $props();
 
@@ -98,6 +105,28 @@
         {@render tristate(option)}
       </div>
     {/each}
+    {#if options.length > 0}
+      <div class="row" class:overridden={inheritedFsr4Model ? fsr4Model !== null : fsr4Model !== "auto"}>
+        <div>
+          <span class="label">{m.protonEditor_fsr4ModelLabel()}</span>
+          <p class="desc">{m.protonEditor_fsr4ModelDescription()}</p>
+          <code class="env-name">FSR4_MODEL</code>
+        </div>
+        <select
+          class="model"
+          aria-label={m.protonEditor_fsr4ModelLabel()}
+          value={fsr4Model ?? ""}
+          onchange={(e) => onFsr4Model((e.currentTarget.value || null) as Fsr4Model | null)}
+        >
+          {#if inheritedFsr4Model}
+            <option value="">{m.protonEditor_neutralGlobalState({ state: pickMsg(msgGroup.fsr4Models, inheritedFsr4Model) })}</option>
+          {/if}
+          {#each FSR4_MODELS as model (model)}
+            <option value={model}>{pickMsg(msgGroup.fsr4Models, model)}</option>
+          {/each}
+        </select>
+      </div>
+    {/if}
   </div>
 
   {#if others.length > 0}
@@ -184,6 +213,13 @@
     margin-top: 0.3em;
     color: var(--text-muted);
     font-size: 0.75em;
+  }
+
+  .model {
+    flex-shrink: 0;
+    width: auto;
+    max-width: 50%;
+    font-size: 0.85em;
   }
 
   .tristate {

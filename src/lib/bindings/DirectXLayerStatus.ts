@@ -3,9 +3,17 @@
 /**
  * A cached layer, as shown in the runner settings.
  */
-export type DirectXLayerStatus = { label: string, installed: boolean, 
+export type DirectXLayerStatus = { 
+/**
+ * `dxvk` or `vkd3d-proton`.
+ */
+id: string, label: string, installed: boolean, 
 /**
  * The release tag it came from; `None` for a copy cached before the
  * tag was recorded.
  */
-version: string | null, };
+version: string | null, 
+/**
+ * The version the user settled on; `None` follows the latest release.
+ */
+picked: string | null, };

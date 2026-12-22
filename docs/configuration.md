@@ -109,11 +109,12 @@ For reference when reading a game's log or reproducing a launch by hand.
 
 **The command**, from the outside in, each part only when it's enabled and available:
 
-1. `gamescope [-w W] [-h H] [-r FPS] [-f] [--mangoapp] --`
+1. `gamescope [-w W] [-h H] [-W W] [-H H] [-S integer] [-F FILTER] [--sharpness N] [-r FPS] [-f] [--mangoapp] --`
 2. `systemd-inhibit --what=idle:sleep --`, for *Prevent sleep*
 3. `powerprofilesctl launch --profile performance`, for the performance power profile
-4. `umu-run` for a Proton runner, or the runner's `wine` for a Wine runner
-5. the game's `.exe` and its launch arguments
+4. `mako-launch --`, for frame generation
+5. `umu-run` for a Proton runner, or the runner's `wine` for a Wine runner
+6. the game's `.exe` and its launch arguments
 
 **The environment:**
 
@@ -124,6 +125,9 @@ For reference when reading a game's log or reproducing a launch by hand.
 | `PROTONPATH` | The Proton runner (Proton only) |
 | `GAMEID`, `STORE` | The game's protonfixes match (Proton only) |
 | `PROTON_*` | The Proton switches set to On (`1`) or Off (`0`) |
+| `FSR4_MODEL` | The FSR 4 model, unless it's left on *Automatic* (Proton only) |
+| `MAKO_ENV`, `MAKO_FRAME_GENERATION_MODEL`, `MAKO_MULTIPLIER`, `MAKO_FG_MODE` | With frame generation enabled |
+| `DXVK_CONFIG` | `dxvk.maxFrameRate` from the game's `DXVK_FRAME_RATE`, for a Wine runner: DXVK 3 no longer reads that variable |
 | `WINEDEBUG` | `-all` for a Wine runner, which keeps Wine's debug output from slowing games down |
 | `MANGOHUD`, `MANGOHUD_CONFIGFILE` | With the overlay enabled |
 | `ENABLE_VKBASALT`, `VKBASALT_CONFIG_FILE` | With vkBasalt enabled |

@@ -204,7 +204,7 @@ Without `--runner`, a prefix command uses the runner all of the prefix's games u
 | `runner list` | Lists the installed runners and how many games use each |
 | `runner sources` | Lists where runners can be downloaded from (`proton-ge`, …) |
 | `runner releases <source>` | Lists a source's recent releases |
-| `runner download <source> [<tag>]` | Downloads and verifies a release, the latest without a tag |
+| `runner download <source> [<tag>]` | Downloads and verifies a release; without a tag the latest that is neither a pre-release nor marked as broken by its developers |
 | `runner remove <id>` | Deletes a runner no game uses |
 | `umu status` / `umu install` | Shows or installs/updates umu-launcher |
 | `umu search <name>` | Finds the UMU ID (protonfixes match) for a game |

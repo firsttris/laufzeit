@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -8,8 +9,9 @@ use crate::commands::github::read_token;
 use crate::commands::runner_downloads::{
     extraction_dir, move_extracted_dir, replace_dir, with_optional_auth,
 };
-use crate::config::ConfigState;
+use crate::config::{save_config, ConfigState};
 use crate::error::AppError;
+use crate::lock::LockExt;
 
 /// A plain Wine build (unlike Proton) has no DXVK/VKD3D of its own — see
 /// `sync_directx_overrides_from_cache` in `games.rs`. This downloads and
@@ -18,7 +20,9 @@ use crate::error::AppError;
 /// shared by every Wine-kind runner since the DXVK/VKD3D build needed
 /// doesn't depend on which Wine build is running it. Fetched on first use,
 /// and only replaced by a newer release when the user asks for it (see
-/// `update_directx_layers`).
+/// `update_directx_layers`). The user can also settle on one version (see
+/// `set_directx_layer_version`), e.g. DXVK 2.x for a graphics card whose
+/// driver lacks the Vulkan 1.4 that DXVK 3 needs.
 
 #[derive(Deserialize)]
 struct GitHubAsset {
@@ -95,9 +99,15 @@ fn read_version(layer_dir: &Path) -> Option<String> {
         .filter(|version| !version.is_empty())
 }
 
-async fn latest_release(layer: &Layer, token: Option<&str>) -> Result<GitHubRelease, String> {
+/// The release tagged `version`, or the latest one.
+async fn fetch_release(
+    layer: &Layer,
+    version: Option<&str>,
+    token: Option<&str>,
+) -> Result<GitHubRelease, String> {
+    let release = version.map_or("latest".to_string(), |tag| format!("tags/{tag}"));
     let url = format!(
-        "https://api.github.com/repos/{}/releases/latest",
+        "https://api.github.com/repos/{}/releases/{release}",
         layer.repo
     );
     get(&url, token)
@@ -181,35 +191,63 @@ pub async fn ensure_directx_layer_cache(
 ) -> Result<PathBuf, String> {
     let _lock = CACHE_LOCK.lock().await;
     let cache = cache_dir(app)?;
+    let picked = picked_versions(app);
     for layer in LAYERS {
-        if !cache.join(layer.dir).is_dir() {
-            let release = latest_release(layer, token).await?;
-            install_layer(&cache, layer, release, token).await?;
+        let dir = cache.join(layer.dir);
+        let version = picked.get(layer.dir).map(String::as_str);
+        if !needs_install(&dir, version) {
+            continue;
+        }
+        let installed = match fetch_release(layer, version, token).await {
+            Ok(release) => install_layer(&cache, layer, release, token).await,
+            Err(e) => Err(e),
+        };
+        // A copy of another version (after restoring a backup, say) still
+        // runs the game when the picked one can't be had right now.
+        if !dir.is_dir() {
+            installed?;
         }
     }
     Ok(cache)
+}
+
+/// The versions the user settled on, by layer folder.
+fn picked_versions(app: &AppHandle) -> BTreeMap<String, String> {
+    app.state::<ConfigState>().locked().layer_versions.clone()
+}
+
+/// Whether a launch has to fetch a layer first: it isn't cached, or in
+/// another version than the picked one.
+fn needs_install(dir: &Path, picked: Option<&str>) -> bool {
+    !dir.is_dir() || picked.is_some_and(|tag| read_version(dir).as_deref() != Some(tag))
 }
 
 /// A cached layer, as shown in the runner settings.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct DirectXLayerStatus {
+    /// `dxvk` or `vkd3d-proton`.
+    pub id: &'static str,
     pub label: &'static str,
     pub installed: bool,
     /// The release tag it came from; `None` for a copy cached before the
     /// tag was recorded.
     pub version: Option<String>,
+    /// The version the user settled on; `None` follows the latest release.
+    pub picked: Option<String>,
 }
 
-fn layer_statuses(cache: &Path) -> Vec<DirectXLayerStatus> {
+fn layer_statuses(cache: &Path, picked: &BTreeMap<String, String>) -> Vec<DirectXLayerStatus> {
     LAYERS
         .iter()
         .map(|layer| {
             let dir = cache.join(layer.dir);
             DirectXLayerStatus {
+                id: layer.dir,
                 label: layer.label,
                 installed: dir.is_dir(),
                 version: read_version(&dir),
+                picked: picked.get(layer.dir).cloned(),
             }
         })
         .collect()
@@ -217,10 +255,80 @@ fn layer_statuses(cache: &Path) -> Vec<DirectXLayerStatus> {
 
 #[tauri::command(async)]
 pub fn get_directx_layers_status(app: AppHandle) -> Result<Vec<DirectXLayerStatus>, AppError> {
-    Ok(layer_statuses(&cache_dir(&app)?))
+    Ok(layer_statuses(&cache_dir(&app)?, &picked_versions(&app)))
 }
 
-/// Replaces each cached layer whose release isn't the latest one anymore.
+fn find_layer(id: &str) -> Result<&'static Layer, String> {
+    LAYERS
+        .iter()
+        .find(|layer| layer.dir == id)
+        .ok_or_else(|| format!("Unknown DirectX layer '{id}'"))
+}
+
+/// The versions of a layer there are to pick from, newest first.
+#[tauri::command]
+pub async fn list_directx_layer_versions(
+    state: State<'_, ConfigState>,
+    layer: String,
+) -> Result<Vec<String>, AppError> {
+    let layer = find_layer(&layer)?;
+    let token = read_token(&state);
+    let url = format!(
+        "https://api.github.com/repos/{}/releases?per_page=50",
+        layer.repo
+    );
+    let releases: Vec<GitHubRelease> = get(&url, token.as_deref())
+        .await?
+        .json()
+        .await
+        .map_err(|e| format!("Could not parse GitHub response: {e}"))?;
+    Ok(installable_versions(layer, releases))
+}
+
+fn installable_versions(layer: &Layer, releases: Vec<GitHubRelease>) -> Vec<String> {
+    releases
+        .into_iter()
+        .filter(|release| {
+            release
+                .assets
+                .iter()
+                .any(|a| (layer.matches_asset)(&a.name))
+        })
+        .map(|release| release.tag_name)
+        .collect()
+}
+
+/// Settles a layer on one version, or with `None` on the latest release
+/// again, and installs it right away.
+#[tauri::command]
+pub async fn set_directx_layer_version(
+    app: AppHandle,
+    state: State<'_, ConfigState>,
+    layer: String,
+    version: Option<String>,
+) -> Result<Vec<DirectXLayerStatus>, AppError> {
+    let layer = find_layer(&layer)?;
+    let token = read_token(&state);
+    let _lock = CACHE_LOCK.lock().await;
+    let cache = cache_dir(&app)?;
+    let release = fetch_release(layer, version.as_deref(), token.as_deref()).await?;
+    if read_version(&cache.join(layer.dir)).as_deref() != Some(release.tag_name.as_str()) {
+        install_layer(&cache, layer, release, token.as_deref()).await?;
+    }
+    let picked = {
+        let mut config = state.locked();
+        match version {
+            Some(version) => config.layer_versions.insert(layer.dir.to_string(), version),
+            None => config.layer_versions.remove(layer.dir),
+        };
+        save_config(&app, &config)?;
+        config.layer_versions.clone()
+    };
+    Ok(layer_statuses(&cache, &picked))
+}
+
+/// Replaces each cached layer whose release isn't the latest one anymore,
+/// except one the user settled on a version of.
 /// Prefixes keep working throughout: their DLLs are links into the cache,
 /// whose paths stay the same. A layer not cached yet stays that way, as
 /// it's fetched on the first Wine launch anyway.
@@ -232,17 +340,18 @@ pub async fn update_directx_layers(
     let token = read_token(&state);
     let _lock = CACHE_LOCK.lock().await;
     let cache = cache_dir(&app)?;
+    let picked = picked_versions(&app);
     for layer in LAYERS {
         let dir = cache.join(layer.dir);
-        if !dir.is_dir() {
+        if !dir.is_dir() || picked.contains_key(layer.dir) {
             continue;
         }
-        let release = latest_release(layer, token.as_deref()).await?;
+        let release = fetch_release(layer, None, token.as_deref()).await?;
         if read_version(&dir).as_deref() != Some(release.tag_name.as_str()) {
             install_layer(&cache, layer, release, token.as_deref()).await?;
         }
     }
-    Ok(layer_statuses(&cache))
+    Ok(layer_statuses(&cache, &picked))
 }
 
 /// Every `href="..."` attribute value in an HTML page, in document order —
