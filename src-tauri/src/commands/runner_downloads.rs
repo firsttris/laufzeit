@@ -546,6 +546,34 @@ fn percent_decode(segment: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
+/// Removes what downloads that were cut off (a crash, a power cut) left in
+/// `dir`: archives and half unpacked folders of a gigabyte each. Only from a
+/// day on, since another Laufzeit may be downloading right now.
+pub fn remove_leftovers(dir: &Path) {
+    const MIN_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        let ours = [".download-", ".extract-"].iter().any(|prefix| {
+            name.strip_prefix(prefix)
+                .and_then(|rest| rest.get(..36))
+                .is_some_and(|id| uuid::Uuid::parse_str(id).is_ok())
+        });
+        let old = entry
+            .metadata()
+            .and_then(|metadata| metadata.modified())
+            .is_ok_and(|modified| modified.elapsed().is_ok_and(|age| age > MIN_AGE));
+        if !ours || !old {
+            continue;
+        }
+        let _ = if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            fs::remove_dir_all(entry.path())
+        } else {
+            fs::remove_file(entry.path())
+        };
+    }
+}
+
 /// How often `runner-download-progress` goes out at most: once per chunk
 /// would be tens of thousands of events for a single runner.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);

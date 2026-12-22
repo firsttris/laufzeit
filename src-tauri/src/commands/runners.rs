@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, State};
 use tokio::process::Command;
 
+use crate::commands::games::{launch_marker, GAME_ID_VAR};
 use crate::commands::umu::ensure_umu;
 use crate::config::ConfigState;
 use crate::host_env::host_command;
@@ -90,7 +91,25 @@ fn find_wine_tool(runner_path: &Path, name: &str) -> Result<PathBuf, String> {
 /// launched through umu instead (see `umu_command`); this is only still
 /// used directly on a Proton runner for winetricks when that runner ships no
 /// protonfixes of its own (see `install_winetricks_verbs`).
-pub fn wine_binary(runner_path: &Path) -> Result<PathBuf, String> {
+///
+/// A 32-bit prefix (`win32`) needs `wine`: `wine64` refuses it, and a runner
+/// built without the 32-bit half can't run it at all.
+pub fn wine_binary(runner_path: &Path, win32: bool) -> Result<PathBuf, String> {
+    if win32 {
+        let has = |arch: &str| {
+            ["lib/wine", "lib64/wine", "files/lib/wine", "dist/lib/wine"]
+                .iter()
+                .any(|dir| runner_path.join(dir).join(arch).is_dir())
+        };
+        if has("x86_64-unix") && !has("i386-unix") {
+            return Err(format!(
+                "The prefix is 32-bit (win32), and {} only runs 64-bit prefixes. \
+                 Pick another runner or another prefix.",
+                runner_path.file_name().unwrap_or_default().display()
+            ));
+        }
+        return find_wine_tool(runner_path, "wine");
+    }
     find_wine_tool(runner_path, "wine64").or_else(|_| find_wine_tool(runner_path, "wine"))
 }
 
@@ -135,9 +154,13 @@ pub fn runner_command<'a>(
     binary: &Path,
     env_vars: impl IntoIterator<Item = (&'a str, &'a str)>,
 ) -> Command {
+    let marker = launch_marker();
     if host_exec_available() {
         let mut cmd = host_command("distrobox-host-exec");
         cmd.arg("env");
+        if let Some(id) = marker {
+            cmd.arg(format!("{GAME_ID_VAR}={id}"));
+        }
         for (key, value) in env_vars {
             cmd.arg(format!("{key}={value}"));
         }
@@ -145,6 +168,9 @@ pub fn runner_command<'a>(
         cmd
     } else {
         let mut cmd = host_command(binary);
+        if let Some(id) = marker {
+            cmd.env(GAME_ID_VAR, id);
+        }
         for (key, value) in env_vars {
             cmd.env(key, value);
         }

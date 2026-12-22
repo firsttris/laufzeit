@@ -6,8 +6,9 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import Play from "@lucide/svelte/icons/play";
   import Square from "@lucide/svelte/icons/square";
+  import X from "@lucide/svelte/icons/x";
   import type { Game } from "#lib/types.ts";
-  import { killGame, launchGame, type GameRunState } from "#lib/stores/games.ts";
+  import { cancelLaunch, killGame, launchGame, type GameRunState } from "#lib/stores/games.ts";
   import GameActionsMenu from "./GameActionsMenu.svelte";
   import GameItemNotices from "./GameItemNotices.svelte";
   import { GameItem } from "./gameItem.svelte";
@@ -41,15 +42,16 @@
       <Square size="1rem" fill="currentColor" aria-hidden="true" />
       {m.details_stop()}
     </button>
+  {:else if runState?.initializing}
+    <button type="button" class="main" title={m.gameCard_playCancel()} onclick={() => cancelLaunch(game.id)}>
+      <span class="spin"><LoaderCircle size="1.1rem" aria-hidden="true" /></span>
+      {m.gameCard_initializing()}
+      <X size="1.05rem" aria-hidden="true" />
+    </button>
   {:else}
-    <button type="button" class="primary main" disabled={runState?.initializing} onclick={() => launchGame(game.id)}>
-      {#if runState?.initializing}
-        <span class="spin"><LoaderCircle size="1.1rem" aria-hidden="true" /></span>
-        {m.gameCard_initializing()}
-      {:else}
-        <Play size="1.05rem" fill="currentColor" aria-hidden="true" />
-        {m.details_play()}
-      {/if}
+    <button type="button" class="primary main" onclick={() => launchGame(game.id)}>
+      <Play size="1.05rem" fill="currentColor" aria-hidden="true" />
+      {m.details_play()}
     </button>
   {/if}
   <button type="button" class="tall" onclick={onEdit}>

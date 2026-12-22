@@ -56,6 +56,7 @@ fn only_releases_with_the_windows_dlls_can_be_picked() {
         assets: vec![GitHubAsset {
             name: asset.to_string(),
             browser_download_url: String::new(),
+            digest: None,
         }],
     };
     let releases = vec![
@@ -84,4 +85,18 @@ fn latest_version_dir_compares_versions_numerically() {
     let listing = ["../", "10.0.0/", "10.1.0/", "9.4.0/", "README", "?C=M;O=A"];
     assert_eq!(latest_version_dir(&listing).as_deref(), Some("10.1.0"));
     assert_eq!(latest_version_dir(&["../", "notes/"]), None);
+}
+
+#[test]
+fn a_download_has_to_be_what_github_has() {
+    let asset = |digest: Option<&str>| GitHubAsset {
+        name: "dxvk.tar.gz".into(),
+        browser_download_url: String::new(),
+        digest: digest.map(String::from),
+    };
+    // sha256 of "abc"
+    let abc = "sha256:BA7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    assert!(verify_digest(&asset(Some(abc)), b"abc").is_ok());
+    assert!(verify_digest(&asset(Some(abc)), b"abd").is_err());
+    assert!(verify_digest(&asset(None), b"abd").is_ok());
 }

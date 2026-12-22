@@ -120,3 +120,13 @@ fn recognizes_uninstallers_by_their_exe_whatever_the_shortcut_says() {
     assert!(!is_uninstaller(r"X:\Games\Foo\game\Foo.exe"));
     assert!(!is_uninstaller(r"C:\Uninstalled Games\Foo\Foo.exe"));
 }
+
+#[test]
+fn reads_names_in_the_western_codepage_and_in_utf8() {
+    let read = |bytes: &[u8]| read_ascii_cstr(bytes, 0).unwrap();
+    assert_eq!(
+        read(b"C:\\Spiele\\Gl\xfcck\x99\x80\0rest"),
+        "C:\\Spiele\\Glück™€"
+    );
+    assert_eq!(read("C:\\Glück\0".as_bytes()), "C:\\Glück");
+}

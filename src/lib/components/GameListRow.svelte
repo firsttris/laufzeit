@@ -3,7 +3,7 @@
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import * as m from "#lib/paraglide/messages.js";
   import type { Compatibility, Game } from "#lib/types.ts";
-  import { killGame, launchGame, type GameRunState } from "#lib/stores/games.ts";
+  import { cancelLaunch, killGame, launchGame, type GameRunState } from "#lib/stores/games.ts";
   import { exeIconUrl } from "#lib/stores/steamgriddb.ts";
   import { storeName } from "#lib/stores/gameStores.ts";
   import type { GameTest } from "#lib/stores/libraryMeta.ts";
@@ -95,12 +95,12 @@
   <div class="row-actions">
     {#if runState?.running}
       <button type="button" class="kill-sm" onclick={() => killGame(game.id)}>{m.gameCard_kill()}</button>
+    {:else if runState?.initializing}
+      <button type="button" class="start-sm" title={m.gameCard_playCancel()} onclick={() => cancelLaunch(game.id)}>{m.common_cancel()}</button>
     {:else}
-      <button type="button" class="primary start-sm" onclick={() => launchGame(game.id)} disabled={runState?.initializing}>
-        {#if !runState?.initializing}
-          <Play size="0.9rem" fill="currentColor" aria-hidden="true" />
-        {/if}
-        {runState?.initializing ? m.gameCard_initializingShort() : m.gameCard_start()}
+      <button type="button" class="primary start-sm" onclick={() => launchGame(game.id)}>
+        <Play size="0.9rem" fill="currentColor" aria-hidden="true" />
+        {m.gameCard_start()}
       </button>
     {/if}
     <GameActionsMenu

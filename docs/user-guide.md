@@ -91,13 +91,15 @@ card.
 
 | State | What you see |
 | --- | --- |
-| **Starting…** | The launch is being prepared. On first use this includes downloads and setting up the prefix, which can take a few minutes. |
+| **Starting…** | The launch is being prepared. On first use this includes downloads and setting up the prefix, which can take a few minutes. A click on the button cancels it. |
 | **Running** | The game's process runs. The play button turns into a stop button. |
 | **Error** | The launch failed or the game exited with an error. The message and a **Show log** button appear below the game. |
 
 **Stop** ends the game's whole session: its process tree, the umu container for a Proton game, and
 the Wine session for a Wine game. Use it when a game hangs. It is the same as closing a game the
-hard way, so unsaved progress is lost.
+hard way, so unsaved progress is lost. A web page the game opened in your browser stays open.
+
+A game whose launcher starts it and then closes itself counts as running until the game ends.
 
 The **⋮** menu on a card (while you point at it) or in a list row has:
 

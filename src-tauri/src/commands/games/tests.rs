@@ -821,3 +821,137 @@ fn the_frame_limit_keeps_the_sessions_dxvk_config() {
         &pair("DXVK_CONFIG", "dxvk.maxFrameRate = 58")
     );
 }
+
+#[test]
+fn a_browser_the_game_opened_is_not_part_of_it() {
+    let proc_dir = temp_path("marked-browser");
+    let id = Uuid::new_v4();
+    let marker = format!("{GAME_ID_VAR}={id}");
+    for (pid, exe) in [
+        (10, "/opt/wine/bin/wine64-preloader"),
+        (11, "/usr/lib/firefox/firefox"),
+        (12, "/opt/google/chrome/chrome"),
+        (13, "/usr/lib/chromium/chrome_crashpad_handler"),
+        (14, "/usr/bin/zenity"),
+    ] {
+        fake_process(&proc_dir, pid, &[&marker], 'S');
+        std::os::unix::fs::symlink(exe, proc_dir.join(pid.to_string()).join("exe")).unwrap();
+    }
+    let mut pids = marked_processes_in(&proc_dir, id);
+    pids.sort();
+    fs::remove_dir_all(&proc_dir).unwrap();
+    assert_eq!(pids, [10, 14]);
+}
+
+#[test]
+fn tells_a_games_programs_from_wines_own() {
+    for line in [
+        "C:\\Games\\Fallout 4\\Fallout4.exe\0-windowed\0",
+        "Z:\\home\\u\\Games\\x\\Game.EXE\0",
+        "/opt/wine/bin/wine\0/home/u/Games/game.exe\0",
+        "game.exe\0",
+    ] {
+        assert!(is_games_program(line.as_bytes()), "{line:?}");
+    }
+    for line in [
+        "C:\\windows\\system32\\services.exe\0",
+        "C:\\windows\\system32\\explorer.exe\0/desktop\0",
+        "explorer.exe\0",
+        "/opt/wine/bin/wineserver\0",
+        "C:\\Games\\x\\UnityCrashHandler64.exe\0--attach\0",
+        "C:\\Games\\x\\crashpad_handler.exe\0",
+        "/usr/bin/firefox\0https://example.com\0",
+        "",
+    ] {
+        assert!(!is_games_program(line.as_bytes()), "{line:?}");
+    }
+}
+
+#[test]
+fn a_launch_can_be_cancelled_before_anyone_waits() {
+    tauri::async_runtime::block_on(async {
+        let launching = LaunchingGames::default();
+        let id = Uuid::new_v4();
+        assert!(!launching.cancel(id));
+        let guard = launching.claim(id).unwrap();
+        assert!(launching.cancel(id));
+        tokio::time::timeout(Duration::from_secs(1), guard.cancelled.notified())
+            .await
+            .unwrap();
+    });
+}
+
+#[test]
+fn what_a_launch_runs_is_marked_as_the_games() {
+    tauri::async_runtime::block_on(async {
+        let id = Uuid::new_v4();
+        let print = || async {
+            let mut command = runner_command(Path::new("sh"), [("OTHER", "1")]);
+            command.args(["-c", &format!("echo \"${GAME_ID_VAR}/$OTHER\"")]);
+            String::from_utf8(command.output().await.unwrap().stdout).unwrap()
+        };
+        assert_eq!(LAUNCH.scope(id, print()).await, format!("{id}/1\n"));
+        assert_eq!(print().await, "/1\n");
+    });
+}
+
+#[test]
+fn a_prefix_without_a_registry_is_only_half_set_up() {
+    let prefix = temp_path("half-prefix");
+    fs::create_dir_all(prefix.join("drive_c/windows")).unwrap();
+    assert!(!prefix_is_set_up(&prefix));
+    fs::write(prefix.join("system.reg"), "WINE REGISTRY Version 2\n").unwrap();
+    assert!(prefix_is_set_up(&prefix));
+    fs::write(prefix.join(SETUP_MARKER), "").unwrap();
+    assert!(!prefix_is_set_up(&prefix));
+    fs::remove_dir_all(&prefix).unwrap();
+}
+
+#[test]
+fn a_prefix_of_another_wine_is_outdated() {
+    use std::os::unix::fs::MetadataExt;
+    let root = temp_path("outdated-prefix");
+    let (prefix, runner) = (root.join("prefix"), root.join("runner"));
+    fs::create_dir_all(&prefix).unwrap();
+    fs::create_dir_all(runner.join("share/wine")).unwrap();
+    // A runner without the file: nothing to compare with.
+    assert!(!outdated_for(&prefix, &runner));
+    let inf = runner.join("share/wine/wine.inf");
+    fs::write(&inf, "").unwrap();
+    assert!(outdated_for(&prefix, &runner));
+    let stamp = prefix.join(".update-timestamp");
+    let mtime = fs::metadata(&inf).unwrap().mtime();
+    fs::write(&stamp, format!("{mtime}\n")).unwrap();
+    assert!(!outdated_for(&prefix, &runner));
+    fs::write(&stamp, (mtime - 1).to_string()).unwrap();
+    assert!(outdated_for(&prefix, &runner));
+    fs::write(&stamp, "disable\n").unwrap();
+    assert!(!outdated_for(&prefix, &runner));
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn wine_mono_stays_out_of_a_prefix_with_microsofts_dotnet() {
+    let prefix = temp_path("mono-prefix");
+    fs::create_dir_all(&prefix).unwrap();
+    let log = prefix.join("winetricks.log");
+    assert!(wants_wine_mono(&prefix, false));
+    fs::write(&log, "corefonts\ndotnetcoredesktop6\n").unwrap();
+    assert!(wants_wine_mono(&prefix, false));
+    fs::create_dir_all(prefix.join("drive_c/windows/mono")).unwrap();
+    assert!(!wants_wine_mono(&prefix, false));
+    assert!(wants_wine_mono(&prefix, true));
+    fs::write(&log, "corefonts\ndotnet48\n").unwrap();
+    assert!(!wants_wine_mono(&prefix, true));
+    fs::remove_dir_all(&prefix).unwrap();
+}
+
+#[test]
+fn a_prefix_is_set_up_by_one_at_a_time() {
+    tauri::async_runtime::block_on(async {
+        let lock = prefix_setup_lock(Path::new("/p/one"));
+        let _held = lock.lock().await;
+        assert!(prefix_setup_lock(Path::new("/p/one")).try_lock().is_err());
+        assert!(prefix_setup_lock(Path::new("/p/two")).try_lock().is_ok());
+    });
+}

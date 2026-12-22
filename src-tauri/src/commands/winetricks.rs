@@ -312,7 +312,7 @@ async fn direct_winetricks_command(
     prefix_path: &str,
     verbs: &[String],
 ) -> Result<tokio::process::Command, String> {
-    let wine = wine_binary(&runner.path)?;
+    let wine = wine_binary(&runner.path, false)?;
     let wineserver = wineserver_binary(&runner.path)?;
     let wine_str = wine
         .to_str()

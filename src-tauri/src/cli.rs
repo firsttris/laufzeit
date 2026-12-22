@@ -20,8 +20,9 @@ use tauri::{AppHandle, Listener, Manager, State};
 
 use crate::commands::games::{
     add_game, create_desktop_shortcut, create_menu_shortcut, end_game_session,
-    game_processes_visible, game_wine_session, launch_game, remove_game, run_in_prefix,
-    stop_game_gracefully, stop_game_in_other_instance, update_game, LaunchingGames, RunningGames,
+    end_games_on_sigterm, game_processes_visible, game_wine_session, launch_game, remove_game,
+    run_in_prefix, stop_game_gracefully, stop_game_in_other_instance, update_game, LaunchingGames,
+    RunningGames,
 };
 use crate::commands::library::game_key;
 use crate::commands::logs::game_log_dir;
@@ -1070,6 +1071,7 @@ async fn launch(app: &AppHandle, out: Out, query: &str) -> Result<(), AppError> 
             out.note(&format!("Running. Log: {log}"));
         }),
     ];
+    end_games_on_sigterm(app);
     let result = launch_game(
         app.clone(),
         app.state(),

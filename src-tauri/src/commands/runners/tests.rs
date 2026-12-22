@@ -18,3 +18,18 @@ fn deleting_a_linked_runner_keeps_its_target() {
     assert!(!link.exists());
     assert!(target.join("proton").is_file());
 }
+
+#[test]
+fn a_32_bit_prefix_gets_the_32_bit_wine() {
+    let dir = TestDir::new("win32");
+    let runner = dir.join("wine-10");
+    fs::create_dir_all(runner.join("bin")).unwrap();
+    for name in ["wine", "wine64"] {
+        fs::write(runner.join("bin").join(name), "").unwrap();
+    }
+    fs::create_dir_all(runner.join("lib/wine/x86_64-unix")).unwrap();
+    assert!(wine_binary(&runner, false).unwrap().ends_with("wine64"));
+    assert!(wine_binary(&runner, true).unwrap_err().contains("wine-10"));
+    fs::create_dir_all(runner.join("lib/wine/i386-unix")).unwrap();
+    assert!(wine_binary(&runner, true).unwrap().ends_with("wine"));
+}

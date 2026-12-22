@@ -274,7 +274,24 @@ fn parse_link_info(data: &[u8], offset: usize) -> Option<String> {
 fn read_ascii_cstr(data: &[u8], offset: usize) -> Option<String> {
     let bytes = data.get(offset..)?;
     let end = bytes.iter().position(|&b| b == 0)?;
-    Some(String::from_utf8_lossy(&bytes[..end]).into_owned())
+    let text = &bytes[..end];
+    // In the codepage of the Windows it was made on: Western European is the
+    // most likely one where it isn't plain ASCII. Some tools write UTF-8.
+    Some(std::str::from_utf8(text).map_or_else(|_| windows_1252(text), String::from))
+}
+
+fn windows_1252(bytes: &[u8]) -> String {
+    /// 0x80 to 0x9F, the only part that differs from Latin-1.
+    const HIGH: [char; 32] = [
+        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž',
+        '\u{8f}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}',
+        'ž', 'Ÿ',
+    ];
+    let decode = |&b: &u8| match b {
+        0x80..=0x9f => HIGH[usize::from(b - 0x80)],
+        _ => char::from(b),
+    };
+    bytes.iter().map(decode).collect()
 }
 
 fn read_utf16_cstr(data: &[u8], offset: usize) -> Option<String> {

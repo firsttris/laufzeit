@@ -10,23 +10,20 @@ use crate::models::{MangoHudConfig, MangoHudLayout};
 
 /// Builds the contents of a `MangoHud.conf` (see
 /// https://github.com/flightlessmango/MangoHud) from the app's friendlier
-/// settings. MangoHud treats a boolean option as enabled simply by its key
-/// being present in the file — there's no `=0` form — so a disabled stat is
-/// left out entirely rather than written with a falsy value.
+/// settings. An option is on by its key being there, or by `=1`; what
+/// MangoHud shows by default needs a `=0` to go away.
 fn render_conf(config: &MangoHudLayout) -> String {
     let mut lines = Vec::new();
 
-    if config.show_fps {
-        lines.push("fps".to_string());
-    }
-    if config.show_frametime {
-        lines.push("frametime".to_string());
-    }
-    if config.show_cpu {
-        lines.push("cpu_stats".to_string());
-    }
-    if config.show_gpu {
-        lines.push("gpu_stats".to_string());
+    // On by default in MangoHud, so leaving them out wouldn't hide them.
+    for (name, shown) in [
+        ("fps", config.show_fps),
+        ("frametime", config.show_frametime),
+        ("frame_timing", config.show_frametime),
+        ("cpu_stats", config.show_cpu),
+        ("gpu_stats", config.show_gpu),
+    ] {
+        lines.push(format!("{name}={}", u8::from(shown)));
     }
     if config.show_ram {
         lines.push("ram".to_string());

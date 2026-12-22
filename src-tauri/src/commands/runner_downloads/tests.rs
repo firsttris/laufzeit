@@ -237,3 +237,27 @@ fn the_recommended_release_skips_withdrawn_ones_and_prereleases() {
     assert_eq!(recommended_release(&releases[..2]).unwrap().tag, "nightly");
     assert!(recommended_release(&[]).is_none());
 }
+
+#[test]
+fn only_old_leftovers_of_downloads_are_removed() {
+    let dir = TestDir::new("leftovers");
+    let id = uuid::Uuid::new_v4();
+    let old = std::time::SystemTime::now() - Duration::from_secs(48 * 60 * 60);
+    let age = |path: &Path| fs::File::open(path).unwrap().set_modified(old).unwrap();
+    let archive = dir.join(format!(".download-{id}.tar.gz"));
+    let folder = dir.join(format!(".extract-{id}"));
+    let running = dir.join(format!(".download-{}.tar.xz", uuid::Uuid::new_v4()));
+    let other = dir.join(".download-notes");
+    let runner = dir.join("GE-Proton10-4");
+    fs::write(&archive, "x").unwrap();
+    fs::create_dir_all(folder.join("bin")).unwrap();
+    fs::write(&running, "x").unwrap();
+    fs::write(&other, "x").unwrap();
+    fs::create_dir_all(&runner).unwrap();
+    for path in [&archive, &folder, &other, &runner] {
+        age(path);
+    }
+    remove_leftovers(&dir.join(""));
+    assert!(!archive.exists() && !folder.exists());
+    assert!(running.exists() && other.exists() && runner.exists());
+}

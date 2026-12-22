@@ -1,11 +1,12 @@
 <script lang="ts">
   import Square from "@lucide/svelte/icons/square";
+  import X from "@lucide/svelte/icons/x";
   import Play from "@lucide/svelte/icons/play";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import * as m from "#lib/paraglide/messages.js";
   import type { Compatibility, Game } from "#lib/types.ts";
-  import { killGame, launchGame, type GameRunState } from "#lib/stores/games.ts";
+  import { cancelLaunch, killGame, launchGame, type GameRunState } from "#lib/stores/games.ts";
   import { exeIconUrl } from "#lib/stores/steamgriddb.ts";
   import type { GameTest } from "#lib/stores/libraryMeta.ts";
   import GameActionsMenu from "./GameActionsMenu.svelte";
@@ -109,13 +110,14 @@
           type="button"
           class="play-btn"
           class:running={runState?.running}
-          onclick={() => (runState?.running ? killGame(game.id) : launchGame(game.id))}
-          disabled={runState?.initializing}
-          aria-label={runState?.running ? m.gameCard_playKill() : runState?.initializing ? m.gameCard_playInitializing() : m.gameCard_playStart()}
-          title={runState?.running ? m.gameCard_playKill() : runState?.initializing ? m.gameCard_playInitializing() : m.gameCard_playStart()}
+          onclick={() => (runState?.running ? killGame(game.id) : runState?.initializing ? cancelLaunch(game.id) : launchGame(game.id))}
+          class:starting={runState?.initializing}
+          aria-label={runState?.running ? m.gameCard_playKill() : runState?.initializing ? m.gameCard_playCancel() : m.gameCard_playStart()}
+          title={runState?.running ? m.gameCard_playKill() : runState?.initializing ? m.gameCard_playCancel() : m.gameCard_playStart()}
         >
           {#if runState?.initializing}
             <span class="spin"><LoaderCircle size="1.25rem" aria-hidden="true" /></span>
+            <span class="cancel"><X size="1.25rem" aria-hidden="true" /></span>
           {:else if runState?.running}
             <Square size="1rem" fill="currentColor" aria-hidden="true" />
           {:else}
@@ -382,5 +384,15 @@
   .spin {
     display: inline-flex;
     animation: spin 0.9s linear infinite;
+  }
+
+  /* Starting: pointed at, the button offers to cancel. */
+  .cancel,
+  .starting:is(:hover, :focus-visible) .spin {
+    display: none;
+  }
+
+  .starting:is(:hover, :focus-visible) .cancel {
+    display: inline-flex;
   }
 </style>

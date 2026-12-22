@@ -12,7 +12,7 @@ vi.mock("@tauri-apps/api/event", () => ({
   },
 }));
 
-const { gameRunState, initGameEvents, launchGame } = await import("#lib/stores/games.ts");
+const { gameRunState, initGameEvents, cancelLaunch, launchGame } = await import("#lib/stores/games.ts");
 
 const emit = (name: string, payload: unknown) => listeners.get(name)!({ payload });
 const state = (id: string) => get(gameRunState)[id];
@@ -42,6 +42,19 @@ describe("game run state", () => {
     finish();
     await launch;
     expect(state("a")).toMatchObject({ running: false, error: undefined });
+  });
+
+  it("cancels a launch, but not with the second click of a double click", async () => {
+    invoke.mockImplementation((command: string) => (command === "launch_game" ? new Promise(() => {}) : Promise.resolve()));
+    launchGame("c");
+    await cancelLaunch("c");
+    expect(invoke).not.toHaveBeenCalledWith("kill_game", expect.anything());
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1000);
+    await cancelLaunch("c");
+    now.mockRestore();
+    expect(invoke).toHaveBeenCalledWith("kill_game", { id: "c" });
+    emit("game-exited", { id: "c", exit_code: null });
+    expect(state("c")).toMatchObject({ running: false, initializing: false, error: undefined });
   });
 
   it("doesn't start a game twice while it's starting", async () => {

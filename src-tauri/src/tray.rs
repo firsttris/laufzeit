@@ -1,13 +1,12 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use futures_util::future::join_all;
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use uuid::Uuid;
 
-use crate::commands::games::{kill_running_game, LaunchingGames, RunningGames};
+use crate::commands::games::{end_all_games, kill_running_game, LaunchingGames, RunningGames};
 use crate::env;
 use crate::host_env::flatpak_shared_runtime_dir;
 use crate::locale::{text, Locale, LocaleState};
@@ -313,9 +312,7 @@ fn quit(app: &AppHandle) {
                 return;
             }
             tauri::async_runtime::spawn(async move {
-                let running = app.state::<RunningGames>();
-                let ids: Vec<Uuid> = running.0.locked().keys().copied().collect();
-                join_all(ids.into_iter().map(|id| kill_running_game(&running, id))).await;
+                end_all_games(&app).await;
                 app.exit(0);
             });
         });
