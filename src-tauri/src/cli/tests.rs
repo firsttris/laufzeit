@@ -377,3 +377,14 @@ fn json_before_the_subcommand_is_the_command_line_too() {
             .json
     );
 }
+
+#[test]
+fn describes_every_override_of_a_game() {
+    let mut game = game("6f2c1a3e-0000-4000-8000-000000000001", "x");
+    assert!(!describe_game(&game).contains("Override:"));
+    game.overrides.graphics.mako = Some(Default::default());
+    game.overrides.fsr4_model = Some(crate::models::Fsr4Model::Int8Lite);
+    let text = describe_game(&game);
+    assert!(text.contains("Override:    MAKO settings"), "{text}");
+    assert!(text.contains("Override:    FSR4_MODEL int8_lite"), "{text}");
+}

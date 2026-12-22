@@ -45,6 +45,7 @@ fn sample_config(games: Vec<Game>) -> AppConfig {
         performance: PerformanceConfig::default(),
         graphics: GraphicsConfig::default(),
         proton: ProtonConfig::default(),
+        layer_versions: Default::default(),
         steamgriddb: SteamGridDbConfig::default(),
         github: GitHubConfig::default(),
         stores: Default::default(),

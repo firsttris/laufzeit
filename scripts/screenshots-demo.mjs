@@ -9,7 +9,7 @@ const ART = `${DATA}/artwork`;
 // Seconds since the Unix epoch, for a fixed day in 2026.
 const day = (date) => Math.floor(Date.parse(`${date}T12:00:00Z`) / 1000);
 
-const overrides = () => ({ performance: {}, graphics: {}, overlay: {}, proton: {} });
+const overrides = () => ({ performance: {}, graphics: {}, overlay: {}, proton: {}, fsr4_model: null });
 
 // name, runner, prefix folder, cover colors, store (if installed from one)
 const GAMES = [
@@ -183,6 +183,8 @@ const release = (source, tag, date, mb) => ({
   published_at: `${date}T16:00:00Z`,
   download_url: `https://github.com/example/${source}/releases/download/${tag}/${tag}.tar.gz`,
   size: mb * 1024 * 1024,
+  prerelease: false,
+  withdrawn: false,
 });
 
 const releases = {
@@ -270,10 +272,11 @@ export function demoData(version) {
       get_umu_status: { installed: true, version: "1.2.9" },
       latest_umu_version: "1.2.9",
       get_directx_layers_status: [
-        { label: "DXVK", installed: true, version: "v2.7.1" },
-        { label: "VKD3D-Proton", installed: true, version: "v2.15" },
-        { label: "wine-mono", installed: true, version: "wine-mono-10.2.0" },
+        { id: "dxvk", label: "DXVK", installed: true, version: "v2.7.1", picked: null },
+        { id: "vkd3d-proton", label: "VKD3D-Proton", installed: true, version: "v2.15", picked: null },
       ],
+      list_directx_layer_versions: ["v3.2.1", "v3.2", "v3.0", "v2.7.1"],
+      mako_available: false,
       get_performance_config: {
         gamemode_enabled: true,
         power_profile_enabled: true,
@@ -286,8 +289,19 @@ export function demoData(version) {
         can_fix: true,
       },
       get_graphics_config: {
-        gamescope: { enabled: false, width: 2560, height: 1440, fps_limit: 120, fullscreen: true },
+        gamescope: {
+          enabled: false,
+          width: 1280,
+          height: 720,
+          output_width: 2560,
+          output_height: 1440,
+          filter: "fsr",
+          sharpness: null,
+          fps_limit: 120,
+          fullscreen: true,
+        },
         vkbasalt: { enabled: true, sharpen: true, sharpness: 0.4, smaa: false },
+        mako: { enabled: false, multiplier: 2, mode: "balanced" },
         launch_monitor: "primary",
       },
       get_mangohud_config: {
@@ -314,7 +328,7 @@ export function demoData(version) {
         show_resolution: false,
         horizontal: false,
       },
-      get_proton_config: { options: { PROTON_ENABLE_WAYLAND: true } },
+      get_proton_config: { options: { PROTON_ENABLE_WAYLAND: true }, fsr4_model: "auto" },
       get_backup_config: { automatic: true, interval_days: 1, keep: 7, dir: null },
       list_backups: [],
       set_ui_locale: null,

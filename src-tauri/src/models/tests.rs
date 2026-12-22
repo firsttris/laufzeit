@@ -23,6 +23,7 @@ fn globals() -> (
                 enabled: true,
                 ..VkBasaltSettings::default()
             },
+            mako: MakoSettings::default(),
             launch_monitor: LaunchMonitor::Laufzeit,
         },
         MangoHudConfig {
@@ -34,6 +35,7 @@ fn globals() -> (
                 ("PROTON_ENABLE_HDR".to_string(), true),
                 ("PROTON_NO_NTSYNC".to_string(), true),
             ]),
+            fsr4_model: Fsr4Model::Int8,
         },
     )
 }
@@ -78,6 +80,10 @@ fn overrides_replace_only_their_own_settings() {
                 ..GamescopeSettings::default()
             }),
             vkbasalt: None,
+            mako: Some(MakoSettings {
+                enabled: true,
+                ..MakoSettings::default()
+            }),
         },
         overlay: OverlayOverrides {
             enabled: Some(false),
@@ -87,6 +93,7 @@ fn overrides_replace_only_their_own_settings() {
             ("PROTON_NO_NTSYNC".to_string(), false),
             ("PROTON_ENABLE_WAYLAND".to_string(), true),
         ]),
+        fsr4_model: Some(Fsr4Model::Int8Rdna2),
     };
     let settings = overrides.resolve(&performance, &graphics, &mangohud, &proton);
     assert!(settings.performance.gamemode_enabled);
@@ -107,8 +114,38 @@ fn overrides_replace_only_their_own_settings() {
             ("PROTON_ENABLE_HDR".to_string(), "1".to_string()),
             ("PROTON_ENABLE_WAYLAND".to_string(), "1".to_string()),
             ("PROTON_NO_NTSYNC".to_string(), "0".to_string()),
+            ("FSR4_MODEL".to_string(), "int8_rdna2".to_string()),
         ]
     );
+    assert!(settings.graphics.mako.enabled);
+}
+
+#[test]
+fn the_fsr4_model_is_inherited_and_can_be_left_to_proton_per_game() {
+    let (performance, graphics, mangohud, proton) = globals();
+    let model = |overrides: GameOverrides| {
+        overrides
+            .resolve(&performance, &graphics, &mangohud, &proton)
+            .proton_env()
+            .find(|(name, _)| name == "FSR4_MODEL")
+            .map(|(_, value)| value)
+    };
+    assert_eq!(model(GameOverrides::default()).as_deref(), Some("int8"));
+    let auto = GameOverrides {
+        fsr4_model: Some(Fsr4Model::Auto),
+        ..GameOverrides::default()
+    };
+    assert_eq!(model(auto), None);
+}
+
+#[test]
+fn settings_saved_before_scaling_and_mako_still_load() {
+    let graphics: GraphicsConfig =
+        serde_json::from_str(r#"{"gamescope":{"enabled":true,"width":1280}}"#).unwrap();
+    assert_eq!(graphics.gamescope.filter, None);
+    assert_eq!(graphics.mako, MakoSettings::default());
+    let proton: ProtonConfig = serde_json::from_str(r#"{"options":{}}"#).unwrap();
+    assert_eq!(proton.fsr4_model, Fsr4Model::Auto);
 }
 
 #[test]

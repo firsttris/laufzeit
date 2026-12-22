@@ -14,7 +14,9 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use uuid::Uuid;
 
 use crate::commands::github::read_token;
-use crate::commands::graphics::{ensure_vkbasalt_conf, vkbasalt_conf_path};
+use crate::commands::graphics::{
+    ensure_vkbasalt_conf, gamescope_command, mako_env, mako_launcher, vkbasalt_conf_path,
+};
 use crate::commands::graphics_layers::{ensure_directx_layer_cache, ensure_wine_mono_msi};
 use crate::commands::icons::{exe_icon_path, extract_icon_png, save_exe_icon};
 use crate::commands::library::{game_key, now_secs, record_play_session};
@@ -1103,9 +1105,15 @@ struct GameLaunchErrorPayload<'a> {
 /// whatever (if anything) is already there — unless it's already correctly
 /// linked, in which case it's left untouched. A missing `src_path` is not an
 /// error: it just means this particular file isn't relevant (Direct3D
-/// modules a given layer doesn't provide, e.g. DXVK has no d3d12).
+/// modules a given layer doesn't provide, e.g. DXVK has no d3d12). A link
+/// left dangling by a switch to a version without that file is removed, so
+/// Wine falls back to its builtin.
 fn relink_if_needed(src_path: &Path, dst_path: &Path) -> Result<(), String> {
     let Ok(resolved_src) = fs::canonicalize(src_path) else {
+        if dst_path.is_symlink() && !dst_path.exists() {
+            fs::remove_file(dst_path)
+                .map_err(|e| format!("Could not remove {}: {e}", dst_path.display()))?;
+        }
         return Ok(());
     };
     if fs::canonicalize(dst_path).ok().as_deref() == Some(resolved_src.as_path()) {
@@ -1723,6 +1731,16 @@ async fn run_game(
     if performance.gamemode_enabled && !scheduler_conflict {
         env.push(("LD_PRELOAD".to_string(), "libgamemodeauto.so.0".to_string()));
     }
+    let mako = graphics.mako.enabled.then(mako_launcher).flatten();
+    if graphics.mako.enabled && mako.is_none() {
+        append_log_note(
+            log_path,
+            "[laufzeit] Frame generation skipped: MAKO Renderer isn't installed\n",
+        );
+    }
+    if mako.is_some() {
+        env.extend(mako_env(&graphics.mako));
+    }
     if graphics.vkbasalt.enabled {
         let vkbasalt_conf = ensure_vkbasalt_conf(app, id, &graphics.vkbasalt)?;
         let target = if use_gamescope {
@@ -1743,6 +1761,27 @@ async fn run_game(
         env.extend(settings.proton_env());
     }
     add_game_env(&mut env, &game.env_vars);
+    if runner.kind == RunnerKind::Wine {
+        keep_dxvk_frame_rate(&mut env);
+    }
+    if mako.is_some() {
+        let inherited = |name: &str| std::env::var(name).ok();
+        let (switches, vkbasalt_dropped) = mako_layer_switches(&env, &game_only_env, &inherited);
+        if vkbasalt_dropped {
+            append_log_note(
+                log_path,
+                "[laufzeit] vkBasalt skipped: MAKO can't run it together with MangoHud\n",
+            );
+        }
+        // Where they override everything else: `game_only_env` goes through
+        // `env` in front of the game.
+        let target = if use_gamescope {
+            &mut game_only_env
+        } else {
+            &mut env
+        };
+        target.extend(switches);
+    }
     keep_inherited_preload(&mut env, std::env::var("LD_PRELOAD").ok());
     // Last, so a hand-written entry can't replace it: finding the game's
     // processes depends on it (see `GAME_ID_VAR`).
@@ -1758,6 +1797,11 @@ async fn run_game(
     // would exit immediately, taking the whole game launch down with it
     // since it'd be the process we spawn.
     let mut launch_chain = vec![runner_binary.display().to_string()];
+
+    // Innermost, so its layer only gets into the game.
+    if let Some(mako) = &mako {
+        launch_chain.splice(0..0, [mako.display().to_string(), "--".to_string()]);
+    }
 
     // `powerprofilesctl launch` holds the desktop at the "performance" power
     // profile for exactly as long as this launch runs, releasing it
@@ -1813,26 +1857,7 @@ async fn run_game(
     // Gamescope goes outermost: it opens its own nested compositor session
     // and everything else (wine, the other wrappers) runs inside it.
     if use_gamescope {
-        let mut wrapped = vec!["gamescope".to_string()];
-        if let Some(width) = graphics.gamescope.width {
-            wrapped.push("-w".to_string());
-            wrapped.push(width.to_string());
-        }
-        if let Some(height) = graphics.gamescope.height {
-            wrapped.push("-h".to_string());
-            wrapped.push(height.to_string());
-        }
-        if let Some(fps) = graphics.gamescope.fps_limit {
-            wrapped.push("-r".to_string());
-            wrapped.push(fps.to_string());
-        }
-        if graphics.gamescope.fullscreen {
-            wrapped.push("-f".to_string());
-        }
-        if use_mangoapp {
-            wrapped.push("--mangoapp".to_string());
-        }
-        wrapped.push("--".to_string());
+        let mut wrapped = gamescope_command(&graphics.gamescope, use_mangoapp);
         if !game_only_env.is_empty() {
             wrapped.push("env".to_string());
             wrapped.extend(
@@ -2109,6 +2134,71 @@ fn add_game_env(env: &mut Vec<(String, String)>, game_vars: &HashMap<String, Str
             _ => env.push((key.clone(), value.clone())),
         }
     }
+}
+
+/// `MANGOHUD` and `ENABLE_VKBASALT` as MAKO's launcher accepts them, and
+/// whether vkBasalt had to give way. The launcher starts nothing at all with
+/// both of them on, or with a value other than 0 or 1 (MangoHud itself also
+/// knows `dlsym`), wherever they come from: Laufzeit's settings, the game's
+/// own variables, or the desktop session Laufzeit runs in.
+fn mako_layer_switches(
+    env: &[(String, String)],
+    game_only_env: &[(String, String)],
+    inherited: &dyn Fn(&str) -> Option<String>,
+) -> (Vec<(String, String)>, bool) {
+    let is_on = |name: &str| {
+        let value = game_only_env
+            .iter()
+            .rev()
+            .chain(env.iter().rev())
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.clone())
+            .or_else(|| inherited(name));
+        value.is_some_and(|value| !value.is_empty() && value != "0")
+    };
+    let mangohud = is_on("MANGOHUD");
+    let vkbasalt = is_on("ENABLE_VKBASALT");
+    let switch = |name: &str, on: bool| (name.to_string(), u8::from(on).to_string());
+    (
+        vec![
+            switch("MANGOHUD", mangohud),
+            switch("ENABLE_VKBASALT", vkbasalt && !mangohud),
+        ],
+        mangohud && vkbasalt,
+    )
+}
+
+/// DXVK 3.0 removed `DXVK_FRAME_RATE`, which many guides and other
+/// launchers' scripts set, in favour of an option in `DXVK_CONFIG`. This adds
+/// that option from the variable, as Proton's own script does. Older versions
+/// don't know the option and still read the variable, so both stay. A limit
+/// in the game's own `DXVK_CONFIG` comes later and wins, as does one in the
+/// `DXVK_CONFIG` Laufzeit was started with, which this would otherwise
+/// replace.
+fn keep_dxvk_frame_rate(env: &mut Vec<(String, String)>) {
+    let value_of = |name: &str| {
+        env.iter()
+            .rev()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+    };
+    let Some(limit) = value_of("DXVK_FRAME_RATE").and_then(|value| value.parse::<u32>().ok())
+    else {
+        return;
+    };
+    let existing = if env.iter().any(|(key, _)| key == "DXVK_CONFIG") {
+        value_of("DXVK_CONFIG")
+    } else {
+        std::env::var("DXVK_CONFIG")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+    };
+    let mut config = format!("dxvk.maxFrameRate = {limit}");
+    if let Some(existing) = existing {
+        config = format!("{config};{existing}");
+    }
+    env.push(("DXVK_CONFIG".to_string(), config));
 }
 
 /// Appends the `LD_PRELOAD` Laufzeit itself was started with to the one set up

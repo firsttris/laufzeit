@@ -699,3 +699,125 @@ fn a_step_that_panics_gives_nothing_instead_of_failing_the_launch() {
     }));
     assert_eq!(result, None);
 }
+
+#[test]
+fn a_dxvk_frame_rate_also_reaches_dxvk_3() {
+    let pair = |key: &str, value: &str| (key.to_string(), value.to_string());
+    let mut env = vec![pair("DXVK_FRAME_RATE", "58")];
+    keep_dxvk_frame_rate(&mut env);
+    assert_eq!(
+        env,
+        [
+            pair("DXVK_FRAME_RATE", "58"),
+            pair("DXVK_CONFIG", "dxvk.maxFrameRate = 58"),
+        ]
+    );
+
+    // What the game's own config says comes later and wins.
+    let mut env = vec![
+        pair("DXVK_CONFIG", "d3d9.maxFrameRate = 30"),
+        pair("DXVK_FRAME_RATE", "58"),
+    ];
+    keep_dxvk_frame_rate(&mut env);
+    assert_eq!(
+        env.last().unwrap().1,
+        "dxvk.maxFrameRate = 58;d3d9.maxFrameRate = 30"
+    );
+
+    let mut env = vec![pair("DXVK_FRAME_RATE", "fast")];
+    keep_dxvk_frame_rate(&mut env);
+    assert_eq!(env.len(), 1);
+}
+
+#[test]
+fn mako_gets_only_layer_switches_its_launcher_accepts() {
+    let pair = |key: &str, value: &str| (key.to_string(), value.to_string());
+    let none = |_: &str| None;
+    let on = [pair("ENABLE_VKBASALT", "1")];
+    assert_eq!(
+        mako_layer_switches(&on, &[], &none),
+        (
+            vec![pair("MANGOHUD", "0"), pair("ENABLE_VKBASALT", "1")],
+            false
+        )
+    );
+    // MangoHud from the desktop session, with a value MAKO doesn't know.
+    let session = |name: &str| (name == "MANGOHUD").then(|| "dlsym".to_string());
+    assert_eq!(
+        mako_layer_switches(&on, &[], &session),
+        (
+            vec![pair("MANGOHUD", "1"), pair("ENABLE_VKBASALT", "0")],
+            true
+        )
+    );
+    // What's set for the game alone wins over the rest.
+    assert_eq!(
+        mako_layer_switches(&on, &[pair("MANGOHUD", "0")], &session),
+        (
+            vec![pair("MANGOHUD", "0"), pair("ENABLE_VKBASALT", "1")],
+            false
+        )
+    );
+}
+
+#[test]
+fn a_dll_the_picked_version_lacks_leaves_no_dangling_link() {
+    let dir = TestDir::new("dangling-dll");
+    fs::create_dir_all(dir.join("")).unwrap();
+    let (src, dst) = (dir.join("src.dll"), dir.join("dst.dll"));
+    fs::write(&src, "dll").unwrap();
+    relink_if_needed(&src, &dst).unwrap();
+    assert!(dst.exists());
+    fs::remove_file(&src).unwrap();
+    relink_if_needed(&src, &dst).unwrap();
+    assert!(!dst.is_symlink());
+
+    // A file of Wine's own stays.
+    fs::write(&dst, "builtin").unwrap();
+    relink_if_needed(&src, &dst).unwrap();
+    assert!(dst.exists());
+}
+
+/// A game gets Laufzeit's own environment under the variables set for it, so
+/// a `DXVK_CONFIG` from the desktop session mustn't be replaced by the frame
+/// limit alone. Runs itself again with those variables, as setting them here
+/// would change the environment every test thread shares.
+#[test]
+fn the_frame_limit_keeps_the_sessions_dxvk_config() {
+    const CHILD: &str = "LAUFZEIT_TEST_SESSION_DXVK";
+    let pair = |key: &str, value: &str| (key.to_string(), value.to_string());
+    if std::env::var_os(CHILD).is_none() {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "commands::games::tests::the_frame_limit_keeps_the_sessions_dxvk_config",
+            ])
+            .env(CHILD, "1")
+            .env("DXVK_CONFIG", "dxgi.syncInterval = 0")
+            .env_remove("DXVK_FRAME_RATE")
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success(), "{text}");
+        assert!(text.contains("1 passed"), "{text}");
+        return;
+    }
+
+    let mut env = vec![pair("DXVK_FRAME_RATE", "58")];
+    keep_dxvk_frame_rate(&mut env);
+    assert_eq!(
+        env.last().unwrap(),
+        &pair(
+            "DXVK_CONFIG",
+            "dxvk.maxFrameRate = 58;dxgi.syncInterval = 0"
+        )
+    );
+
+    // One the game explicitly sets to nothing still clears it.
+    let mut env = vec![pair("DXVK_CONFIG", ""), pair("DXVK_FRAME_RATE", "58")];
+    keep_dxvk_frame_rate(&mut env);
+    assert_eq!(
+        env.last().unwrap(),
+        &pair("DXVK_CONFIG", "dxvk.maxFrameRate = 58")
+    );
+}

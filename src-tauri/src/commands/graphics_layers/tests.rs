@@ -24,7 +24,8 @@ fn layer_statuses_read_the_recorded_versions() {
     fs::create_dir_all(cache.join("dxvk")).unwrap();
     fs::write(version_file(&cache.join("dxvk")), "v2.7.1\n").unwrap();
 
-    let statuses = layer_statuses(&cache);
+    let picked = BTreeMap::from([("dxvk".to_string(), "v2.7.1".to_string())]);
+    let statuses = layer_statuses(&cache, &picked);
 
     assert_eq!(statuses[0].label, "DXVK");
     assert!(statuses[0].installed);
@@ -32,6 +33,41 @@ fn layer_statuses_read_the_recorded_versions() {
     assert_eq!(statuses[1].label, "VKD3D-Proton");
     assert!(!statuses[1].installed);
     assert_eq!(statuses[1].version, None);
+    assert_eq!(statuses[0].picked.as_deref(), Some("v2.7.1"));
+    assert_eq!(statuses[1].picked, None);
+}
+
+#[test]
+fn a_launch_fetches_a_layer_only_when_missing_or_not_the_picked_version() {
+    let cache = TestDir::new("layer-pick");
+    let dir = cache.join("dxvk");
+    assert!(needs_install(&dir, None));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(version_file(&dir), "v3.2.1\n").unwrap();
+    assert!(!needs_install(&dir, None));
+    assert!(!needs_install(&dir, Some("v3.2.1")));
+    assert!(needs_install(&dir, Some("v2.7.1")));
+}
+
+#[test]
+fn only_releases_with_the_windows_dlls_can_be_picked() {
+    let release = |tag: &str, asset: &str| GitHubRelease {
+        tag_name: tag.to_string(),
+        assets: vec![GitHubAsset {
+            name: asset.to_string(),
+            browser_download_url: String::new(),
+        }],
+    };
+    let releases = vec![
+        release("v3.2.1", "dxvk-3.2.1.tar.gz"),
+        release("native", "dxvk-native-2.7.1-steamrt-sniper.tar.gz"),
+        release("v2.7.1", "dxvk-2.7.1.tar.gz"),
+    ];
+    assert_eq!(
+        installable_versions(find_layer("dxvk").unwrap(), releases),
+        ["v3.2.1", "v2.7.1"]
+    );
+    assert!(find_layer("../x").is_err());
 }
 
 #[test]

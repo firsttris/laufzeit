@@ -348,9 +348,9 @@ pub struct GameInput {
 // `AppConfig` and a matching block in `GameOverrides`:
 //
 // - Leistung (`PerformanceConfig`): GameMode, power profile, sleep inhibit.
-// - Bild (`GraphicsConfig`): gamescope and vkBasalt.
+// - Bild (`GraphicsConfig`): gamescope, vkBasalt and MAKO.
 // - Overlay (`MangoHudConfig`): MangoHud.
-// - Proton (`ProtonConfig`): `PROTON_*` switches.
+// - Proton (`ProtonConfig`): `PROTON_*` switches and the FSR 4 model.
 //
 // A game inherits everything it doesn't override; `GameOverrides::resolve`
 // layers the two at launch.
@@ -371,6 +371,9 @@ pub struct GameOverrides {
     /// `ProtonConfig::options`.
     #[serde(default)]
     pub proton: BTreeMap<String, bool>,
+    /// See `ProtonConfig::fsr4_model`.
+    #[serde(default)]
+    pub fsr4_model: Option<Fsr4Model>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -384,7 +387,7 @@ pub struct PerformanceOverrides {
     pub inhibit_sleep_enabled: Option<bool>,
 }
 
-/// gamescope and vkBasalt are overridden as a whole block rather than field
+/// gamescope, vkBasalt and MAKO are overridden as a whole block rather than field
 /// by field: a global `gamescope.width: None` already means "native", so
 /// per-field options couldn't tell "inherit the width" apart from
 /// "explicitly no width".
@@ -395,6 +398,8 @@ pub struct GraphicsOverrides {
     pub gamescope: Option<GamescopeSettings>,
     #[serde(default)]
     pub vkbasalt: Option<VkBasaltSettings>,
+    #[serde(default)]
+    pub mako: Option<MakoSettings>,
 }
 
 /// On/off separately from the look, so a game can switch MangoHud off (or
@@ -415,6 +420,7 @@ pub struct EffectiveSettings {
     pub graphics: GraphicsConfig,
     pub mangohud: MangoHudConfig,
     pub proton: BTreeMap<String, bool>,
+    pub fsr4_model: Fsr4Model,
 }
 
 impl GameOverrides {
@@ -449,6 +455,11 @@ impl GameOverrides {
                 .vkbasalt
                 .clone()
                 .unwrap_or_else(|| graphics.vkbasalt.clone()),
+            mako: self
+                .graphics
+                .mako
+                .clone()
+                .unwrap_or_else(|| graphics.mako.clone()),
             launch_monitor: graphics.launch_monitor,
         };
         let mangohud = MangoHudConfig {
@@ -466,6 +477,7 @@ impl GameOverrides {
             graphics,
             mangohud,
             proton: proton_options,
+            fsr4_model: self.fsr4_model.unwrap_or(proton.fsr4_model),
         }
     }
 }
@@ -478,6 +490,11 @@ impl EffectiveSettings {
         self.proton
             .iter()
             .map(|(name, on)| (name.clone(), if *on { "1" } else { "0" }.to_string()))
+            .chain(
+                self.fsr4_model
+                    .env_value()
+                    .map(|model| ("FSR4_MODEL".to_string(), model.to_string())),
+            )
     }
 }
 
@@ -513,6 +530,8 @@ pub struct GraphicsConfig {
     pub gamescope: GamescopeSettings,
     #[serde(default)]
     pub vkbasalt: VkBasaltSettings,
+    #[serde(default)]
+    pub mako: MakoSettings,
     /// Which monitor games start on. Global only, as it's about the desk,
     /// not the game.
     #[serde(default)]
@@ -547,10 +566,71 @@ pub struct GamescopeSettings {
     pub width: Option<u32>,
     #[serde(default)]
     pub height: Option<u32>,
+    /// The size gamescope scales the picture to; `width`/`height` are what
+    /// the game renders at.
+    #[serde(default)]
+    pub output_width: Option<u32>,
+    #[serde(default)]
+    pub output_height: Option<u32>,
+    /// How the picture is scaled; `None` leaves gamescope's default.
+    #[serde(default)]
+    pub filter: Option<GamescopeFilter>,
+    /// For FSR and NIS, from 0 (soft) to 20 (sharpest) — the other way round
+    /// than gamescope's own option. `None` leaves gamescope's default.
+    #[serde(default)]
+    pub sharpness: Option<u8>,
     #[serde(default)]
     pub fps_limit: Option<u32>,
     #[serde(default)]
     pub fullscreen: bool,
+}
+
+/// How gamescope scales the game's picture up to the output size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "lowercase")]
+pub enum GamescopeFilter {
+    Fsr,
+    Nis,
+    Linear,
+    Nearest,
+    Pixel,
+    /// Whole multiples of the game's size only, for pixel art.
+    Integer,
+}
+
+/// Frame generation for any Vulkan, DXVK or VKD3D-Proton game, by the MAKO
+/// Renderer the user installed (https://github.com/eugeniosegala/MAKO) and
+/// its own free model, MAKO FG. No-op without it. See `commands::graphics`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(default)]
+pub struct MakoSettings {
+    pub enabled: bool,
+    /// Frames shown per frame the game renders, 2 to 5.
+    pub multiplier: u8,
+    pub mode: MakoMode,
+}
+
+impl Default for MakoSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            multiplier: 2,
+            mode: MakoMode::Balanced,
+        }
+    }
+}
+
+/// MAKO FG's quality modes, by the names MAKO gives them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "kebab-case")]
+pub enum MakoMode {
+    Quality,
+    Balanced,
+    Performance,
+    ExtraPerformance,
 }
 
 /// vkBasalt post-processing — see `commands::graphics`.
@@ -664,6 +744,38 @@ impl Default for MangoHudLayout {
 pub struct ProtonConfig {
     #[serde(default)]
     pub options: BTreeMap<String, bool>,
+    /// Which variant of FSR 4's model runs. Not one of the `options`, as it
+    /// takes a name, and it's read by the libraries Proton ships rather than
+    /// by its script, so there's no telling which runner knows it; one that
+    /// doesn't ignores it.
+    #[serde(default)]
+    pub fsr4_model: Fsr4Model,
+}
+
+/// The values of `FSR4_MODEL`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum Fsr4Model {
+    /// Left to Proton: the variable isn't set.
+    #[default]
+    Auto,
+    Fp8,
+    Int8,
+    Int8Lite,
+    Int8Rdna2,
+}
+
+impl Fsr4Model {
+    pub fn env_value(self) -> Option<&'static str> {
+        match self {
+            Self::Auto => None,
+            Self::Fp8 => Some("fp8"),
+            Self::Int8 => Some("int8"),
+            Self::Int8Lite => Some("int8_lite"),
+            Self::Int8Rdna2 => Some("int8_rdna2"),
+        }
+    }
 }
 
 /// SteamGridDB API settings — see `commands::steamgriddb`.
