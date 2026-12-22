@@ -20,15 +20,17 @@ GitHub token, under `library` your categories, favorites, hidden games and play 
 `backup` the automatic backups' settings.
 
 Laufzeit saves it atomically (written to a temporary file, then renamed), so a crash or a full disk
-never leaves half a file. If the file can't be read when Laufzeit starts, Laufzeit shows the error and
+never leaves half a file. Only you can read it, as it can hold your API keys. If the file can't be read when Laufzeit starts, Laufzeit shows the error and
 quits **without touching it**, rather than starting empty and overwriting your library on the next
 save. Fix the JSON or move the file away to start fresh.
 
 Several Laufzeit processes can use the file at once: the window, the command line, and the one Steam
-starts for a game. A command line call that changes the library holds `config.json.lock` while it
-runs. Anything that takes long (a store install or uninstall, a game's first launch with its
-prerequisites, recording play time, a restore) writes its result into the file as it is on disk
-by then, under that lock, so changes made meanwhile in the window or by another command stay.
+starts for a game. Every change is made to the file as it is on disk at that moment, while holding
+`config.json.lock`, so changes made meanwhile in the window or by another command stay.
+
+Before a new version of Laufzeit first changes the file, it keeps a copy as
+`config.json.before-<version>` (the last three). An older version drops settings it doesn't know when
+it saves, so if you go back to one, quit Laufzeit and put the copy back in place of `config.json`.
 
 The runners folder is the one setting without a UI: `runners_dir` in `config.json`. Quit Laufzeit
 before editing the file.
@@ -152,9 +154,9 @@ VKD3D-Proton.
   `~/.local/share/com.tristan.laufzeit/artwork/` by hand works too. Save games live in the prefixes,
   so back those up separately.
 - **Automatic backups** are off until you turn them on under **Backup**. They go to
-  `~/.local/share/com.tristan.laufzeit/backups/` unless you pick another folder there: one every few
-  days (daily by default), and one before every restore; the newest 7 are kept unless you set
-  another number.
+  `~/.local/share/com.tristan.laufzeit/backups/` unless you pick another folder there, which gets a
+  `laufzeit-<computer>` folder of its own: one every few days (daily by default), and one before
+  every restore; the newest 7 are kept unless you set another number.
 - **To start over**, quit Laufzeit and remove `~/.config/com.tristan.laufzeit/`. To free the space
   runners and caches take, also remove `~/.local/share/com.tristan.laufzeit/`. Neither touches your
   prefixes or games.

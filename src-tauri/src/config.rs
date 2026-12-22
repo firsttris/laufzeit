@@ -2,7 +2,8 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
@@ -12,6 +13,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::commands::icons;
 use crate::commands::library::LibraryConfig;
 use crate::commands::prefixes::effective_prefix_path;
+use crate::error::AppError;
 use crate::lock::LockExt;
 use crate::models::{
     BackupConfig, Game, GitHubConfig, GraphicsConfig, MangoHudConfig, PerformanceConfig,
@@ -95,8 +97,53 @@ pub(crate) fn config_file_path(app: &AppHandle) -> Result<PathBuf, String> {
 /// reading the config until it exits, so two of them running at once can't
 /// write their own older copies over each other's changes. Released when
 /// the file is closed, including when the process ends in any way.
-pub fn lock_config(app: &AppHandle) -> Result<fs::File, String> {
-    lock_file(&config_file_path(app)?.with_extension("json.lock"))
+///
+/// It's between processes only: a process that holds it already gets the
+/// same lock again instead of waiting for itself. Within the process,
+/// `begin_change` orders the changes. Always taken before `ConfigState` is
+/// locked, never while holding that.
+pub fn lock_config(app: &AppHandle) -> Result<Arc<fs::File>, String> {
+    lock_shared(&HELD, &config_file_path(app)?.with_extension("json.lock"))
+}
+
+static HELD: Mutex<Weak<fs::File>> = Mutex::new(Weak::new());
+
+/// The right to change the config, from reading it to saving it: no other
+/// change happens meanwhile, neither in this process nor in another one.
+pub struct ConfigChange<'a> {
+    _in_process: MutexGuard<'a, ()>,
+    _between_processes: Arc<fs::File>,
+}
+
+/// Waits for the other changes to be through. Unlike `ConfigState`, holding
+/// this doesn't keep anyone from reading the config, so a restore can hold it
+/// for as long as it takes. Taken before `ConfigState` is locked, and not
+/// again by whoever holds it.
+pub fn begin_change(app: &AppHandle) -> Result<ConfigChange<'static>, String> {
+    static CHANGING: Mutex<()> = Mutex::new(());
+    let path = config_file_path(app)?.with_extension("json.lock");
+    begin_change_at(&CHANGING, &HELD, &path)
+}
+
+fn begin_change_at<'a>(
+    changing: &'a Mutex<()>,
+    held: &Mutex<Weak<fs::File>>,
+    path: &Path,
+) -> Result<ConfigChange<'a>, String> {
+    Ok(ConfigChange {
+        _in_process: changing.locked(),
+        _between_processes: lock_shared(held, path)?,
+    })
+}
+
+fn lock_shared(held: &Mutex<Weak<fs::File>>, path: &Path) -> Result<Arc<fs::File>, String> {
+    let mut held = held.locked();
+    if let Some(lock) = held.upgrade() {
+        return Ok(lock);
+    }
+    let lock = Arc::new(lock_file(path)?);
+    *held = Arc::downgrade(&lock);
+    Ok(lock)
 }
 
 fn lock_file(path: &Path) -> Result<fs::File, String> {
@@ -121,6 +168,7 @@ pub fn load_config(app: &AppHandle) -> Result<AppConfig, String> {
         return AppConfig::default_for(app);
     }
     let invalid = |e: &dyn std::fmt::Display| format!("{} is invalid: {e}", path.display());
+    close_to_others(&path);
     let raw =
         fs::read_to_string(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
     let mut value: Value = serde_json::from_str(&raw).map_err(|e| invalid(&e))?;
@@ -236,41 +284,127 @@ fn migrate(config: &mut Value) {
 /// Writes the config to a temporary file first and swaps it in with a
 /// rename, so a crash or a full disk mid-write never leaves a truncated
 /// `config.json` behind — `load_config` refuses to start from one.
+///
+/// Writes the whole config, so only for one that was read under the config
+/// lock; every change goes through `edit_config` or `update_config`.
 pub fn save_config(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
+    let _lock = lock_config(app)?;
     let path = config_file_path(app)?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
             .map_err(|e| format!("Could not create config directory: {e}"))?;
     }
-    let raw = to_disk_json(config)?;
-    let tmp = path.with_extension("json.tmp");
-    let write = |tmp: &PathBuf| -> std::io::Result<()> {
-        let mut file = fs::File::create(tmp)?;
-        file.write_all(raw.as_bytes())?;
-        file.sync_all()
-    };
-    write(&tmp).map_err(|e| format!("Could not write config file: {e}"))?;
-    fs::rename(&tmp, &path).map_err(|e| format!("Could not write config file: {e}"))?;
+    static KEPT_COPY: AtomicBool = AtomicBool::new(false);
+    if !KEPT_COPY.swap(true, Ordering::Relaxed) {
+        keep_copy_before(&path, &app.package_info().version.to_string());
+    }
+    write_private_file(&path, to_disk_json(config)?.as_bytes())
+        .map_err(|e| format!("Could not write config file: {e}"))?;
     if let Some(known) = app.try_state::<ConfigFileStamp>() {
         known.set(FileStamp::of(&path));
     }
     Ok(())
 }
 
+/// Replaces a file atomically with one only its owner can read: the config
+/// holds the SteamGridDB API key and the GitHub token.
+pub(crate) fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let tmp = path.with_extension("json.tmp");
+    let mut file = fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&tmp)?;
+    // The mode above only counts for a new file, not for one a crash left.
+    file.set_permissions(fs::Permissions::from_mode(0o600))?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    fs::rename(&tmp, path)
+}
+
+/// Takes others' access away from a config an older Laufzeit wrote, or a
+/// hand edit left readable: it may not be saved again for a long time.
+/// Best-effort: some file systems have no modes.
+fn close_to_others(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    if fs::metadata(path).is_ok_and(|m| m.permissions().mode() & 0o077 != 0) {
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+    }
+}
+
+/// How many `config.json.before-<version>` files are kept.
+const KEPT_COPIES: usize = 3;
+
+/// Keeps the config as it is before this version of Laufzeit first writes
+/// it. An older version drops the settings it doesn't know when it saves, so
+/// going back to one is only without loss with the file it wrote itself.
+/// Best-effort.
+fn keep_copy_before(path: &Path, version: &str) {
+    let copy = path.with_extension(format!("json.before-{version}"));
+    if copy.exists() || !path.exists() {
+        return;
+    }
+    // Private like the config itself, before anything is in it.
+    let copied = fs::read(path).and_then(|bytes| write_private_file(&copy, &bytes));
+    if let Err(e) = copied {
+        eprintln!("Could not keep a copy of the config: {e}");
+        return;
+    }
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+        return;
+    };
+    let prefix = format!("{}.before-", name.to_string_lossy());
+    let mut copies: Vec<(SystemTime, PathBuf)> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with(&prefix))
+        .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
+        .collect();
+    copies.sort_by(|a, b| b.cmp(a));
+    for (_, old) in copies.into_iter().skip(KEPT_COPIES) {
+        let _ = fs::remove_file(old);
+    }
+}
+
+/// Changes the config: every change the window or the command line makes.
+/// It's applied to the config as it is on disk, under the config lock, so
+/// what another process saved since this one last looked stays. When there
+/// was such a change, the window is told with `config-changed`.
+pub fn edit_config<T>(
+    app: &AppHandle,
+    change: impl FnOnce(&mut AppConfig) -> Result<T, AppError>,
+) -> Result<T, AppError> {
+    let _change = begin_change(app)?;
+    let state = app.state::<ConfigState>();
+    let mut current = state.locked();
+    let changed_elsewhere = app
+        .try_state::<ConfigFileStamp>()
+        .is_some_and(|known| known.get() != FileStamp::of_config(app));
+    let mut config = load_config(app)?;
+    let result = change(&mut config)?;
+    save_config(app, &config)?;
+    *current = config;
+    drop(current);
+    if changed_elsewhere {
+        let _ = app.emit("config-changed", ());
+    }
+    Ok(result)
+}
+
 /// Changes the config as it is on disk now, for a change made long after
 /// this process read it: the end of a store install, a game's play time.
 /// The config lock keeps other processes' changes out meanwhile, and this
 /// process's own state is locked before the file is read, so nothing
-/// changed here in between is lost either.
-///
-/// Not for a process that holds the config lock itself (a command line
-/// call that changes the config holds it from the start): it would wait for
-/// itself.
+/// changed here in between is lost either. Unlike `edit_config`, it always
+/// tells the window.
 pub fn update_config<T>(
     app: &AppHandle,
     change: impl FnOnce(&mut AppConfig) -> Result<T, String>,
 ) -> Result<T, String> {
-    let _lock = lock_config(app)?;
+    let _change = begin_change(app)?;
     let state = app.state::<ConfigState>();
     let mut current = state.locked();
     let mut config = load_config(app)?;
@@ -293,6 +427,10 @@ pub(crate) struct FileStamp {
 }
 
 impl FileStamp {
+    fn of_config(app: &AppHandle) -> Option<Self> {
+        Self::of(&config_file_path(app).ok()?)
+    }
+
     pub(crate) fn of(path: &Path) -> Option<Self> {
         let metadata = fs::metadata(path).ok()?;
         Some(Self {
@@ -307,6 +445,12 @@ impl FileStamp {
 pub struct ConfigFileStamp(Mutex<Option<FileStamp>>);
 
 impl ConfigFileStamp {
+    /// `config.json` as it is now: taken before it's read, so a change by
+    /// another process right after that is noticed.
+    pub fn now(app: &AppHandle) -> Self {
+        Self(Mutex::new(FileStamp::of_config(app)))
+    }
+
     fn get(&self) -> Option<FileStamp> {
         *self.0.locked()
     }
@@ -330,7 +474,6 @@ pub fn watch_config_file(app: &AppHandle) {
     let Ok(path) = config_file_path(app) else {
         return;
     };
-    app.state::<ConfigFileStamp>().set(FileStamp::of(&path));
     let app = app.clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(WATCH_INTERVAL);

@@ -255,7 +255,13 @@ fn automatic_backups_are_off_unless_turned_on_and_go_where_the_user_says() {
         dir: Some(PathBuf::from("/mnt/nas/laufzeit")),
         ..defaults.clone()
     };
-    assert_eq!(backups_dir(data, &custom), Path::new("/mnt/nas/laufzeit"));
+    // A folder of its own in there: the picked one may be shared.
+    assert_eq!(
+        backups_dir(data, &custom),
+        Path::new("/mnt/nas/laufzeit").join(machine_folder(&host_name()))
+    );
+    assert_eq!(machine_folder("my pc/1\n"), "laufzeit-my_pc_1");
+    assert_eq!(machine_folder(""), "laufzeit");
 }
 
 #[test]
@@ -404,4 +410,82 @@ fn leftovers_of_a_cut_off_restore_are_cleaned_up_once_old() {
     assert!(!at.data_dir.join("artwork.1-2.old").exists());
     assert!(!at.backups_dir.join("daily-x.tar.partial").exists());
     assert!(at.data_dir.join("artwork/cover.png").exists());
+}
+
+#[test]
+fn backups_in_a_shared_folder_are_listed_but_never_pruned() {
+    let dir = TestDir::new("backup-shared");
+    let at = locations(&dir);
+    let shared = dir.join("nas");
+    let own = shared.join("laufzeit-pc");
+    let older = shared.join("daily-2026-01-01-000000.tar.gz");
+    write_backup(&older, &config(), &at, false, BackupReason::Daily, "1").unwrap();
+    // Another program's.
+    fs::write(shared.join("daily-server.tar.gz"), b"not ours").unwrap();
+    let newer = own.join("daily-2026-02-01-000000.tar.gz");
+    write_backup(&newer, &config(), &at, false, BackupReason::Daily, "1").unwrap();
+
+    let listed: Vec<_> = restorable_in(&own, Some(&shared))
+        .into_iter()
+        .map(|b| PathBuf::from(b.path))
+        .collect();
+    assert_eq!(listed, [newer.clone(), older.clone()]);
+    prune(&own, 0, None);
+    assert!(!newer.exists());
+    assert!(older.exists() && shared.join("daily-server.tar.gz").exists());
+}
+
+#[test]
+fn a_restore_keeps_this_machines_backup_settings() {
+    let mut current = config();
+    current.backup = BackupConfig {
+        automatic: true,
+        interval_days: 3,
+        keep: 30,
+        dir: Some(PathBuf::from("/mnt/nas")),
+    };
+    assert_eq!(merge_local(config(), &current).backup, current.backup);
+}
+
+#[test]
+fn a_folder_moved_aside_by_a_cut_off_restore_comes_back() {
+    let dir = TestDir::new("backup-aside");
+    let at = locations(&dir);
+    let staging = dir.join("staging");
+    fs::create_dir_all(&staging).unwrap();
+    let artwork = at.data_dir.join("artwork");
+    let long_ago = SystemTime::now() - Duration::from_secs(24 * 60 * 60);
+    fs::File::open(&artwork)
+        .unwrap()
+        .set_modified(long_ago)
+        .unwrap();
+    let _swapped = put_folders_in(&staging, &at.data_dir, "t").unwrap();
+    // Not old, however old the artwork in it is: this restore still runs.
+    clean_leftovers(&at, SystemTime::now());
+    assert!(at.data_dir.join("artwork.t.old/cover.png").exists());
+
+    // Cut off before the new folder was in place.
+    fs::remove_dir_all(&artwork).unwrap();
+    clean_leftovers(&at, SystemTime::now() + Duration::from_secs(2 * 60 * 60));
+    assert!(artwork.join("cover.png").exists());
+}
+
+#[test]
+fn a_cut_off_restore_doesnt_cost_the_artwork_when_new_covers_came_since() {
+    let dir = TestDir::new("backup-aside-recreated");
+    let at = locations(&dir);
+    // As `restore` leaves it when it's cut off right after moving the
+    // folders aside: the unpacked ones are still in the staging folder.
+    let artwork = at.data_dir.join("artwork");
+    let staging = at.data_dir.join("restore-t.partial");
+    fs::create_dir_all(staging.join("artwork")).unwrap();
+    fs::rename(&artwork, at.data_dir.join("artwork.t.old")).unwrap();
+    // The next start fetches a cover before the leftovers are old enough.
+    fs::create_dir_all(&artwork).unwrap();
+    fs::write(artwork.join("new.png"), b"new").unwrap();
+
+    clean_leftovers(&at, SystemTime::now() + Duration::from_secs(2 * 60 * 60));
+    assert!(artwork.join("cover.png").exists());
+    assert!(artwork.join("new.png").exists());
+    assert!(!at.data_dir.join("artwork.t.old").exists() && !staging.exists());
 }

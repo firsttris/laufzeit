@@ -282,7 +282,8 @@ fn only_commands_that_change_the_config_lock_it() {
     ));
     assert!(changes("laufzeit game edit quake --name Q"));
     assert!(changes("laufzeit game remove quake"));
-    assert!(changes("laufzeit game artwork quake"));
+    // Downloads for seconds and takes the lock only for each change.
+    assert!(!changes("laufzeit game artwork quake"));
     assert!(changes("laufzeit prefix add /p"));
     assert!(changes("laufzeit prefix remove /p"));
     assert!(!changes("laufzeit game list"));

@@ -287,6 +287,7 @@ pub fn run() {
             // A config that can't be read is left exactly as it is: starting
             // with an empty one instead would overwrite the user's library
             // on the next save.
+            app.manage(ConfigFileStamp::now(app.handle()));
             let config = match load_config(app.handle()) {
                 Ok(config) => config,
                 Err(message) => {
@@ -305,7 +306,6 @@ pub fn run() {
                 }
             };
             app.manage(std::sync::Mutex::new(config));
-            app.manage(ConfigFileStamp::default());
             app.manage(PendingLaunch(std::sync::Mutex::new(find_launch_arg(&args))));
             app.manage(PendingInstall(std::sync::Mutex::new(find_install_arg(
                 &args,

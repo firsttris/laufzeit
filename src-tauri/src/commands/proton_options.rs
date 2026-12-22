@@ -5,7 +5,7 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::commands::runners::find_runner;
-use crate::config::{save_config, ConfigState};
+use crate::config::{edit_config, ConfigState};
 use crate::lock::LockExt;
 use crate::models::{ProtonConfig, RunnerKind};
 
@@ -120,15 +120,11 @@ pub fn get_proton_config(state: State<ConfigState>) -> Result<ProtonConfig, AppE
 }
 
 #[tauri::command(async)]
-pub fn save_proton_config(
-    app: AppHandle,
-    state: State<ConfigState>,
-    config: ProtonConfig,
-) -> Result<ProtonConfig, AppError> {
-    let mut app_config = state.locked();
-    app_config.proton = config;
-    save_config(&app, &app_config)?;
-    Ok(app_config.proton.clone())
+pub fn save_proton_config(app: AppHandle, config: ProtonConfig) -> Result<ProtonConfig, AppError> {
+    edit_config(&app, |app_config| {
+        app_config.proton = config;
+        Ok(app_config.proton.clone())
+    })
 }
 
 #[cfg(test)]

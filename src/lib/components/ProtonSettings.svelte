@@ -7,6 +7,7 @@
   import { listProtonOptions, protonConfig, refreshProtonConfig, saveProtonConfig } from "#lib/stores/proton.ts";
   import { refreshRunners, runners } from "#lib/stores/runners.ts";
   import type { Fsr4Model, ProtonOption } from "#lib/types.ts";
+  import { guardUnsaved, sameSettings } from "#lib/unsaved.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
   let draft = $state<Record<string, boolean> | null>(null);
@@ -56,6 +57,8 @@
       cancelled = true;
     };
   });
+
+  guardUnsaved(() => draft !== null && !sameSettings({ options: draft, fsr4_model: fsr4Model }, $protonConfig));
 
   async function handleSave() {
     if (!draft) return;

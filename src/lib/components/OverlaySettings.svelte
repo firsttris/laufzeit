@@ -5,6 +5,7 @@
   import SettingsPanel from "#lib/components/SettingsPanel.svelte";
   import { mangoHudConfig, refreshMangoHudConfig, saveMangoHudConfig } from "#lib/stores/mangohud.ts";
   import type { MangoHudConfig } from "#lib/types.ts";
+  import { guardUnsaved, sameSettings } from "#lib/unsaved.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
   let draft = $state<MangoHudConfig | null>(null);
@@ -19,6 +20,8 @@
   $effect(() => {
     if (!draft && $mangoHudConfig) draft = { ...$mangoHudConfig };
   });
+
+  guardUnsaved(() => draft !== null && !sameSettings(draft, $mangoHudConfig));
 
   async function handleSave() {
     if (!draft) return;

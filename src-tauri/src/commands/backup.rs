@@ -25,7 +25,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::commands::library::now_secs;
 use crate::config::{
-    config_file_path, load_config, lock_config, save_config, to_disk_json, AppConfig, ConfigState,
+    begin_change, config_file_path, edit_config, load_config, save_config, to_disk_json, AppConfig,
+    ConfigState,
 };
 use crate::error::AppError;
 use crate::host_env::{host_config_home, is_flatpak};
@@ -120,13 +121,56 @@ impl Locations {
     }
 }
 
-/// Where the automatic backups go: the user's folder, or `backups/` under
-/// the data dir.
+/// Where the automatic backups go: `backups/` under the data dir, or a
+/// folder of this computer's own in the one the user picked. That one may
+/// be shared with other programs or computers, whose files must neither be
+/// pruned nor count as this Laufzeit's backups.
 pub fn backups_dir(data_dir: &Path, settings: &BackupConfig) -> PathBuf {
-    settings
-        .dir
-        .clone()
-        .unwrap_or_else(|| data_dir.join("backups"))
+    match &settings.dir {
+        Some(dir) => dir.join(machine_folder(&host_name())),
+        None => data_dir.join("backups"),
+    }
+}
+
+fn host_name() -> String {
+    fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default()
+}
+
+fn machine_folder(host: &str) -> String {
+    let host: String = host
+        .trim()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "-_.".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if host.is_empty() {
+        "laufzeit".to_string()
+    } else {
+        format!("laufzeit-{host}")
+    }
+}
+
+/// The automatic backups that can be restored, newest first: this
+/// computer's, then those an older Laufzeit put into the user's folder
+/// itself. Those are only ever read, not pruned: they may be another
+/// computer's. A file that isn't a backup is skipped.
+pub fn restorable_backups(app: &AppHandle) -> Result<Vec<BackupInfo>, String> {
+    let locations = Locations::of(app)?;
+    let shared = app.state::<ConfigState>().locked().backup.dir.clone();
+    Ok(restorable_in(&locations.backups_dir, shared.as_deref()))
+}
+
+pub(crate) fn restorable_in(own: &Path, shared: Option<&Path>) -> Vec<BackupInfo> {
+    automatic_backups(own)
+        .into_iter()
+        .chain(shared.map(automatic_backups).unwrap_or_default())
+        .filter_map(|path| backup_info(&path).ok())
+        .collect()
 }
 
 /// The settings as they're kept: numbers in range, a folder only when it's
@@ -451,6 +495,11 @@ pub(crate) fn put_folders_in(
             swapped.roll_back();
             return Err(format!("Could not move {} aside: {e}", target.display()));
         }
+        // It keeps its age when it's moved, and `clean_leftovers` must not
+        // take this restore for one from long ago.
+        if let Ok(folder) = fs::File::open(&old) {
+            let _ = folder.set_modified(SystemTime::now());
+        }
         swapped.folders.push((target, Some(old)));
     }
     for folder in FOLDERS {
@@ -471,11 +520,14 @@ pub(crate) fn put_folders_in(
 }
 
 /// The restored config, keeping what belongs to this machine: its secrets
-/// where the backup left them out, and its runners folder (the runners
-/// aren't in a backup, and another computer's path may not even be
-/// writable here).
+/// where the backup left them out, its backup settings, and its runners
+/// folder (the runners aren't in a backup, and another computer's path may
+/// not even be writable here).
 fn merge_local(mut restored: AppConfig, current: &AppConfig) -> AppConfig {
     restored.runners_dir = current.runners_dir.clone();
+    // Else a restore would silently turn automatic backups off, or look for
+    // them (and for the one just made to undo it) in another folder.
+    restored.backup = current.backup.clone();
     if restored.steamgriddb.api_key.is_none() {
         restored.steamgriddb.api_key = current.steamgriddb.api_key.clone();
     }
@@ -557,25 +609,76 @@ pub(crate) fn clean_leftovers(locations: &Locations, now: SystemTime) {
                     .is_ok_and(|age| age > LEFTOVER_AGE)
             })
     };
+    let staging = |tag: &str| locations.data_dir.join(format!("restore-{tag}.partial"));
     for dir in [&locations.data_dir, &locations.backups_dir] {
-        for path in fs::read_dir(dir)
+        let mut paths: Vec<PathBuf> = fs::read_dir(dir)
             .into_iter()
             .flatten()
             .flatten()
             .map(|e| e.path())
-        {
+            .collect();
+        // The folders moved aside first: the staging folder tells how far
+        // their restore got.
+        paths.sort_by_key(|path| path.extension().is_none_or(|e| e != "old"));
+        for path in paths {
             let name = path
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            let leftover = name.ends_with(".partial")
-                || (name.ends_with(".old")
-                    && FOLDERS.iter().any(|f| name.starts_with(&format!("{f}."))));
-            if leftover && old_enough(&path) {
-                let _ = fs::remove_dir_all(&path).or_else(|_| fs::remove_file(&path));
+            let moved_aside = FOLDERS.iter().find_map(|folder| {
+                let tag = name.strip_prefix(folder)?.strip_prefix('.')?;
+                Some((*folder, tag.strip_suffix(".old")?))
+            });
+            let leftover = name.ends_with(".partial") || moved_aside.is_some();
+            if !leftover || !old_enough(&path) {
+                continue;
             }
+            // Still needed for one that isn't old enough yet.
+            let needed = FOLDERS.iter().any(|folder| {
+                let tag = name
+                    .strip_prefix("restore-")
+                    .and_then(|n| n.strip_suffix(".partial"));
+                tag.is_some_and(|tag| {
+                    locations
+                        .data_dir
+                        .join(format!("{folder}.{tag}.old"))
+                        .exists()
+                })
+            });
+            if needed {
+                continue;
+            }
+            // Cut off between moving a folder aside and putting the new one
+            // in: the old one is all there is.
+            if let Some((folder, tag)) = moved_aside {
+                let target = locations.data_dir.join(folder);
+                if !target.exists() && fs::rename(&path, &target).is_ok() {
+                    continue;
+                }
+                // Not put in, yet there is one: made since, for a new cover
+                // or icon. It gets the old files it doesn't have.
+                if staging(tag).join(folder).exists() && !move_missing(&path, &target) {
+                    continue;
+                }
+            }
+            let _ = fs::remove_dir_all(&path).or_else(|_| fs::remove_file(&path));
         }
     }
+}
+
+/// Moves the files in `from` that `to` doesn't have there; whether all of
+/// them could be.
+fn move_missing(from: &Path, to: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(from) else {
+        return false;
+    };
+    entries.fold(true, |all, entry| {
+        let moved = entry.is_ok_and(|entry| {
+            let target = to.join(entry.file_name());
+            target.exists() || fs::rename(entry.path(), target).is_ok()
+        });
+        all && moved
+    })
 }
 
 fn app_version(app: &AppHandle) -> String {
@@ -673,11 +776,14 @@ pub fn restore(app: &AppHandle, path: &Path) -> Result<BackupInfo, String> {
     let staging = Staging(locations.data_dir.join(format!("restore-{tag}.partial")));
     unpack_folders(path, &staging.0, MAX_UNPACKED_BYTES)?;
 
-    let _lock = lock_config(app)?;
+    // A change made in the window meanwhile waits, and is made to the
+    // restored config.
+    let _change = begin_change(app)?;
     let state = app.state::<ConfigState>();
-    let mut current = state.locked();
-    // What's on disk now is what the undo must bring back.
-    let now = load_config(app).unwrap_or_else(|_| current.clone());
+    // What's on disk now is what the undo must bring back. The state isn't
+    // locked while that's written: with a lot of artwork or a slow disk it
+    // takes a while, and everything the window shows waits for that lock.
+    let now = load_config(app).unwrap_or_else(|_| state.locked().clone());
     let undo = locations
         .backups_dir
         .join(file_name(BackupReason::BeforeRestore, SystemTime::now()));
@@ -691,6 +797,7 @@ pub fn restore(app: &AppHandle, path: &Path) -> Result<BackupInfo, String> {
     )?;
     prune(&locations.backups_dir, keep(&now.backup), Some(path));
 
+    let mut current = state.locked();
     let swapped = put_folders_in(&staging.0, &locations.data_dir, &tag)?;
     if let Err(e) = save_config(app, &merge_local(restored, &now)) {
         swapped.roll_back();
@@ -717,11 +824,7 @@ pub fn create_backup(
 /// The automatic backups, newest first; a file that isn't one is skipped.
 #[tauri::command(async)]
 pub fn list_backups(app: AppHandle) -> Result<Vec<BackupInfo>, AppError> {
-    let locations = Locations::of(&app)?;
-    Ok(automatic_backups(&locations.backups_dir)
-        .iter()
-        .filter_map(|path| backup_info(path).ok())
-        .collect())
+    Ok(restorable_backups(&app)?)
 }
 
 /// The native build's config file (AppImage, .deb, .rpm), when Laufzeit
@@ -757,16 +860,12 @@ pub fn get_backup_config(state: State<ConfigState>) -> Result<BackupConfig, AppE
 /// Saves the backup settings; turning them on makes the first one right
 /// away (when due), so the user sees it work.
 #[tauri::command(async)]
-pub fn save_backup_config(
-    app: AppHandle,
-    state: State<ConfigState>,
-    config: BackupConfig,
-) -> Result<BackupConfig, AppError> {
+pub fn save_backup_config(app: AppHandle, config: BackupConfig) -> Result<BackupConfig, AppError> {
     let settings = sanitized_settings(config)?;
-    let mut app_config = state.locked();
-    app_config.backup = settings.clone();
-    save_config(&app, &app_config)?;
-    drop(app_config);
+    edit_config(&app, |app_config| {
+        app_config.backup = settings.clone();
+        Ok(())
+    })?;
     // Another folder lists other backups.
     let _ = app.emit("backups-changed", ());
     if settings.automatic {

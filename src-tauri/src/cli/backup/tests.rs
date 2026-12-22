@@ -1,4 +1,5 @@
 use super::*;
+use crate::commands::backup::restorable_in;
 
 #[test]
 fn backups_are_named_by_number_or_file() {
@@ -67,7 +68,7 @@ fn numbers_count_only_the_backups_the_list_shows() {
     write_backup(&good, &config, &locations, false, BackupReason::Daily, "1").unwrap();
     // A newer, unreadable one that would otherwise be number 1.
     std::fs::write(locations.backups_dir.join("daily-zzz.tar.gz"), b"broken").unwrap();
-    let listed: Vec<PathBuf> = readable_backups(&locations.backups_dir)
+    let listed: Vec<PathBuf> = restorable_in(&locations.backups_dir, None)
         .into_iter()
         .map(|b| PathBuf::from(b.path))
         .collect();

@@ -170,8 +170,31 @@ fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
 
 /// A store's own folder under the data dir: its tool's config and Laufzeit's
 /// cache of its library.
+///
+/// The tools write the store's login there readable for everyone the umask
+/// allows, so the folder above them all is this user's only.
 fn store_dir(app: &AppHandle, store: StoreKind) -> Result<PathBuf, String> {
-    Ok(data_dir(app)?.join("stores").join(store.slug()))
+    let stores = data_dir(app)?.join("stores");
+    make_private_dir(&stores);
+    Ok(stores.join(store.slug()))
+}
+
+/// Creates `dir` for this user only, or takes the access of others away
+/// from an existing one. Best-effort: some file systems have no modes.
+fn make_private_dir(dir: &Path) {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    match fs::metadata(dir) {
+        Ok(metadata) if metadata.permissions().mode() & 0o077 != 0 => {
+            let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o700));
+        }
+        Ok(_) => {}
+        Err(_) => {
+            let _ = fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(dir);
+        }
+    }
 }
 
 fn library_cache_path(dir: &Path) -> PathBuf {
@@ -1556,7 +1579,7 @@ pub async fn uninstall_store_game(
         .store
         .clone();
     let Some(link) = link else {
-        return remove_game(app.clone(), state, launching, id);
+        return remove_game(app.clone(), launching, id);
     };
     {
         // Not while it runs; released again before `remove_game` claims it.
@@ -1630,10 +1653,7 @@ pub async fn uninstall_store_game(
     }
     // Taken only now: deleting the files can take minutes, and the window
     // doesn't wait for the lock. The game leaves the config as it is now.
-    let _lock = tokio::task::block_in_place(|| crate::config::lock_config(&app))?;
-    let fresh = crate::config::load_config(&app)?;
-    *state.locked() = fresh;
-    remove_game(app.clone(), state, launching, id)
+    tokio::task::block_in_place(|| remove_game(app.clone(), launching, id))
 }
 
 /// How a store game starts right now. Asks online first (an online game

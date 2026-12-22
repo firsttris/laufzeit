@@ -10,6 +10,7 @@ use std::fs;
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::Arc;
 use std::sync::Mutex;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -379,17 +380,14 @@ enum UmuCommand {
 
 /// Whether `command` changes `config.json`. Only those wait for and hold
 /// the config lock: a launch or a winetricks install can take minutes and
-/// only reads it. `game install` takes it only for its changes, around the
+/// only reads it, and `game artwork` changes it once per image, between
+/// downloads. `game install` takes it only for its changes, around the
 /// installer (see `install::under_config_lock`).
 fn changes_config(command: &Command) -> bool {
     matches!(
         command,
-        Command::Game(
-            GameCommand::Add(_)
-                | GameCommand::Edit(_)
-                | GameCommand::Remove { .. }
-                | GameCommand::Artwork(_)
-        ) | Command::Prefix(PrefixCommand::Add { .. } | PrefixCommand::Remove { .. })
+        Command::Game(GameCommand::Add(_) | GameCommand::Edit(_) | GameCommand::Remove { .. })
+            | Command::Prefix(PrefixCommand::Add { .. } | PrefixCommand::Remove { .. })
     ) || match command {
         Command::Backup(command) => backup::changes_config(command),
         Command::Library(command) => library::changes_config(command),
@@ -400,7 +398,7 @@ fn changes_config(command: &Command) -> bool {
 }
 
 /// `config.json.lock`, held for as long as the command line runs.
-struct ConfigLock(#[allow(dead_code)] fs::File);
+struct ConfigLock(#[allow(dead_code)] Arc<fs::File>);
 
 /// The exit code `run` ends with, set by the command before it ends the app.
 static EXIT_CODE: AtomicI32 = AtomicI32::new(0);
@@ -449,6 +447,7 @@ pub fn run(args: &[String], context: tauri::Context) -> ! {
                     }
                 };
             }
+            app.manage(ConfigFileStamp::now(app.handle()));
             let config = load_config(app.handle()).unwrap_or_else(|message| {
                 eprintln!(
                     "{}",
@@ -457,7 +456,6 @@ pub fn run(args: &[String], context: tauri::Context) -> ! {
                 std::process::exit(1);
             });
             app.manage(Mutex::new(config));
-            app.manage(ConfigFileStamp::default());
             app.manage(RunningGames::default());
             app.manage(LaunchingGames::default());
             app.manage(StoreInstalls::default());
@@ -778,7 +776,7 @@ fn ensure_prefix(app: &AppHandle, out: Out, path: &Path) -> Result<PathBuf, AppE
     if known {
         return Ok(path);
     }
-    let added = add_prefix(app.clone(), app.state(), path.display().to_string())?;
+    let added = add_prefix(app.clone(), path.display().to_string())?;
     out.note(&format!("Added the prefix {}", added.display()));
     Ok(added)
 }
@@ -916,7 +914,7 @@ async fn game_command(app: &AppHandle, out: Out, command: GameCommand) -> Result
                 overrides: Default::default(),
             };
             apply_settings(args.settings, &mut input);
-            let game = add_game(app.clone(), app.state(), input)?;
+            let game = add_game(app.clone(), input)?;
             out.print(&game, || {
                 format!("Added \"{}\" ({})", game.name, short_id(&game))
             })
@@ -946,7 +944,7 @@ async fn game_command(app: &AppHandle, out: Out, command: GameCommand) -> Result
         }
         GameCommand::Remove { game } => {
             let game = lookup_game(app, &game)?;
-            remove_game(app.clone(), app.state(), app.state(), game.id.to_string())?;
+            remove_game(app.clone(), app.state(), game.id.to_string())?;
             out.print(&game.id, || format!("Removed \"{}\"", game.name))
         }
         GameCommand::Install(args) => install::install(app, out, args).await,
@@ -1293,7 +1291,7 @@ async fn prefix_command(app: &AppHandle, out: Out, command: PrefixCommand) -> Re
         }
         PrefixCommand::Add { path } => {
             let path = absolute(&path)?;
-            let added = add_prefix(app.clone(), app.state(), path.display().to_string())?;
+            let added = add_prefix(app.clone(), path.display().to_string())?;
             out.print(&added, || format!("Added the prefix {}", added.display()))
         }
         PrefixCommand::Remove { path } => {

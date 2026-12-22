@@ -157,7 +157,7 @@ pub(super) async fn install(app: &AppHandle, out: Out, args: InstallGame) -> Res
         overrides: Default::default(),
     };
     apply_settings(args.settings, &mut input);
-    let game = under_config_lock(app, || add_game(app.clone(), app.state(), input))?;
+    let game = under_config_lock(app, || add_game(app.clone(), input))?;
     let result = InstallResult {
         game,
         installer_exit_code: ran.status.code(),

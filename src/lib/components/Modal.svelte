@@ -29,6 +29,7 @@
 
   const titleId = $props.id();
   let panel = $state<HTMLDivElement>();
+  let pressedBackdrop = false;
 
   // Focus moves into the dialog when it opens, and back to whatever had it
   // (usually the button that opened it) when it closes.
@@ -65,8 +66,14 @@
 <svelte:window onkeydown={open ? handleKeydown : undefined} />
 
 {#if open}
-  <!-- Only a click on the backdrop itself closes, not one inside the panel. -->
-  <div class="backdrop" onclick={(e) => e.target === e.currentTarget && close()} role="presentation">
+  <!-- Only a click on the backdrop itself closes: neither one inside the panel, nor one that began
+       there (selecting text and letting go outside counts as a click on the backdrop). -->
+  <div
+    class="backdrop"
+    onpointerdown={(e) => (pressedBackdrop = e.target === e.currentTarget)}
+    onclick={(e) => e.target === e.currentTarget && pressedBackdrop && close()}
+    role="presentation"
+  >
     <div bind:this={panel} class="panel" class:wide role="dialog" aria-modal="true" aria-labelledby={titleId} tabindex="-1">
       <header>
         <h2 id={titleId}>{title}</h2>

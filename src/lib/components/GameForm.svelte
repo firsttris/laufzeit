@@ -8,6 +8,7 @@
   import PrefixSelect from "#lib/components/PrefixSelect.svelte";
   import Message from "#lib/components/Message.svelte";
   import { onMount, untrack } from "svelte";
+  import { guardUnsaved, sameSettings } from "#lib/unsaved.ts";
   import { loadAll } from "#lib/load.ts";
   import { open } from "@tauri-apps/plugin-dialog";
   import { runners, refreshRunners } from "#lib/stores/runners.ts";
@@ -315,7 +316,22 @@
     }
     error = null;
     submitting = true;
-    const input: GameInput = {
+    try {
+      if (existingGame) {
+        await updateGame(existingGame.id, input());
+      } else {
+        await addGame(input());
+      }
+      onSuccess?.();
+    } catch (e) {
+      error = e;
+    } finally {
+      submitting = false;
+    }
+  }
+
+  function input(): GameInput {
+    return {
       name,
       exe_path: exePath,
       prefix_path: prefixPath,
@@ -327,19 +343,11 @@
       umu_store: umuStore,
       overrides: $state.snapshot({ performance: perf, graphics: gfx, overlay, proton, fsr4_model: fsr4Model }),
     };
-    try {
-      if (existingGame) {
-        await updateGame(existingGame.id, input);
-      } else {
-        await addGame(input);
-      }
-      onSuccess?.();
-    } catch (e) {
-      error = e;
-    } finally {
-      submitting = false;
-    }
   }
+
+  // Compared with what the form opened with.
+  const opened = untrack(input);
+  guardUnsaved(() => !sameSettings(input(), opened) || envVarsText !== defaults.envVarsText);
 </script>
 
 {#snippet protonTabLink()}

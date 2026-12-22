@@ -17,6 +17,8 @@
   import BackupSettings from "#lib/components/BackupSettings.svelte";
   import { takeRestoredBackup } from "#lib/stores/backup.ts";
   import DownloadsView from "#lib/components/DownloadsView.svelte";
+  import ConfirmDialog from "#lib/components/ConfirmDialog.svelte";
+  import { hasUnsaved } from "#lib/unsaved.ts";
   import Modal from "#lib/components/Modal.svelte";
   import { getLocale, setLocale, type Locale } from "#lib/i18n/index.svelte.ts";
   import {
@@ -58,6 +60,18 @@
 
   let availableCount = $derived(notInstalled($storeGames).length);
   let downloadCount = $derived(new Set([...Object.keys($storeInstalls), ...Object.keys($storeInstallErrors)]).size);
+  // What to do once the user agreed to drop the changes in the open form.
+  let leaving = $state<(() => void) | null>(null);
+
+  function leave(action: () => void) {
+    if (hasUnsaved()) leaving = action;
+    else action();
+  }
+
+  function show(next: View) {
+    if (next !== view) leave(() => (view = next));
+  }
+
   let modalGame = $derived(editing && editing !== "new" ? editing : undefined);
   let modalTitle = $derived(editing === "new" ? m.library_addGameTitle() : m.library_editGameTitle());
 
@@ -103,10 +117,10 @@
 <div class="shell">
   <nav class="sidebar">
     <div class="brand">Laufzeit</div>
-    <button type="button" class="nav-item" class:active={view === "library"} onclick={() => (view = "library")}>
+    <button type="button" class="nav-item" class:active={view === "library"} onclick={() => show("library")}>
       {m.nav_library()}
     </button>
-    <button type="button" class="nav-item" class:active={view === "downloads"} onclick={() => (view = "downloads")}>
+    <button type="button" class="nav-item" class:active={view === "downloads"} onclick={() => show("downloads")}>
       {m.nav_downloads()}
       {#if downloadCount > 0}
         <span class="nav-badge" class:failed={Object.keys($storeInstalls).length === 0}>{downloadCount}</span>
@@ -116,32 +130,33 @@
       type="button"
       class="nav-item"
       class:active={view === "prefixes"}
-      onclick={() => {
-        prefixFocus = null;
-        view = "prefixes";
-      }}
+      onclick={() =>
+        leave(() => {
+          prefixFocus = null;
+          view = "prefixes";
+        })}
     >
       {m.nav_prefixes()}
     </button>
-    <button type="button" class="nav-item" class:active={view === "runners"} onclick={() => (view = "runners")}>
+    <button type="button" class="nav-item" class:active={view === "runners"} onclick={() => show("runners")}>
       {m.nav_runners()}
     </button>
     <div class="nav-group" title={m.nav_perGameGroupTitle()}>
       {m.nav_perGameGroupLabel()}
     </div>
     {#each SETTINGS_VIEWS as item (item.view)}
-      <button type="button" class="nav-item" class:active={view === item.view} onclick={() => (view = item.view)}>
+      <button type="button" class="nav-item" class:active={view === item.view} onclick={() => show(item.view)}>
         {item.label()}
       </button>
     {/each}
     <div class="nav-divider"></div>
-    <button type="button" class="nav-item" class:active={view === "stores"} onclick={() => (view = "stores")}>
+    <button type="button" class="nav-item" class:active={view === "stores"} onclick={() => show("stores")}>
       {m.nav_stores()}
     </button>
-    <button type="button" class="nav-item" class:active={view === "steamgriddb"} onclick={() => (view = "steamgriddb")}>
+    <button type="button" class="nav-item" class:active={view === "steamgriddb"} onclick={() => show("steamgriddb")}>
       {m.nav_steamgriddb()}
     </button>
-    <button type="button" class="nav-item" class:active={view === "backup"} onclick={() => (view = "backup")}>
+    <button type="button" class="nav-item" class:active={view === "backup"} onclick={() => show("backup")}>
       {m.nav_backup()}
     </button>
     <div class="nav-spacer"></div>
@@ -246,7 +261,7 @@
   </main>
 </div>
 
-<Modal open={editing !== null} title={modalTitle} wide onClose={() => (editing = null)}>
+<Modal open={editing !== null} title={modalTitle} wide onClose={() => leave(() => (editing = null))}>
   <GameForm existingGame={modalGame} initialTab={editingTab} onSuccess={() => (editing = null)} />
 </Modal>
 
@@ -266,11 +281,23 @@
   {/if}
 </Modal>
 
-<Modal open={installingExePath !== null} title={m.library_installTitle()} closable={!installerRunning} onClose={() => (installingExePath = null)}>
+<Modal open={installingExePath !== null} title={m.library_installTitle()} closable={!installerRunning} onClose={() => leave(() => (installingExePath = null))}>
   {#if installingExePath}
     <InstallDialog exePath={installingExePath} onClose={() => (installingExePath = null)} onBusyChange={(busy) => (installerRunning = busy)} />
   {/if}
 </Modal>
+
+<ConfirmDialog
+  open={leaving !== null}
+  title={m.unsaved_title()}
+  message={m.unsaved_message()}
+  confirmLabel={m.unsaved_discard()}
+  onConfirm={() => {
+    leaving?.();
+    leaving = null;
+  }}
+  onCancel={() => (leaving = null)}
+/>
 
 <style>
   .shell {

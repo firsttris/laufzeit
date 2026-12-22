@@ -1,7 +1,7 @@
 use crate::error::AppError;
 use tauri::{AppHandle, State};
 
-use crate::config::{save_config, ConfigState};
+use crate::config::{edit_config, ConfigState};
 use crate::lock::LockExt;
 use crate::models::GitHubConfig;
 
@@ -28,15 +28,11 @@ pub fn get_github_config(state: State<ConfigState>) -> Result<GitHubConfig, AppE
 }
 
 #[tauri::command(async)]
-pub fn save_github_config(
-    app: AppHandle,
-    state: State<ConfigState>,
-    config: GitHubConfig,
-) -> Result<GitHubConfig, AppError> {
-    let mut app_config = state.locked();
-    app_config.github = config;
-    save_config(&app, &app_config)?;
-    Ok(app_config.github.clone())
+pub fn save_github_config(app: AppHandle, config: GitHubConfig) -> Result<GitHubConfig, AppError> {
+    edit_config(&app, |app_config| {
+        app_config.github = config;
+        Ok(app_config.github.clone())
+    })
 }
 
 #[cfg(test)]

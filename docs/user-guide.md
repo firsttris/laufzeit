@@ -544,7 +544,8 @@ back those up separately), nor are your store logins.
   **Restore**, so a restore, or a change an agent made, can be undone. Each takes about as much space
   as your covers and icons together.
 
-A restore keeps your API keys when the backup has none, and this computer's runners folder. On
+A restore keeps your API keys when the backup has none, this computer's runners folder and its backup
+settings. On
 another computer, the prefixes and
 games have to be at the same paths for the games to start, and the stores need connecting again.
 

@@ -14,9 +14,8 @@ use crate::commands::library::{
     game_key, now_secs, store_key, LibraryConfig, TestResult, TestStatus,
 };
 use crate::commands::stores::list_store_games;
-use crate::config::{save_config, AppConfig, ConfigState};
+use crate::config::{edit_config, AppConfig};
 use crate::error::AppError;
-use crate::lock::LockExt;
 
 #[derive(clap::Subcommand, Debug)]
 pub(super) enum LibraryCommand {
@@ -298,11 +297,7 @@ fn change(
     app: &AppHandle,
     edit: impl FnOnce(&mut LibraryConfig) -> Result<(), String>,
 ) -> Result<(), AppError> {
-    let state = app.state::<ConfigState>();
-    let mut config = state.locked();
-    edit(&mut config.library)?;
-    save_config(app, &config)?;
-    Ok(())
+    edit_config(app, |config| Ok(edit(&mut config.library)?))
 }
 
 fn duration(secs: u64) -> String {

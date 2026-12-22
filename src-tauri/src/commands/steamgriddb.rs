@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use uuid::Uuid;
 
-use crate::config::{save_config, ConfigState};
+use crate::config::{edit_config, ConfigState};
 use crate::lock::LockExt;
 use crate::models::{ArtworkKind, Game, SteamGridDbConfig};
 
@@ -186,13 +186,12 @@ pub fn get_steamgriddb_config(state: State<ConfigState>) -> Result<SteamGridDbCo
 #[tauri::command(async)]
 pub fn save_steamgriddb_config(
     app: AppHandle,
-    state: State<ConfigState>,
     config: SteamGridDbConfig,
 ) -> Result<SteamGridDbConfig, AppError> {
-    let mut app_config = state.locked();
-    app_config.steamgriddb = config;
-    save_config(&app, &app_config)?;
-    Ok(app_config.steamgriddb.clone())
+    edit_config(&app, |app_config| {
+        app_config.steamgriddb = config;
+        Ok(app_config.steamgriddb.clone())
+    })
 }
 
 /// Searches SteamGridDB for games matching `query`, so the user can confirm
@@ -603,20 +602,17 @@ async fn set_asset(
     let path = asset_cache_path(&dir, game_uuid, slot.suffix(), image_extension(&image_url));
     fs::write(&path, &bytes).map_err(|e| format!("Could not write artwork file: {e}"))?;
 
-    let mut config = state.locked();
-    // Removed while the image was downloading: its file goes too.
-    let game = match find_game(&mut config, game_id) {
-        Ok(game) => game,
-        Err(e) => {
-            let _ = fs::remove_file(&path);
-            return Err(e.into());
-        }
-    };
-    game.steamgriddb_id = Some(steamgriddb_id);
-    slot.set(game, Some((image_url, grid_id)));
-    let updated = game.clone();
-    save_config(app, &config)?;
-    Ok(updated)
+    tokio::task::block_in_place(|| {
+        edit_config(app, |config| {
+            // Removed while the image was downloading: its file goes too.
+            let game = find_game(config, game_id).inspect_err(|_| {
+                let _ = fs::remove_file(&path);
+            })?;
+            game.steamgriddb_id = Some(steamgriddb_id);
+            slot.set(game, Some((image_url, grid_id)));
+            Ok(game.clone())
+        })
+    })
 }
 
 /// The path of a game's cached image for a slot, if any. The frontend loads
@@ -651,21 +647,13 @@ fn cached_asset(
 /// Clears a game's image for a slot and deletes its cached file.
 /// Deliberately keeps `steamgriddb_id`, so the picker can jump straight back
 /// to that game's images rather than making the user search again.
-fn remove_asset(
-    app: &AppHandle,
-    state: &State<ConfigState>,
-    game_id: &str,
-    slot: Slot,
-) -> Result<Game, AppError> {
-    let mut config = state.locked();
-    let game = find_game(&mut config, game_id)?;
-    let game_uuid = game.id;
-    slot.set(game, None);
-    let updated = game.clone();
-
-    remove_stale_asset_files(&artwork_dir(app)?, game_uuid, slot.suffix())?;
-    save_config(app, &config)?;
-    Ok(updated)
+fn remove_asset(app: &AppHandle, game_id: &str, slot: Slot) -> Result<Game, AppError> {
+    edit_config(app, |config| {
+        let game = find_game(config, game_id)?;
+        slot.set(game, None);
+        remove_stale_asset_files(&artwork_dir(app)?, game.id, slot.suffix())?;
+        Ok(game.clone())
+    })
 }
 
 #[tauri::command]
@@ -700,12 +688,8 @@ pub fn get_game_cover(
 }
 
 #[tauri::command(async)]
-pub fn remove_game_cover(
-    app: AppHandle,
-    state: State<ConfigState>,
-    game_id: String,
-) -> Result<Game, AppError> {
-    remove_asset(&app, &state, &game_id, Slot::Cover)
+pub fn remove_game_cover(app: AppHandle, game_id: String) -> Result<Game, AppError> {
+    remove_asset(&app, &game_id, Slot::Cover)
 }
 
 /// SteamGridDB serves some icons as `.ico`, which is converted to PNG (see
@@ -742,12 +726,8 @@ pub fn get_game_icon(
 }
 
 #[tauri::command(async)]
-pub fn remove_game_icon(
-    app: AppHandle,
-    state: State<ConfigState>,
-    game_id: String,
-) -> Result<Game, AppError> {
-    remove_asset(&app, &state, &game_id, Slot::Icon)
+pub fn remove_game_icon(app: AppHandle, game_id: String) -> Result<Game, AppError> {
+    remove_asset(&app, &game_id, Slot::Icon)
 }
 
 /// One of Steam's other artwork slots (see `ArtworkKind`).
@@ -776,11 +756,10 @@ pub async fn set_game_artwork(
 #[tauri::command(async)]
 pub fn remove_game_artwork(
     app: AppHandle,
-    state: State<ConfigState>,
     game_id: String,
     kind: ArtworkKind,
 ) -> Result<Game, AppError> {
-    remove_asset(&app, &state, &game_id, Slot::Artwork(kind))
+    remove_asset(&app, &game_id, Slot::Artwork(kind))
 }
 
 #[cfg(test)]
