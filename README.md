@@ -149,6 +149,10 @@ Store logins stay with you: you sign in in the browser and hand the agent what t
     <td width="50%"><a href="docs/screenshot-downloads.png?raw=true"><img src="docs/screenshot-downloads.png" alt="Downloads: two store games installing with their progress"></a><br><sub><b>Downloads</b>: store games installing</sub></td>
     <td width="50%"><a href="docs/screenshot-settings.png?raw=true"><img src="docs/screenshot-settings.png" alt="The overlay settings: MangoHud presets, a live preview, position, colors and the values to show"></a><br><sub><b>Overlay</b>: MangoHud with presets and a live preview</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><a href="docs/screenshot-big-picture.png?raw=true"><img src="docs/screenshot-big-picture.png" alt="Big Picture: large covers in rows, with the picture and the description of the chosen game above them"></a><br><sub><b>Big Picture</b>: for a controller, the TV and the Steam Deck</sub></td>
+    <td width="50%"><a href="docs/screenshot-statistics.png?raw=true"><img src="docs/screenshot-statistics.png" alt="Statistics: play time in total and per day, and the games played most"></a><br><sub><b>Statistics</b>: how much you played, and what</sub></td>
+  </tr>
 </table>
 
 <sub>With a made-up library (`bun run screenshots`).</sub>

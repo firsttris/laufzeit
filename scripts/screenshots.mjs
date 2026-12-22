@@ -63,10 +63,11 @@ const context = await browser.newContext({
   colorScheme: "dark",
   reducedMotion: "reduce",
 });
-await context.addInitScript(installDemo, demoData(version));
-const page = await context.newPage();
 // Nothing depends on the time of day; Date.now() is still fixed, so a picture never does.
-await page.clock.setFixedTime(new Date("2026-06-15T12:00:00Z"));
+const NOW = new Date("2026-06-15T12:00:00Z");
+await context.addInitScript(installDemo, demoData(version, NOW));
+const page = await context.newPage();
+await page.clock.setFixedTime(NOW);
 
 let problems = 0;
 page.on("console", (msg) => {
@@ -132,6 +133,14 @@ await shot("downloads");
 await nav("Overlay").click();
 await page.getByText("Background opacity").waitFor();
 await shot("settings");
+
+await nav("Statistics").click();
+await page.getByText("Most played").waitFor();
+await shot("statistics");
+
+await nav("Big Picture").click();
+await page.getByText("Cross a dying galaxy").waitFor();
+await shot("big-picture");
 
 await browser.close();
 server.close();

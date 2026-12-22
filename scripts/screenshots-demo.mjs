@@ -97,21 +97,8 @@ const activity = (added, played, hours) => ({
   added_at: day(added),
   last_played: played ? day(played) : null,
   playtime_secs: Math.round(hours * 3600),
-  days: played ? recentDays(played, hours) : {},
+  days: {},
 });
-
-/** A plausible share of the hours on some of the days up to today, the same on every run. */
-function recentDays(played, hours) {
-  const days = {};
-  const seed = [...played].reduce((sum, c) => sum + c.charCodeAt(0), 0) + Math.round(hours * 10);
-  for (let ago = seed % 3; ago < 30; ago += 2 + ((seed + ago) % 5)) {
-    const date = new Date();
-    date.setDate(date.getDate() - ago);
-    const name = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-    days[name] = Math.round((hours / 14) * 3600 * (0.4 + ((seed * (ago + 3)) % 10) / 10));
-  }
-  return days;
-}
 
 const library = {
   categories: [
@@ -266,11 +253,25 @@ const account = (store, connected, name, count, tool, version) => ({
   tool_needs_python: false,
 });
 
+/** A plausible share of a game's play time on some of the 30 days up to `today`, the same on every run. */
+function recentDays({ added_at, playtime_secs }, today) {
+  const days = {};
+  if (playtime_secs === 0) return days;
+  const seed = Math.round(added_at / 86400 + playtime_secs / 360);
+  for (let ago = seed % 3; ago < 30; ago += 2 + ((seed + ago) % 5)) {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ago);
+    const name = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+    days[name] = Math.round((playtime_secs / 14) * (0.4 + ((seed * (ago + 3)) % 10) / 10));
+  }
+  return days;
+}
+
 /**
  * Everything the stand-in answers with, keyed by command. Plain data, so it can be handed to the
  * page; commands that depend on their arguments are handled in `installDemo`.
  */
-export function demoData(version) {
+export function demoData(version, today = new Date()) {
+  for (const activity of Object.values(library.activity)) activity.days = recentDays(activity, today);
   return {
     version,
     games,
@@ -429,6 +430,8 @@ export function installDemo(data) {
         return null;
       case "starts_in_big_picture":
         return new URLSearchParams(location.search).has("big");
+      case "set_fullscreen":
+        return null;
       case "plugin:app|version":
         return data.version;
       case "get_game_cover":
