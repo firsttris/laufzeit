@@ -63,7 +63,7 @@ In short per area; the details are on the linked page of the [documentation](htt
 
 | Area | What Laufzeit does |
 |---|---|
-| 🎮 [Library](https://firsttris.github.io/laufzeit/user-guide.html#the-library) | Grid and list with search, card size and sorting, *Continue playing*, installed and store games in their own sections, play time, a page per game with description, pictures and play time, launch arguments and environment variables |
+| 🎮 [Library](https://firsttris.github.io/laufzeit/user-guide.html#the-library) | Grid and list with search, card size and sorting, *Continue playing*, installed and store games in their own sections, play time and [statistics](https://firsttris.github.io/laufzeit/user-guide.html#statistics), a page per game with description, pictures and quick settings, launch arguments and environment variables |
 | 🗂️ [Organizing](https://firsttris.github.io/laufzeit/user-guide.html#favorites-categories-and-hidden-games) | Your own categories (*Kids*, *Co-op*, …), favorites and hidden games as chips above the library; a game can be in several categories |
 | 🩺 [Compatibility](https://firsttris.github.io/laufzeit/user-guide.html#the-games-page) | The [ProtonDB](https://www.protondb.com) rating and whether umu-protonfixes has fixes, on every card; test results (works, with issues, broken) with a note |
 | 📦 [Installers](https://firsttris.github.io/laufzeit/user-guide.html#installing-a-game-from-its-setup-program) | Setup files and disc images run in the prefix you choose, from the app, the command line or your file manager's *Open With*; the shortcut they create becomes the game |

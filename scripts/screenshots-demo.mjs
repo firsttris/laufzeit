@@ -97,7 +97,21 @@ const activity = (added, played, hours) => ({
   added_at: day(added),
   last_played: played ? day(played) : null,
   playtime_secs: Math.round(hours * 3600),
+  days: played ? recentDays(played, hours) : {},
 });
+
+/** A plausible share of the hours on some of the days up to today, the same on every run. */
+function recentDays(played, hours) {
+  const days = {};
+  const seed = [...played].reduce((sum, c) => sum + c.charCodeAt(0), 0) + Math.round(hours * 10);
+  for (let ago = seed % 3; ago < 30; ago += 2 + ((seed + ago) % 5)) {
+    const date = new Date();
+    date.setDate(date.getDate() - ago);
+    const name = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+    days[name] = Math.round((hours / 14) * 3600 * (0.4 + ((seed * (ago + 3)) % 10) / 10));
+  }
+  return days;
+}
 
 const library = {
   categories: [

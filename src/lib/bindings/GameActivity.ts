@@ -5,4 +5,9 @@
  * seconds since the Unix epoch. Games from before this was recorded have
  * no `added_at`.
  */
-export type GameActivity = { added_at: number | null, last_played: number | null, playtime_secs: number, };
+export type GameActivity = { added_at: number | null, last_played: number | null, playtime_secs: number, 
+/**
+ * Seconds played by day (`2026-12-24`, in local time). What was played
+ * before this was recorded is only in `playtime_secs`.
+ */
+days: { [key in string]: number }, };

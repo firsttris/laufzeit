@@ -51,6 +51,7 @@
   import GamePageActions from "./GamePageActions.svelte";
   import GameFallbackIcon from "./GameFallbackIcon.svelte";
   import Play from "@lucide/svelte/icons/play";
+  import QuickSettings from "./QuickSettings.svelte";
   import TrailerPlayer from "./TrailerPlayer.svelte";
   import StoreInstallError from "./StoreInstallError.svelte";
 
@@ -467,6 +468,10 @@
             </a>
           {/if}
         </section>
+      {/if}
+
+      {#if game}
+        <QuickSettings {game} onMore={() => onEdit(game)} />
       {/if}
 
       <section class="card-box">

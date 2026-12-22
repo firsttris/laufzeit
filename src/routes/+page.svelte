@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChartColumn from "@lucide/svelte/icons/chart-column";
   import CircleArrowUp from "@lucide/svelte/icons/circle-arrow-up";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
@@ -27,6 +28,7 @@
   import ArtworkPicker from "#lib/components/ArtworkPicker.svelte";
   import InstallDialog from "#lib/components/InstallDialog.svelte";
   import StoreInstallDialog from "#lib/components/StoreInstallDialog.svelte";
+  import StatisticsView from "#lib/components/StatisticsView.svelte";
   import StoresSettings from "#lib/components/StoresSettings.svelte";
   import BackupSettings from "#lib/components/BackupSettings.svelte";
   import { takeRestoredBackup } from "#lib/stores/backup.ts";
@@ -53,7 +55,19 @@
   import { update, watchForUpdates } from "#lib/stores/updates.ts";
   import type { Game, StoreGame } from "#lib/types.ts";
 
-  type View = "library" | "prefixes" | "runners" | "performance" | "graphics" | "overlay" | "proton" | "stores" | "downloads" | "steamgriddb" | "backup";
+  type View =
+    | "library"
+    | "statistics"
+    | "prefixes"
+    | "runners"
+    | "performance"
+    | "graphics"
+    | "overlay"
+    | "proton"
+    | "stores"
+    | "downloads"
+    | "steamgriddb"
+    | "backup";
   // Right after a restore (which reloads the window), back on the Backup
   // page, saying what was restored.
   const restoredBackup = takeRestoredBackup();
@@ -70,6 +84,7 @@
       items: [
         { view: "library", label: () => m.nav_library(), icon: Library },
         { view: "downloads", label: () => m.nav_downloads(), icon: Download },
+        { view: "statistics", label: () => m.nav_statistics(), icon: ChartColumn },
         { view: "prefixes", label: () => m.nav_prefixes(), icon: Box },
         { view: "runners", label: () => m.nav_runners(), icon: Layers },
       ],
@@ -280,6 +295,13 @@
           </div>
         {/snippet}
       </GameList>
+    {:else if view === "statistics"}
+      <StatisticsView
+        onOpen={(key) => {
+          show("library");
+          openGameKey = key;
+        }}
+      />
     {:else if view === "prefixes"}
       <PrefixManager
         focusPath={prefixFocus}

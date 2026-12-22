@@ -23,8 +23,8 @@ const meta: LibraryConfig = {
   favorites: ["epic:doom"],
   hidden: ["epic:free"],
   activity: {
-    a: { added_at: 10, last_played: 300, playtime_secs: 60 },
-    "epic:doom": { added_at: 20, last_played: 500, playtime_secs: 7200 },
+    a: { added_at: 10, last_played: 300, playtime_secs: 60, days: {} },
+    "epic:doom": { added_at: 20, last_played: 500, playtime_secs: 7200, days: {} },
   },
   tested: {},
 };

@@ -76,6 +76,16 @@ How well it runs:
 The ProtonDB rating also shows on the cards, and both in the list view, so you can see before installing a store game whether
 it's likely to run. Play time is counted for every launch, also from Steam.
 
+**Quick settings** on the page switch what's changed most, for this game only and from its next start:
+the runner, the FPS display, GameMode and Gamescope. *All settings* opens the rest, such as
+environment variables; see [Game settings](#game-settings).
+
+### Statistics
+
+**Statistics** in the sidebar shows how long you played: in total, in the last 7 days, on each of the
+last 30 days, and which games most. Play time is counted by day since the version that brought this
+page; what you played before is only in the totals.
+
 ### Updating Laufzeit
 
 When there is a new version, a button for it appears at the bottom of the sidebar. It shows what's new
