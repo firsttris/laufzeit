@@ -139,7 +139,7 @@ Store logins stay with you: you sign in in the browser and hand the agent what t
 
 <table>
   <tr>
-    <td colspan="2"><a href="docs/screenshot-library.png?raw=true"><img src="docs/screenshot-library.png" alt="The library with covers, Continue playing, categories as chips, and the runner and ProtonDB rating on every card"></a><br><sub><b>Library</b>: covers, categories and the compatibility of every game at a glance</sub></td>
+    <td colspan="2"><a href="docs/screenshot-library.png?raw=true"><img src="docs/screenshot-library.png" alt="The library with covers, Continue playing, categories as chips, and the ProtonDB rating on the cards"></a><br><sub><b>Library</b>: covers, categories and the compatibility of every game at a glance</sub></td>
   </tr>
   <tr>
     <td width="50%"><a href="docs/screenshot-game.png?raw=true"><img src="docs/screenshot-game.png" alt="The details of a game: play time, runner, prefix, ProtonDB rating, protonfixes and the test result"></a><br><sub><b>Game details</b>: runner, prefix, compatibility and the test result</sub></td>

@@ -2,7 +2,7 @@
   import X from "@lucide/svelte/icons/x";
   import * as m from "#lib/paraglide/messages.js";
   import type { Snippet } from "svelte";
-  import { isTopLayer, openLayer, trapTab } from "#lib/layers.ts";
+  import { closesPicker, isTopLayer, openLayer, trapTab } from "#lib/layers.ts";
 
   let {
     open,
@@ -57,6 +57,10 @@
   function handleKeydown(event: KeyboardEvent) {
     if (!layer || !isTopLayer(layer.id)) return;
     if (event.key === "Escape") {
+      // A dialog that `onClose` opens (dropping changes?) listens in time to
+      // see this same key press; it's handled once.
+      if (event.defaultPrevented || closesPicker(event)) return;
+      event.preventDefault();
       close();
       return;
     }
@@ -133,6 +137,8 @@
     padding: 1.2em;
     overflow-y: auto;
     min-height: 0;
+    /* What sticks to its bottom keeps to the panel's round corners. */
+    border-radius: 0 0 13px 13px;
   }
 
   h2 {

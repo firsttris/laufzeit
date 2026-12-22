@@ -462,6 +462,12 @@ input[type="radio"]:checked::before {
   transform: scale(1);
 }
 
+/* Checked, its frame already has the accent: only the ring shows focus. */
+input:is([type="checkbox"], [type="radio"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* A checkbox or radio with its text beside it. */
 label.check {
   flex-direction: row;
@@ -677,7 +683,6 @@ button.chip.active:hover:not(:disabled) {
   background: var(--surface);
 }
 
-/* Boxes side by side as the window has room for them, so none is stretched across a wide one. */
 summary {
   display: flex;
   align-items: center;
@@ -703,6 +708,7 @@ details[open] > summary::before {
   transform: rotate(45deg);
 }
 
+/* Boxes side by side as the window has room for them, so none is stretched across a wide one. */
 .columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));

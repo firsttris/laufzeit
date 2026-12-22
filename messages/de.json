@@ -175,7 +175,7 @@
   "gameCard_kill": "Beenden",
   "gameCard_initializingShort": "Initialisiere…",
   "gameCard_start": "Starten",
-  "gameForm_inheritHint": "Standardmäßig gelten die globalen Einstellungen unter „{page}“. Was du hier änderst, gilt nur für dieses Spiel und ist farbig markiert.",
+  "gameForm_inheritHint": "Standardmäßig gelten die globalen Einstellungen unter „{page}“. Was du hier änderst, gilt nur für dieses Spiel und ist hervorgehoben.",
   "gameForm_tabGeneral": "Allgemein",
   "gameForm_tabCount": "{count} für dieses Spiel angepasst",
   "gameForm_resetToGlobal": "Globale Einstellung übernehmen ({state})",

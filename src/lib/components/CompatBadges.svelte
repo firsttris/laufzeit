@@ -60,11 +60,6 @@
     white-space: nowrap;
   }
 
-  .umu {
-    color: var(--success);
-    background: var(--success-bg);
-  }
-
   /* ProtonDB's own tier colors, softened for the dark theme. */
   .tier-platinum {
     color: #e5e4e2;

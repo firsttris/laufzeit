@@ -55,7 +55,10 @@
   {saved}
   error={backendError(error)}
   onSave={handleSave}
-  onDiscard={() => (draft = null)}
+  onDiscard={() => {
+    draft = null;
+    error = null;
+  }}
 >
   {#if draft}
     <GraphicsEditor

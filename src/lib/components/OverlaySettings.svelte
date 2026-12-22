@@ -48,7 +48,10 @@
   {saved}
   error={backendError(error)}
   onSave={handleSave}
-  onDiscard={() => (draft = $mangoHudConfig && { ...$mangoHudConfig })}
+  onDiscard={() => {
+    draft = null;
+    error = null;
+  }}
 >
   {#if draft}
     <OverlayEditor

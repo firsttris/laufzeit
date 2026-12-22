@@ -82,7 +82,7 @@ compatdata folders it picks the `pfx` folder inside automatically.
 
 ## 4. Add your game
 
-In the **Library**, click **+ Add game** and fill in the **General** tab:
+In the **Library**, click **Add game** and fill in the **General** tab:
 
 1. **Program (.exe)**: choose the game's executable. The name is filled in from the file name.
 2. **Prefix**: the prefix from step 3.
@@ -95,7 +95,7 @@ Click **Add**.
 
 ## 5. Start it
 
-Click the play button on the game's card (or **▶ Start** in the list view). The first launch of
+Click the play button on the game's card (or **Start** in the list view). The first launch of
 a new prefix takes a while: Laufzeit downloads umu-launcher and the Steam Linux Runtime (a few
 hundred MB, once) for Proton, or initializes the prefix and installs wine-mono and DXVK for Wine.
 The card shows **Starting…** in the meantime and **Running** once the game is up.

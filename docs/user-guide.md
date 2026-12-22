@@ -104,7 +104,7 @@ The **⋮** menu on a card (while you point at it) or in a list row has:
 
 ## Adding and editing games
 
-**+ Add game** opens the game dialog. The **General** tab holds what every game needs:
+**Add game** opens the game dialog. The **General** tab holds what every game needs:
 
 | Field | Notes |
 | --- | --- |
@@ -259,7 +259,7 @@ removed from the list, the page says so and offers to **Add it again**.
 
 ### Adding a prefix
 
-Click **+ Add prefix**, choose a folder and click **Add prefix**:
+Click **Add prefix** at the top, choose a folder and click **Add prefix** below it:
 
 - **A new or empty folder** becomes a new prefix. Nothing is written until the first game or tool
   runs in it.

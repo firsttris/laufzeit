@@ -93,7 +93,10 @@
     {saved}
     error={backendError(error)}
     onSave={handleSave}
-    onDiscard={() => (draft = $performanceConfig && { ...$performanceConfig })}
+    onDiscard={() => {
+      draft = null;
+      error = null;
+    }}
   >
     {#if draft}
       <PerformanceEditor

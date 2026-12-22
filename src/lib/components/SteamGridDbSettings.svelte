@@ -52,7 +52,10 @@
   {saved}
   error={backendError(error)}
   onSave={handleSave}
-  onDiscard={() => (initialized = false)}
+  onDiscard={() => {
+    initialized = false;
+    error = null;
+  }}
 >
   <div class="card-box">
     <label>

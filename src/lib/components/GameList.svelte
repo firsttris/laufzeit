@@ -452,7 +452,7 @@
 {:else}
   {#if continuePlaying.length > 0}
     <section class="section">
-      <h2 class="section-title plain">{m.gameList_section_continue()}</h2>
+      <h2 class="section-title">{m.gameList_section_continue()}</h2>
       <div class="strip" style:--card-min="{cardSize}px">
         {#each continuePlaying as entry (entry.key)}
           {@render entryView(entry, false)}
@@ -561,7 +561,9 @@
     grid-auto-columns: var(--card-min, 170px);
     gap: 1.1em;
     overflow-x: auto;
-    padding-bottom: 0.4em;
+    /* Room at the top for a card to rise when it's pointed at. */
+    margin-top: -4px;
+    padding: 4px 0 0.4em;
   }
 
   .toolbar-end {

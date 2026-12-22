@@ -85,7 +85,10 @@
   {saved}
   error={backendError(error)}
   onSave={handleSave}
-  onDiscard={() => (draft = null)}
+  onDiscard={() => {
+    draft = null;
+    error = null;
+  }}
 >
   {#if protonRunners.length === 0}
     <p class="hint">{m.protonSettings_noRunner()}</p>

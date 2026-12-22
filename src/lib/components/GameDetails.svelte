@@ -502,6 +502,7 @@
 
   .link-button {
     display: block;
+    min-height: 0;
     background: none;
     border: none;
     padding: 0;
@@ -509,6 +510,7 @@
   }
 
   .link-button:hover:not(:disabled) {
+    background: none;
     text-decoration: underline;
   }
 
@@ -566,13 +568,13 @@
   }
 
   .test-symbol.issues {
-    background: #f5b43c;
+    background: var(--warning);
     color: #1d1404;
   }
 
   .test-symbol.broken {
     background: var(--danger);
-    color: #fff;
+    color: #1f0705;
   }
 
   .notes {
