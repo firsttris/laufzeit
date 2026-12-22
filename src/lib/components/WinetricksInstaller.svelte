@@ -18,12 +18,20 @@
   } from "#lib/stores/winetricks.ts";
   import { backendError, pickMsg } from "#lib/i18n/index.svelte.ts";
 
-  let { prefixPath, onShowLog }: { prefixPath: string; onShowLog: (path: string) => void } = $props();
+  let {
+    prefixPath,
+    installing = $bindable(false),
+    onShowLog,
+  }: {
+    prefixPath: string;
+    /** While it runs, for the dialog around it to stay open. */
+    installing?: boolean;
+    onShowLog: (path: string) => void;
+  } = $props();
 
   // Started with the runner the prefix's games use, if they agree on one.
   let runnerId = $state(untrack(() => prefixRunner($games, prefixPath)));
   const selected = new SvelteSet<string>();
-  let installing = $state(false);
   let error = $state<unknown>(null);
   let successLogPath = $state("");
 
@@ -74,7 +82,7 @@
   }
 
   async function handleInstall() {
-    if (!runnerId || selected.size === 0) return;
+    if (!runnerId || selected.size === 0 || installing) return;
     installing = true;
     error = null;
     successLogPath = "";

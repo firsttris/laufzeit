@@ -7,6 +7,14 @@ export function formatEnvVars(envVars: Record<string, string>): string {
     .join("\n");
 }
 
+/** The lines that say nothing: no `=`, or no name before it. */
+export function invalidEnvLines(text: string): string[] {
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "" && !/^[^=\s]+\s*=/.test(line));
+}
+
 // Blank lines and lines without `=` are skipped; a value may contain `=`.
 export function parseEnvVars(text: string): Record<string, string> {
   const result: Record<string, string> = {};

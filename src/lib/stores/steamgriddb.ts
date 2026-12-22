@@ -28,11 +28,13 @@ export async function listSteamGridDbIcons(steamgriddbId: number): Promise<Steam
 
 export async function setGameCover(gameId: string, steamgriddbId: number, coverGridId: number, imageUrl: string): Promise<void> {
   await invoke("set_game_cover", { gameId, steamgriddbId, coverGridId, imageUrl });
+  forgetCover(gameId);
   await refreshGames();
 }
 
 export async function removeGameCover(gameId: string): Promise<void> {
   await invoke("remove_game_cover", { gameId });
+  forgetCover(gameId);
   await refreshGames();
 }
 
@@ -55,8 +57,24 @@ export function exeIconUrl(game: Game): string | null {
   return game.icon ? `${convertFileSrc(game.icon)}?v=${encodeURIComponent(game.exe_path)}` : null;
 }
 
-export async function getGameCover(gameId: string, version: number | null = null): Promise<string | null> {
-  return artworkUrl(await invoke<string | null>("get_game_cover", { gameId }), version);
+// Each cover is looked up once: going back to the library, or to another
+// view of it, would otherwise ask for every game's again.
+const covers = new Map<string, Promise<string | null>>();
+
+function forgetCover(gameId: string) {
+  for (const key of covers.keys()) if (key.startsWith(`${gameId}:`)) covers.delete(key);
+}
+
+export function getGameCover(gameId: string, version: number | null = null): Promise<string | null> {
+  const key = `${gameId}:${version}`;
+  let cover = covers.get(key);
+  if (!cover) {
+    cover = invoke<string | null>("get_game_cover", { gameId }).then((path) => artworkUrl(path, version));
+    covers.set(key, cover);
+    // One that isn't there yet may be next time.
+    cover.then((src) => src ?? covers.delete(key)).catch(() => covers.delete(key));
+  }
+  return cover;
 }
 
 export async function setGameIcon(gameId: string, steamgriddbId: number, iconGridId: number, imageUrl: string): Promise<void> {

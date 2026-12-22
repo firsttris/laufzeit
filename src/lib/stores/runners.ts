@@ -19,7 +19,14 @@ export async function refreshRunners(): Promise<void> {
 // Deletes a runner's folder; the backend refuses one that games still use.
 export async function deleteRunner(runnerId: string): Promise<void> {
   await invoke("delete_runner", { runnerId });
+  // So its release can be downloaded again.
+  runnerDownloadState.update(({ [runnerId]: _, ...others }) => others);
   await refreshRunners();
+}
+
+/** Newest first by name, its numbers compared as numbers (GE-Proton10-4 is newer than GE-Proton9-27). */
+export function newestFirst(list: Runner[]): Runner[] {
+  return [...list].sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
 }
 
 export const runnerSources = writable<RunnerSourceInfo[]>([]);

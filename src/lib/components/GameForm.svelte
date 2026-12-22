@@ -19,7 +19,7 @@
   import { mangoHudConfig, refreshMangoHudConfig } from "#lib/stores/mangohud.ts";
   import { listProtonOptions, protonConfig, refreshProtonConfig } from "#lib/stores/proton.ts";
   import { prettifyExeName } from "#lib/gameName.ts";
-  import { formatEnvVars, parseEnvVars } from "#lib/envVars.ts";
+  import { formatEnvVars, invalidEnvLines, parseEnvVars } from "#lib/envVars.ts";
   import { PRESETS } from "#lib/mangohudPresets.ts";
   import { onOff, sameBlock, sameFields, type OverrideHooks } from "#lib/settings.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
@@ -306,11 +306,17 @@
     runner: !runnerId,
   });
   let showMissing = $state(false);
+  const wrongEnvLines = $derived(invalidEnvLines(envVarsText));
 
   async function handleSubmit(event: Event) {
     event.preventDefault();
     if (Object.values(missing).some(Boolean)) {
       showMissing = true;
+      tab = "general";
+      return;
+    }
+    // Skipping them silently would leave a variable the user believes is set.
+    if (wrongEnvLines.length > 0) {
       tab = "general";
       return;
     }
@@ -418,7 +424,10 @@
 
     <label>
       {m.gameForm_envVarsLabel()}
-      <textarea placeholder={m.gameForm_envVarsPlaceholder()} bind:value={envVarsText}></textarea>
+      <textarea placeholder={m.gameForm_envVarsPlaceholder()} bind:value={envVarsText} aria-invalid={wrongEnvLines.length > 0}></textarea>
+      {#if wrongEnvLines.length > 0}
+        <span class="error">{m.gameForm_envVarsInvalid({ lines: wrongEnvLines.join(", ") })}</span>
+      {/if}
       <span class="hint">{m.gameForm_envVarsHint()}</span>
     </label>
 

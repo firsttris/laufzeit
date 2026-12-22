@@ -94,6 +94,9 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 0.55rem 0.9rem 0.55rem 0.7rem;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 4rem;
+    overflow-clip-margin: 1rem;
   }
 
   .thumb {

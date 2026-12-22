@@ -1,5 +1,6 @@
 <script lang="ts">
   import Plus from "@lucide/svelte/icons/plus";
+  import X from "@lucide/svelte/icons/x";
   import Archive from "@lucide/svelte/icons/archive";
   import Image from "@lucide/svelte/icons/image";
   import Store from "@lucide/svelte/icons/store";
@@ -30,9 +31,11 @@
   import { takeRestoredBackup } from "#lib/stores/backup.ts";
   import DownloadsView from "#lib/components/DownloadsView.svelte";
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte";
+  import { actionError } from "#lib/stores/actionError.ts";
+  import { followGamepads } from "#lib/gamepad.ts";
   import { hasUnsaved } from "#lib/unsaved.ts";
   import Modal from "#lib/components/Modal.svelte";
-  import { getLocale, setLocale, type Locale } from "#lib/i18n/index.svelte.ts";
+  import { backendError, getLocale, setLocale, type Locale } from "#lib/i18n/index.svelte.ts";
   import {
     games,
     initGameEvents,
@@ -138,7 +141,7 @@
         initGameEvents();
         launchGame(gameId);
       }),
-      listenForPendingInstall((exePath) => (installingExePath = exePath)),
+      listenForPendingInstall(openInstaller),
       listenForConfigChanges(),
     ]);
     listeners.then(takePending);
@@ -158,10 +161,29 @@
       initGameEvents();
       launchGame(pendingGameId);
     }
-    if (pendingExePath) {
-      installingExePath = pendingExePath;
-    }
+    if (pendingExePath) openInstaller(pendingExePath);
   }
+
+  // "Install with Laufzeit" while a dialog is open: after it, so nothing in
+  // it is lost.
+  let waitingInstallers = $state<string[]>([]);
+  const dialogOpen = $derived(editing !== null || pickingArtworkFor !== null || installingStoreGame !== null || installingExePath !== null);
+
+  function openInstaller(exePath: string) {
+    if (exePath !== installingExePath && !waitingInstallers.includes(exePath)) waitingInstallers.push(exePath);
+  }
+
+  $effect(() => {
+    if (!dialogOpen && leaving === null && waitingInstallers.length > 0) installingExePath = waitingInstallers.shift()!;
+  });
+
+  // The gamepad's shoulder buttons.
+  function turnPage(step: 1 | -1) {
+    const views = NAV.flatMap((group) => group.items.map((item) => item.view));
+    show(views[(views.indexOf(view) + step + views.length) % views.length]!);
+  }
+
+  onMount(() => followGamepads(turnPage));
 </script>
 
 <div class="shell">
@@ -305,6 +327,15 @@
   {/if}
 </Modal>
 
+{#if $actionError}
+  <div class="toast action-error" role="alert">
+    <span>{backendError($actionError)}</span>
+    <button type="button" class="icon-btn ghost-icon" aria-label={m.common_close()} onclick={() => ($actionError = null)}>
+      <X size="1.05rem" aria-hidden="true" />
+    </button>
+  </div>
+{/if}
+
 <ConfirmDialog
   open={leaving !== null}
   title={m.unsaved_title()}
@@ -318,6 +349,15 @@
 />
 
 <style>
+  .action-error {
+    position: fixed;
+    right: 1.5rem;
+    bottom: 1.5rem;
+    z-index: 200;
+    max-width: 32rem;
+    box-shadow: var(--shadow-lg);
+  }
+
   .shell {
     display: flex;
     height: 100vh;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { attempt } from "#lib/stores/actionError.ts";
   import Play from "@lucide/svelte/icons/play";
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import * as m from "#lib/paraglide/messages.js";
@@ -94,9 +95,9 @@
 
   <div class="row-actions">
     {#if runState?.running}
-      <button type="button" class="kill-sm" onclick={() => killGame(game.id)}>{m.gameCard_kill()}</button>
+      <button type="button" class="kill-sm" onclick={() => attempt(() => killGame(game.id))}>{m.gameCard_kill()}</button>
     {:else if runState?.initializing}
-      <button type="button" class="start-sm" title={m.gameCard_playCancel()} onclick={() => cancelLaunch(game.id)}>{m.common_cancel()}</button>
+      <button type="button" class="start-sm" title={m.gameCard_playCancel()} onclick={() => attempt(() => cancelLaunch(game.id))}>{m.common_cancel()}</button>
     {:else}
       <button type="button" class="primary start-sm" onclick={() => launchGame(game.id)}>
         <Play size="0.9rem" fill="currentColor" aria-hidden="true" />
@@ -132,6 +133,9 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 0.55rem 0.9rem 0.55rem 0.7rem;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 4rem;
+    overflow-clip-margin: 1rem;
   }
 
   .row:hover {

@@ -13,7 +13,7 @@
   import { loadAll } from "#lib/load.ts";
   import { getLocale } from "#lib/i18n/index.svelte.ts";
   import { refreshPrefixes } from "#lib/stores/prefixes.ts";
-  import { runners, refreshRunners } from "#lib/stores/runners.ts";
+  import { newestFirst, runners, refreshRunners } from "#lib/stores/runners.ts";
   import { formatBytes, freeDiskSpace, getStoreInstallDefaults, installStoreGame, storeName } from "#lib/stores/gameStores.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import type { StoreGame, StoreInstallDefaults } from "#lib/types.ts";
@@ -48,12 +48,11 @@
     loads.catch((e) => (error = e)).finally(() => (loading = false));
   });
 
-  // The newest Proton runner as the default — by its name, compared with
-  // its numbers as numbers (GE-Proton10-4 is newer than GE-Proton9-27).
+  // The newest Proton runner as the default.
   $effect(() => {
     if (!runnerId && $runners.length > 0) {
-      const newestFirst = [...$runners].sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
-      runnerId = (newestFirst.find((r) => r.kind === "proton") ?? newestFirst[0]!).id;
+      const newest = newestFirst($runners);
+      runnerId = (newest.find((r) => r.kind === "proton") ?? newest[0]!).id;
     }
   });
 

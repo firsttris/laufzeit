@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { prettifyExeName } from "#lib/gameName.ts";
-import { formatEnvVars, parseEnvVars } from "#lib/envVars.ts";
+import { formatEnvVars, invalidEnvLines, parseEnvVars } from "#lib/envVars.ts";
 import { sameBlock, sameFields } from "#lib/settings.ts";
 import { loadAll } from "#lib/load.ts";
 import { backendError, setLocale } from "#lib/i18n/index.svelte.ts";
@@ -86,5 +86,12 @@ describe("prefixRunner", () => {
     expect(prefixRunner(games, "/a")).toBe("wine-11");
     expect(prefixRunner([...games, game("/a", "ge-proton")], "/a")).toBe("");
     expect(prefixRunner(games, "/unused")).toBe("");
+  });
+});
+
+describe("invalid environment variable lines", () => {
+  it("are those without a name and a value", () => {
+    expect(invalidEnvLines("DXVK_HUD=fps\n\n  A = b=c \nEMPTY=\n")).toEqual([]);
+    expect(invalidEnvLines("DXVK_HUD fps\n=nokey\nMY VAR=1\nOK=1")).toEqual(["DXVK_HUD fps", "=nokey", "MY VAR=1"]);
   });
 });
