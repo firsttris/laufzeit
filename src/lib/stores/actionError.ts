@@ -5,6 +5,7 @@ export const actionError = writable<unknown>(null);
 
 /** Runs what a button does, and shows an error of it. */
 export async function attempt(action: () => Promise<unknown>): Promise<void> {
+  actionError.set(null);
   try {
     await action();
   } catch (e) {

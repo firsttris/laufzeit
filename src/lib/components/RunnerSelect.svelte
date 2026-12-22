@@ -1,7 +1,7 @@
 <!-- The runner picker, as every form that runs something in a prefix has it. -->
 <script lang="ts">
   import * as m from "#lib/paraglide/messages.js";
-  import { runners } from "#lib/stores/runners.ts";
+  import { runners, runnersLoaded } from "#lib/stores/runners.ts";
 
   let {
     value = $bindable(),
@@ -15,7 +15,7 @@
 
   // A runner that was deleted: the game still names it, and saving other
   // changes mustn't look like it has none.
-  let missing = $derived(value !== "" && $runners.length > 0 && !$runners.some((runner) => runner.id === value));
+  let missing = $derived(value !== "" && $runnersLoaded && !$runners.some((runner) => runner.id === value));
 </script>
 
 <select bind:value {disabled} aria-invalid={invalid || missing}>

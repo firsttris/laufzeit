@@ -5,6 +5,9 @@ import type { Game, Runner, RunnerDownloadDonePayload, RunnerDownloadProgressPay
 
 export const runners = writable<Runner[]>([]);
 
+/** Whether the list has been read once, so an empty one means there are none. */
+export const runnersLoaded = writable(false);
+
 // The runner every game in a prefix uses, to start the prefix tools with;
 // "" when the games disagree or none uses the prefix.
 export function prefixRunner(games: Game[], prefixPath: string): string {
@@ -14,6 +17,7 @@ export function prefixRunner(games: Game[], prefixPath: string): string {
 
 export async function refreshRunners(): Promise<void> {
   runners.set(await invoke<Runner[]>("list_runners"));
+  runnersLoaded.set(true);
 }
 
 // Deletes a runner's folder; the backend refuses one that games still use.
@@ -96,8 +100,10 @@ export function initRunnerDownloadEvents(): void {
 
     listen<RunnerDownloadDonePayload>("runner-download-done", (event) => {
       const { tag } = event.payload;
-      patchDownloadState(tag, { done: true, error: undefined });
-      refreshRunners().catch((e) => patchDownloadState(tag, { error: e }));
+      // Done once it's in the list: until then it would be offered again.
+      refreshRunners()
+        .then(() => patchDownloadState(tag, { done: true, error: undefined }))
+        .catch((e) => patchDownloadState(tag, { error: e }));
     }),
   ];
 }

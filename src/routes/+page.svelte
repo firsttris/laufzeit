@@ -328,7 +328,7 @@
 </Modal>
 
 {#if $actionError}
-  <div class="toast action-error" role="alert">
+  <div class="action-error" role="alert">
     <span>{backendError($actionError)}</span>
     <button type="button" class="icon-btn ghost-icon" aria-label={m.common_close()} onclick={() => ($actionError = null)}>
       <X size="1.05rem" aria-hidden="true" />
@@ -355,6 +355,14 @@
     bottom: 1.5rem;
     z-index: 200;
     max-width: 32rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 0.7rem 0.6rem 1.1rem;
+    border: 1px solid var(--danger-line);
+    border-radius: 10px;
+    background: var(--popover);
+    color: var(--danger);
     box-shadow: var(--shadow-lg);
   }
 
