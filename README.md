@@ -176,6 +176,9 @@ Download a package from the [latest release](https://github.com/firsttris/laufze
 | `.rpm` | Fedora, openSUSE, Nobara | `sudo dnf install ./laufzeit-*.x86_64.rpm` |
 | `.flatpak` | Any distribution with Flatpak, including Bazzite and SteamOS | `flatpak install --user ./laufzeit_*_x86_64.flatpak` |
 
+Laufzeit tells you when there is a new version and installs it at the click of a button (the Flatpak
+leads you to the download).
+
 Choose the way that suits you:
 
 - **In the window:** download a runner under **Runners**, then **Add game**, choose the game's `.exe` and

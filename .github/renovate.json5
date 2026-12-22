@@ -74,7 +74,7 @@
     {
       // The release build runs on the oldest supported Ubuntu LTS on purpose: an AppImage built
       // on a newer system needs its newer glibc and does not start on older distributions.
-      matchFileNames: [".github/workflows/release.yml"],
+      matchFileNames: [".github/workflows/packages.yml"],
       matchDepTypes: ["github-runner"],
       enabled: false,
     },
@@ -168,7 +168,7 @@
       groupName: "Tauri",
       sourceUrl: "https://github.com/tauri-apps/tauri",
       prBodyNotes: [
-        "`renovate-pins.yml` regenerates `package-lock.json`, `flatpak/cargo-sources.json` and `node-sources.json` for the new lock files on this branch (flatpak/update-sources.sh) and starts CI and the Flatpak workflow. Before merging: try the tray, single instance, the dialogs and the remembered window in the AppImage or the bundle.",
+        "`renovate-pins.yml` regenerates `package-lock.json`, `flatpak/cargo-sources.json` and `node-sources.json` for the new lock files on this branch (flatpak/update-sources.sh) and starts CI, the Flatpak and the packages workflow. Before merging: try the tray, single instance, the dialogs and the remembered window in the AppImage or the bundle.",
       ],
       schedule: ["at any time"],
       automerge: false,

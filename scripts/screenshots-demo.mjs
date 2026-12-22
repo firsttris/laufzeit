@@ -300,6 +300,7 @@ export function demoData(version) {
       })),
       list_proton_options: PROTON_OPTIONS,
       get_github_config: { token: null },
+      check_for_update: null,
       get_steamgriddb_config: { api_key: "demo-key" },
       get_umu_status: { installed: true, version: "1.2.9" },
       latest_umu_version: "1.2.9",

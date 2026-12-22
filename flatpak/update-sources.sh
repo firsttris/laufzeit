@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 
 # npm writes the tree bun installed (its exact versions), then lock-from-bun.py adds the download
 # URLs and checksums from bun.lock.
-bun install --frozen-lockfile
+bun install --frozen-lockfile --ignore-scripts
 rm -f package-lock.json
 npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 python3 flatpak/lock-from-bun.py

@@ -25,5 +25,6 @@ pub mod stores;
 pub mod trailer;
 pub mod umu;
 pub mod umu_database;
+pub mod updates;
 pub mod wine_tools;
 pub mod winetricks;
