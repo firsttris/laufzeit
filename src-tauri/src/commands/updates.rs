@@ -85,8 +85,15 @@ impl Installed {
     }
 }
 
-fn installed_as(flatpak: bool, bundle: Option<BundleType>, env: Env) -> Option<Installed> {
-    if flatpak {
+/// Whether the system comes as an image that packages aren't installed into
+/// directly: Fedora's Atomic desktops, Bazzite.
+fn is_image_based() -> bool {
+    Path::new("/run/ostree-booted").exists()
+}
+
+/// `managed`: something else updates what's installed here, so packages can't.
+fn installed_as(managed: bool, bundle: Option<BundleType>, env: Env) -> Option<Installed> {
+    if managed && bundle != Some(BundleType::AppImage) {
         return None;
     }
     match bundle? {
@@ -98,6 +105,14 @@ fn installed_as(flatpak: bool, bundle: Option<BundleType>, env: Env) -> Option<I
         BundleType::Rpm => Some(Installed::Rpm),
         _ => None,
     }
+}
+
+fn installed_here() -> Option<Installed> {
+    installed_as(
+        is_flatpak() || is_image_based(),
+        bundle_type(),
+        &crate::env::process,
+    )
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -159,7 +174,7 @@ async fn fetch_manifest(url: &str) -> Result<Manifest, AppError> {
 #[tauri::command]
 pub async fn check_for_update(app: AppHandle) -> Result<Option<AvailableUpdate>, AppError> {
     let manifest = fetch_manifest(MANIFEST_URL).await?;
-    let installed = installed_as(is_flatpak(), bundle_type(), &crate::env::process);
+    let installed = installed_here();
     Ok(available(
         &manifest,
         &app.package_info().version,
@@ -297,8 +312,7 @@ pub fn remove_cut_off_updates(app: &AppHandle) {
     if let Ok(dir) = app.path().app_cache_dir() {
         remove_leftovers(&dir);
     }
-    if installed_as(is_flatpak(), bundle_type(), &crate::env::process) == Some(Installed::AppImage)
-    {
+    if installed_here() == Some(Installed::AppImage) {
         let appimage = own_executable_path(&crate::env::process)
             .ok()
             .and_then(|path| fs::canonicalize(path).ok());
@@ -340,7 +354,9 @@ fn package_command(kind: Installed, path: &Path) -> Vec<String> {
     let command: &[&str] = match kind {
         // Unlike dpkg, apt also installs what a new version depends on.
         Installed::Deb => &["apt-get", "install", "-y"],
-        _ => &["rpm", "-U"],
+        // RPM 6 refuses packages without RPM's own kind of signature. Ours was
+        // checked already, see `verify`.
+        _ => &["rpm", "-U", "--nosignature"],
     };
     command
         .iter()
@@ -364,7 +380,6 @@ fn package_result(code: Option<i32>, stderr: &str) -> Result<(), AppError> {
 async fn install_package(kind: Installed, path: &Path) -> Result<(), AppError> {
     let output = host_command("pkexec")
         .args(package_command(kind, path))
-        .env("DEBIAN_FRONTEND", "noninteractive")
         .output()
         .await
         .map_err(|e| AppError::UpdateInstallFailed {
@@ -402,8 +417,7 @@ impl Drop for Installing {
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> Result<String, AppError> {
     let _installing = Installing::start()?;
-    let kind = installed_as(is_flatpak(), bundle_type(), &crate::env::process)
-        .ok_or(AppError::UpdateNotInstallable)?;
+    let kind = installed_here().ok_or(AppError::UpdateNotInstallable)?;
     let manifest = fetch_manifest(MANIFEST_URL).await?;
     let version = parse_version(&manifest.version)?;
     if version <= app.package_info().version {
@@ -478,8 +492,7 @@ fn restart_program(kind: Installed, env: Env) -> Result<PathBuf, String> {
 /// runs, which quitting would end.
 #[tauri::command]
 pub fn restart_after_update(app: AppHandle) -> Result<(), AppError> {
-    let kind = installed_as(is_flatpak(), bundle_type(), &crate::env::process)
-        .ok_or(AppError::UpdateNotInstallable)?;
+    let kind = installed_here().ok_or(AppError::UpdateNotInstallable)?;
     let busy = app.state::<LaunchingGames>().ids().len() + app.state::<StoreInstalls>().count();
     if busy > 0 {
         return Err(AppError::UpdateRestartWaits);

@@ -116,8 +116,14 @@ fn only_the_packages_that_can_replace_themselves_do() {
         Some(Installed::Rpm)
     );
     assert_eq!(installed_as(false, None, &none), None);
-    // The Flatpak is built from a .deb's files.
+    // The Flatpak is built from a .deb's files, and an image-based system
+    // takes no .rpm; an AppImage is the user's own file there, too.
     assert_eq!(installed_as(true, Some(BundleType::Deb), &none), None);
+    assert_eq!(installed_as(true, Some(BundleType::Rpm), &none), None);
+    assert_eq!(
+        installed_as(true, Some(BundleType::AppImage), &appimage),
+        Some(Installed::AppImage)
+    );
 }
 
 #[test]
@@ -276,7 +282,7 @@ fn packages_go_to_the_package_manager() {
     );
     assert_eq!(
         package_command(Installed::Rpm, path),
-        ["rpm", "-U", "/c/laufzeit.deb"]
+        ["rpm", "-U", "--nosignature", "/c/laufzeit.deb"]
     );
     assert!(package_result(Some(0), "").is_ok());
     assert!(matches!(

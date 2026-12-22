@@ -85,6 +85,8 @@ version number below it opens the same window at any time, to look for an update
 - The **AppImage** is replaced where it lies, under its old name, so shortcuts keep working. Its
   folder must be writable.
 - The **`.deb`** and **`.rpm`** are installed by your package manager, which asks for your password.
+- On an **image-based system** such as Fedora Silverblue, Kinoite or Bazzite, an installed `.rpm` can't
+  update itself; use the AppImage or the Flatpak there.
 - The **Flatpak** can't update itself: the button leads to the release, with the new bundle.
 
 Every update is signed, and Laufzeit installs nothing whose signature doesn't match. It asks GitHub
