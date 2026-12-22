@@ -9,6 +9,7 @@
   import type { Compatibility, Game } from "#lib/types.ts";
   import { cancelLaunch, killGame, launchGame, type GameRunState } from "#lib/stores/games.ts";
   import { exeIconUrl } from "#lib/stores/steamgriddb.ts";
+  import { storeName } from "#lib/stores/gameStores.ts";
   import type { GameTest } from "#lib/stores/libraryMeta.ts";
   import GameActionsMenu from "./GameActionsMenu.svelte";
   import TestDot from "./TestDot.svelte";
@@ -104,8 +105,14 @@
 
     <div class="overlay">
       <h3 title={game.name}>{game.name}</h3>
+      <CompatBadges {compat} />
       <div class="bottom-row">
-        <CompatBadges {compat} short />
+        <div class="pills">
+          {#if game.store}
+            <span class="pill">{storeName(game.store.store)}</span>
+          {/if}
+          <span class="pill" title={game.runner_id}>{game.runner_id}</span>
+        </div>
 
         <button
           type="button"
@@ -340,6 +347,27 @@
     .card:focus-within .menu-corner :global(button) {
       opacity: 1;
     }
+  }
+
+  .pills {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 0.3em;
+    min-width: 0;
+  }
+
+  .pill {
+    max-width: 100%;
+    overflow: hidden;
+    padding: 0.1em 0.55em;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: var(--radius-item);
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-size: 0.76rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .bottom-row {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseManifest, stillBuffered, wantedSegment } from "#lib/trailer.ts";
+import { parseManifest, SoundSync, stillBuffered, wantedSegment } from "#lib/trailer.ts";
 
 const template = `<SegmentTemplate timescale="1000000" duration="3000000" initialization="d/init-stream$RepresentationID$.m4s" media="d/chunk-stream$RepresentationID$-$Number%05d$.m4s" startNumber="1">
 </SegmentTemplate>`;
@@ -58,4 +58,62 @@ test("forgets the pieces the browser dropped to make room", () => {
   expect([...stillBuffered(loaded, ranges([3.02, 9], [27, 27.98]), 3, 28)]).toEqual([1, 2, 9]);
   expect([...stillBuffered(loaded, ranges([0, 28]), 3, 28)]).toEqual([0, 1, 2, 9]);
   expect([...stillBuffered(loaded, ranges(), 3, 28)]).toEqual([]);
+});
+
+describe("the sound beside the picture", () => {
+  /** Plays for a while on a sound card that takes `delay` seconds after every start and jump. */
+  function play(delay: number, seconds: number, seekAt = Number.POSITIVE_INFINITY) {
+    const sync = new SoundSync();
+    let picture = 0;
+    let sound = 0;
+    let silentUntil = delay;
+    let jumps = 0;
+    let heard = 0;
+    sync.start(0, 0, 0);
+    const jump = (to: number, now: number) => {
+      sound = to;
+      silentUntil = now + delay;
+      jumps++;
+    };
+    // The browser tells the position four times a second.
+    for (let now = 0.25; now <= seconds; now += 0.25) {
+      picture += 0.25;
+      const playing = Math.max(0, Math.min(0.25, now - silentUntil));
+      sound += playing;
+      heard += playing;
+      if (now === seekAt) {
+        picture = 60;
+        jump(sync.jump(picture, now), now);
+      }
+      const to = sync.correct(picture, sound, now);
+      if (to !== null) jump(to, now);
+    }
+    return { apart: Math.abs(picture - sound), jumps, heard };
+  }
+
+  test.each([0, 0.1, 0.3, 0.6, 0.9])("is heard and in time when it starts %s s late", (delay) => {
+    const { apart, jumps, heard } = play(delay, 12);
+    expect(apart).toBeLessThanOrEqual(0.2);
+    expect(jumps).toBeLessThanOrEqual(3);
+    expect(heard).toBeGreaterThan(8);
+  });
+
+  test("goes along when the picture jumps, and is right at once the next time", () => {
+    const { apart, jumps } = play(0.5, 20, 10);
+    expect(apart).toBeLessThanOrEqual(0.2);
+    expect(jumps).toBeLessThanOrEqual(4);
+  });
+
+  test("a sound that is loaded late starts where the picture is", () => {
+    const sync = new SoundSync();
+    expect(sync.start(5, 0, 0)).toBe(5);
+    expect(sync.start(5, 4.95, 10)).toBeNull();
+  });
+
+  test("a sound that can't hold still is still mostly heard", () => {
+    const sync = new SoundSync();
+    let jumps = 0;
+    for (let now = 0; now < 20; now += 0.25) if (sync.correct(10, now % 0.5 ? 9.7 : 10.3, now) !== null) jumps++;
+    expect(jumps).toBeLessThanOrEqual(6);
+  });
 });

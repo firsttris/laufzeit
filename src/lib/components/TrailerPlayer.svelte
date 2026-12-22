@@ -12,7 +12,7 @@
   import Volume2 from "@lucide/svelte/icons/volume-2";
   import VolumeX from "@lucide/svelte/icons/volume-x";
   import * as m from "#lib/paraglide/messages.js";
-  import { parseManifest, streamVideo } from "#lib/trailer.ts";
+  import { parseManifest, SoundSync, streamVideo } from "#lib/trailer.ts";
   import type { Trailer } from "#lib/types.ts";
 
   let { trailer }: { trailer: Trailer } = $props();
@@ -20,6 +20,7 @@
   let box: HTMLDivElement;
   let video: HTMLVideoElement;
   const audio = new Audio();
+  const sync = new SoundSync();
   let paused = $state(true);
   let waiting = $state(true);
   let time = $state(0);
@@ -68,12 +69,26 @@
     audio.muted = muted;
   });
 
+  const now = () => performance.now() / 1000;
+
   /** Keeps the sound where the video is: playing, held up or somewhere else. */
   function follow() {
+    if (!audio.src || video.seeking) return;
+    if (paused || waiting || video.ended) {
+      audio.pause();
+      return;
+    }
+    // Over before the picture: playing it now would begin again at the start
+    if (audio.ended) return;
+    const position = audio.paused ? sync.start(video.currentTime, audio.currentTime, now()) : sync.correct(video.currentTime, audio.currentTime, now());
+    if (position !== null) audio.currentTime = position;
+    if (audio.paused) audio.play().catch(() => {});
+  }
+
+  function sought() {
     if (!audio.src) return;
-    if (Math.abs(audio.currentTime - video.currentTime) > 0.15) audio.currentTime = video.currentTime;
-    if (paused || waiting || video.ended) audio.pause();
-    else if (audio.paused) audio.play().catch(() => {});
+    audio.currentTime = sync.jump(video.currentTime, now());
+    follow();
   }
 
   /** Pausing before the first picture is there ends this with an error that is none. */
@@ -120,7 +135,7 @@
       failed = false;
       follow();
     }}
-    onseeked={follow}
+    onseeked={sought}
     ontimeupdate={() => {
       time = video.currentTime;
       follow();

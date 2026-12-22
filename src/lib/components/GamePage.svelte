@@ -341,54 +341,87 @@
         <p class="summary">{info.summary}</p>
       {/if}
 
-      {#if picture || trailers.length > 0}
-        <section class="gallery" aria-label={m.details_screenshots()}>
-          {#if trailer}
-            {#key trailer.manifest}
-              <TrailerPlayer {trailer} />
-            {/key}
-          {:else if picture}
-            <img
-              class="picture"
-              src={picture.full}
-              onerror={() => brokenShots.push(picture.full)}
-              alt={m.details_screenshotOf({ n: shot + 1, count: screenshots.length })}
-            >
-          {/if}
-          {#if trailers.length > 0 || screenshots.length > 1}
-            <div class="strip">
-              {#each trailers as { name, thumb, manifest } (manifest)}
-                <button
-                  type="button"
-                  class="video"
-                  class:active={manifest === playing}
-                  aria-pressed={manifest === playing}
-                  aria-label={m.trailer_open({ name })}
-                  title={name}
-                  onclick={() => (playing = manifest)}
-                >
-                  <img class="fill-box" src={thumb} alt="" loading="lazy">
-                  <span class="play"><Play size="1.1rem" fill="currentColor" aria-hidden="true" /></span>
-                </button>
-              {/each}
-              {#each screenshots as { thumb, full }, i (full)}
-                <button
-                  type="button"
-                  class:active={!trailer && i === shot}
-                  aria-pressed={!trailer && i === shot}
-                  aria-label={m.details_screenshotOf({ n: i + 1, count: screenshots.length })}
-                  onclick={() => {
-                    chosen = full;
-                    playing = null;
-                  }}
-                >
-                  <img class="fill-box" src={thumb} alt="" loading="lazy">
-                </button>
-              {/each}
-            </div>
-          {/if}
-        </section>
-      {/if}
+      <div class="shown">
+        {#if picture || trailers.length > 0}
+          <section class="gallery" aria-label={m.details_screenshots()}>
+            {#if trailer}
+              {#key trailer.manifest}
+                <TrailerPlayer {trailer} />
+              {/key}
+            {:else if picture}
+              <img
+                class="picture"
+                src={picture.full}
+                onerror={() => brokenShots.push(picture.full)}
+                alt={m.details_screenshotOf({ n: shot + 1, count: screenshots.length })}
+              >
+            {/if}
+            {#if trailers.length > 0 || screenshots.length > 1}
+              <div class="strip">
+                {#each trailers as { name, thumb, manifest } (manifest)}
+                  <button
+                    type="button"
+                    class="video"
+                    class:active={manifest === playing}
+                    aria-pressed={manifest === playing}
+                    aria-label={m.trailer_open({ name })}
+                    title={name}
+                    onclick={() => (playing = manifest)}
+                  >
+                    <img class="fill-box" src={thumb} alt="" loading="lazy">
+                    <span class="play"><Play size="1.1rem" fill="currentColor" aria-hidden="true" /></span>
+                  </button>
+                {/each}
+                {#each screenshots as { thumb, full }, i (full)}
+                  <button
+                    type="button"
+                    class:active={!trailer && i === shot}
+                    aria-pressed={!trailer && i === shot}
+                    aria-label={m.details_screenshotOf({ n: i + 1, count: screenshots.length })}
+                    onclick={() => {
+                      chosen = full;
+                      playing = null;
+                    }}
+                  >
+                    <img class="fill-box" src={thumb} alt="" loading="lazy">
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </section>
+        {/if}
+
+        {#if game}
+          <div class="own">
+            {#if game.notes}
+              <section class="card-box">
+                <h2>{m.details_notes()}</h2>
+                <p class="notes">{game.notes}</p>
+              </section>
+            {/if}
+            <section class="card-box">
+              <h2>{m.details_setup()}</h2>
+              <dl class="facts">
+                <dt>{m.details_runner()}</dt>
+                <dd>{game.runner_id}</dd>
+                <dt>{m.details_prefix()}</dt>
+                <dd>
+                  <span class="path">{game.prefix_path}</span>
+                  {#if onShowPrefix}
+                    <button type="button" class="link" onclick={() => onShowPrefix(game.prefix_path)}>{m.details_showPrefix()}</button>
+                  {/if}
+                </dd>
+                <dt>{m.details_exe()}</dt>
+                <dd><span class="path">{game.exe_path}</span></dd>
+                {#if activity?.added_at}
+                  <dt>{m.details_added()}</dt>
+                  <dd>{date(activity.added_at)}</dd>
+                {/if}
+              </dl>
+            </section>
+          </div>
+        {/if}
+      </div>
 
       {#if about.length > 0}
         <section class="about">
@@ -407,36 +440,6 @@
               {allText ? m.details_less() : m.details_more()}
             </button>
           {/if}
-        </section>
-      {/if}
-
-      {#if game?.notes}
-        <section class="card-box">
-          <h2>{m.details_notes()}</h2>
-          <p class="notes">{game.notes}</p>
-        </section>
-      {/if}
-
-      {#if game}
-        <section class="card-box">
-          <h2>{m.details_setup()}</h2>
-          <dl class="facts">
-            <dt>{m.details_runner()}</dt>
-            <dd>{game.runner_id}</dd>
-            <dt>{m.details_prefix()}</dt>
-            <dd>
-              <span class="path">{game.prefix_path}</span>
-              {#if onShowPrefix}
-                <button type="button" class="link" onclick={() => onShowPrefix(game.prefix_path)}>{m.details_showPrefix()}</button>
-              {/if}
-            </dd>
-            <dt>{m.details_exe()}</dt>
-            <dd><span class="path">{game.exe_path}</span></dd>
-            {#if activity?.added_at}
-              <dt>{m.details_added()}</dt>
-              <dd>{date(activity.added_at)}</dd>
-            {/if}
-          </dl>
         </section>
       {/if}
     </div>
@@ -735,6 +738,7 @@
   }
 
   .story,
+  .shown,
   .side {
     display: flex;
     flex-direction: column;
@@ -780,25 +784,26 @@
     }
   }
 
-  /* On a very wide window the pictures and the text stand side by side. */
+  /* The notes and the setup, in a row as wide as the pictures. */
+  .own {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
+    gap: 1rem;
+  }
+
+  /*
+   * On a very wide window the text stands beside the pictures and the boxes,
+   * so they stay where they are however long it gets.
+   */
   @container game-page (min-width: 1700px) {
-    .story:has(.gallery) {
+    .story:has(.gallery):has(.about) {
       display: grid;
       grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-      grid-auto-flow: dense;
       align-items: start;
     }
 
     .story:has(.gallery) > .summary {
       grid-column: 1 / -1;
-    }
-
-    .story:has(.gallery) > :not(.gallery, .summary) {
-      grid-column: 2;
-    }
-
-    .story > .gallery {
-      grid-row: 2 / span 3;
     }
   }
 

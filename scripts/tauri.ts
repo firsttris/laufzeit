@@ -95,10 +95,14 @@ const npmCli = (): string[] => ["bunx", "tauri"];
  *   binary that keeps running hangs the build. Only the app itself is traced.
  * - ANYLINUX_LIB=0: its anylinux.c was removed from pkgforge-dev/Anylinux-AppImages, so the
  *   download fails; the library is an optional compatibility helper.
+ * - DEPLOY_PULSE: Chromium only opens libpulse once it plays something, so nothing tells the bundler
+ *   it is needed. Without it the window is silent wherever the system's own doesn't fit the
+ *   AppImage's C library.
  */
 const appImageEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
   STRACE_BINARY: "laufzeit",
   ANYLINUX_LIB: "0",
+  DEPLOY_PULSE: "1",
   ...env,
 });
 
