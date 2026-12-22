@@ -1,4 +1,4 @@
-import { sameBlock } from "#lib/settings.ts";
+import { sameFields } from "#lib/settings.ts";
 import type { Game, GameInput, GraphicsConfig, MangoHudConfig, PerformanceConfig } from "#lib/types.ts";
 
 // The few settings of a game that are switched most, for its page. As in
@@ -38,8 +38,9 @@ export function withToggle(game: Game, toggle: QuickToggle, on: boolean, all: Gl
   } else if (toggle === "gamemode") {
     overrides.performance = { ...performance, gamemode_enabled: on === all.performance.gamemode_enabled ? null : on };
   } else {
+    // Not `sameBlock`: switched off and on again, the game still has its own resolution.
     const next = { ...(graphics.gamescope ?? all.graphics.gamescope), enabled: on };
-    overrides.graphics = { ...graphics, gamescope: sameBlock(next, all.graphics.gamescope) ? null : next };
+    overrides.graphics = { ...graphics, gamescope: sameFields(next, all.graphics.gamescope) ? null : next };
   }
   return { ...inputOf(game), overrides };
 }

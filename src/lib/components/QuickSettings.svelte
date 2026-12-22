@@ -1,11 +1,12 @@
 <!-- On a game's page: its runner and the switches used most, saved at once. -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { get } from "svelte/store";
   import * as m from "#lib/paraglide/messages.js";
   import RunnerSelect from "#lib/components/RunnerSelect.svelte";
   import { inputOf, isOn, withToggle, type GlobalSettings, type QuickToggle } from "#lib/quickSettings.ts";
   import { attempt } from "#lib/stores/actionError.ts";
-  import { updateGame } from "#lib/stores/games.ts";
+  import { games, updateGame } from "#lib/stores/games.ts";
   import { graphicsConfig, refreshGraphicsConfig } from "#lib/stores/graphics.ts";
   import { mangoHudConfig, refreshMangoHudConfig } from "#lib/stores/mangohud.ts";
   import { performanceConfig, refreshPerformanceConfig } from "#lib/stores/performance.ts";
@@ -19,13 +20,28 @@
   let all = $derived<GlobalSettings | null>(
     $performanceConfig && $graphicsConfig && $mangoHudConfig ? { performance: $performanceConfig, graphics: $graphicsConfig, overlay: $mangoHudConfig } : null,
   );
-  let saving = $state(false);
 
-  // One after the other: each saves the whole game, so two at once would undo each other.
-  async function save(input: GameInput) {
-    saving = true;
-    await attempt(() => updateGame(game.id, input));
-    saving = false;
+  // One after the other, each from the game as the one before left it: every
+  // save is of the whole game, so two at once would undo each other. The
+  // controls stay enabled meanwhile, or they'd lose the focus.
+  let last: Promise<void> = Promise.resolve();
+  // What the controls show; new after a failed save too, so they go back.
+  let failures = $state(0);
+  let shown = $derived({ game, failures });
+  function save(change: (game: Game) => GameInput) {
+    // From the library, not `game`: this page may be closed by then.
+    const { id } = game;
+    last = last.then(() =>
+      attempt(async () => {
+        try {
+          const now = get(games).find((other) => other.id === id);
+          if (now) await updateGame(id, change(now));
+        } catch (e) {
+          failures++;
+          throw e;
+        }
+      }),
+    );
   }
 
   const TOGGLES: { id: QuickToggle; label: () => string }[] = [
@@ -39,13 +55,13 @@
   <h2>{m.quick_title()}</h2>
   <label class="runner">
     <span>{m.details_runner()}</span>
-    <RunnerSelect bind:value={() => game.runner_id, (runner_id) => save({ ...inputOf(game), runner_id })} disabled={saving} />
+    <RunnerSelect bind:value={() => shown.game.runner_id, (runner_id) => save((now) => ({ ...inputOf(now), runner_id }))} />
   </label>
   {#if all}
     {#each TOGGLES as { id, label } (id)}
       <label class="toggle">
         <span>{label()}</span>
-        <input type="checkbox" class="as-switch" disabled={saving} bind:checked={() => isOn(game, id, all), (on) => save(withToggle(game, id, on, all))}>
+        <input type="checkbox" class="as-switch" bind:checked={() => isOn(shown.game, id, all), (on) => save((now) => withToggle(now, id, on, all))}>
       </label>
     {/each}
   {/if}
