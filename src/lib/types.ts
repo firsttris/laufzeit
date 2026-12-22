@@ -62,6 +62,7 @@ export type { StoreInstallOptions } from "./bindings/StoreInstallOptions";
 export type { StoreInstallProgressPayload } from "./bindings/StoreInstallProgressPayload";
 export type { StoreKind } from "./bindings/StoreKind";
 export type { StoreLink } from "./bindings/StoreLink";
+export type { StorePartialInstall } from "./bindings/StorePartialInstall";
 export type { StorePrerequisites } from "./bindings/StorePrerequisites";
 export type { StoresConfig } from "./bindings/StoresConfig";
 export type { TestResult } from "./bindings/TestResult";

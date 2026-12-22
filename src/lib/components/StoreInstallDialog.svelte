@@ -14,7 +14,7 @@
   import { getLocale } from "#lib/i18n/index.svelte.ts";
   import { refreshPrefixes } from "#lib/stores/prefixes.ts";
   import { runners, refreshRunners } from "#lib/stores/runners.ts";
-  import { formatBytes, getStoreInstallDefaults, installStoreGame, storeName } from "#lib/stores/gameStores.ts";
+  import { formatBytes, freeDiskSpace, getStoreInstallDefaults, installStoreGame, storeName } from "#lib/stores/gameStores.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import type { StoreGame, StoreInstallDefaults } from "#lib/types.ts";
 
@@ -59,6 +59,20 @@
 
   let download = $derived(formatBytes(defaults?.sizes.download_size, getLocale()));
   let disk = $derived(formatBytes(defaults?.sizes.disk_size, getLocale()));
+  let free = $state<number | null>(null);
+  let tooSmall = $derived(free !== null && defaults?.sizes.disk_size != null && free < defaults.sizes.disk_size);
+
+  $effect(() => {
+    const dir = installDir.trim();
+    let current = true;
+    freeDiskSpace(dir)
+      .catch(() => null)
+      .then((bytes) => {
+        if (current) free = bytes;
+      });
+    return () => (current = false);
+  });
+
   let canInstall = $derived(!loading && installDir.trim() !== "" && runnerId !== "");
 
   async function browse() {
@@ -97,6 +111,13 @@
       <button type="button" onclick={browse} disabled={loading}>{m.storeInstall_browse()}</button>
     </div>
     <span class="hint">{m.storeInstall_folderHint()}</span>
+    {#if free !== null}
+      <span class="hint" class:warn={tooSmall}>
+        {tooSmall
+          ? m.storeInstall_tooSmall({ free: formatBytes(free, getLocale()) ?? "", needed: disk ?? "" })
+          : m.storeInstall_free({ free: formatBytes(free, getLocale()) ?? "" })}
+      </span>
+    {/if}
   </label>
 
   <div class="two">
@@ -176,6 +197,10 @@
   .hint {
     color: var(--text-muted);
     font-size: 0.85em;
+  }
+
+  .hint.warn {
+    color: var(--warning);
   }
 
   .note {

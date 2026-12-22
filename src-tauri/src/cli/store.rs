@@ -314,11 +314,26 @@ pub(super) async fn store_command(
             let Some(id) = entry.game_id.clone() else {
                 return Err(format!("{} is not installed", entry.name).into());
             };
-            uninstall_store_game(app.clone(), app.state(), app.state::<LaunchingGames>(), id)
-                .await?;
+            let game_id = uuid::Uuid::parse_str(&id).map_err(|e| e.to_string())?;
+            let launching = app.state::<LaunchingGames>();
+            uninstall_store_game(app.clone(), app.state(), launching, id, None)
+                .await
+                .map_err(|error| match error {
+                    AppError::StoreFilesMissing { path } => files_missing(&path, game_id).into(),
+                    error => error,
+                })?;
+            super::note_steam_entry(out, game_id, &entry.name).await;
             out.print(&entry.key, || format!("Uninstalled {}", entry.name))
         }
     }
+}
+
+/// What to do about a game whose files aren't there to delete.
+fn files_missing(path: &str, game_id: uuid::Uuid) -> String {
+    format!(
+        "{path} is missing. If it's on a drive that isn't connected, connect it. \
+         If it was deleted, run `laufzeit game remove {game_id} --keep-files`."
+    )
 }
 
 async fn install(

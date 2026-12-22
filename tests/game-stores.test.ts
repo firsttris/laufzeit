@@ -43,7 +43,7 @@ function answer(commands: Record<string, (args: Record<string, unknown>) => unkn
   invoke.mockImplementation(async (cmd: string, args: Record<string, unknown>) => {
     if (cmd in commands) return commands[cmd]!(args);
     // The refreshes after an install.
-    if (cmd === "list_games" || cmd === "list_store_games" || cmd === "list_prefixes") return [];
+    if (cmd === "list_games" || cmd === "list_store_games" || cmd === "list_prefixes" || cmd === "list_partial_installs") return [];
     throw new Error(`unexpected ${cmd}`);
   });
 }
@@ -122,6 +122,61 @@ describe("installing a store game", () => {
     });
     expect(await installStoreGame("epic", "Lantern", options)).toBeNull();
     expect(get(storeInstallErrors)).toEqual({});
+  });
+});
+
+describe("installs of one store", () => {
+  const options = { install_dir: "/games", prefix_path: null, runner_id: "GE-Proton10-4" };
+  const started = () => invoke.mock.calls.filter(([cmd]) => cmd === "install_store_game").map(([, args]) => args.appName);
+
+  function installsByHand() {
+    const finish: Record<string, () => void> = {};
+    answer({
+      install_store_game: ({ appName }) => new Promise<void>((resolve) => (finish[appName as string] = resolve)),
+      cancel_store_install: () => null,
+    });
+    return finish;
+  }
+
+  it("run one after another, other stores' alongside", async () => {
+    const finish = installsByHand();
+    const a = installStoreGame("epic", "A", options);
+    const b = installStoreGame("epic", "B", options);
+    const c = installStoreGame("gog", "C", options);
+    expect(started()).toEqual(["A", "C"]);
+    expect(get(stores.storeQueue)).toEqual(["epic:B"]);
+    expect(Object.keys(get(storeInstalls))).toEqual(["epic:A", "epic:B", "gog:C"]);
+    finish.A!();
+    await a;
+    await vi.waitFor(() => expect(started()).toEqual(["A", "C", "B"]));
+    expect(get(stores.storeQueue)).toEqual([]);
+    finish.B!();
+    finish.C!();
+    await Promise.all([b, c]);
+    expect(get(storeInstalls)).toEqual({});
+  });
+
+  it("can be cancelled while they wait", async () => {
+    const finish = installsByHand();
+    const a = installStoreGame("epic", "A", options);
+    const b = installStoreGame("epic", "B", options);
+    await stores.cancelStoreInstall("epic", "B");
+    expect(await b).toBeNull();
+    expect(invoke).not.toHaveBeenCalledWith("cancel_store_install", expect.anything());
+    expect(Object.keys(get(storeInstalls))).toEqual(["epic:A"]);
+    finish.A!();
+    await a;
+    expect(started()).toEqual(["A"]);
+  });
+
+  it("aren't started twice", async () => {
+    const finish = installsByHand();
+    const a = installStoreGame("epic", "A", options);
+    expect(await installStoreGame("epic", "A", options)).toBeNull();
+    expect(Object.keys(get(storeInstalls))).toEqual(["epic:A"]);
+    finish.A!();
+    await a;
+    expect(started()).toEqual(["A"]);
   });
 });
 

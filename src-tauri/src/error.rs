@@ -169,6 +169,15 @@ pub enum AppError {
     },
     /// stores::install_store_game — the install was cancelled.
     StoreInstallCancelled,
+    /// stores::install_store_game — the disk is full, or would be.
+    StoreDiskFull {
+        path: String,
+    },
+    /// stores::uninstall_store_game — the game's folder isn't there: deleted
+    /// by hand, or on a drive that isn't connected.
+    StoreFilesMissing {
+        path: String,
+    },
     /// stores::install_store_game — the store's tool failed to install the
     /// game.
     StoreInstallFailed {

@@ -79,7 +79,8 @@ it's likely to run. Play time is counted for every launch, also from Steam.
 ### Downloads
 
 **Downloads** in the sidebar lists the store installs that are running, with their speed and the
-time left, and the ones that failed, to try again. The number next to it counts both.
+time left, and the ones that failed, to try again. The number next to it counts both. Below them
+are the installs you cancelled: go on with one, or delete what it downloaded.
 
 Each game shows its SteamGridDB cover if you picked one, otherwise the icon from its `.exe`.
 
@@ -113,7 +114,8 @@ The **⋮** menu on a card (while you point at it) or in a list row has:
 - **Remove**: removes the game from the library together with its logs, artwork, shortcuts and
   settings files. The prefix and the game's files stay. A running game can't be removed.
 - **Uninstall** (instead of **Remove**, for a game installed from a store): deletes the game's
-  files as well. It stays in your store library and can be installed again.
+  files as well. If they aren't there, because their drive isn't connected, say, Laufzeit asks
+  whether to only remove the game from the library. It stays in your store library and can be installed again.
 
 ## Adding and editing games
 
@@ -207,8 +209,10 @@ has everything filled in:
 | **Runner** | Your newest Proton runner. |
 
 The download runs in the background; the card shows its progress and has a **Cancel** button.
-What was downloaded is kept, so installing again continues where it stopped. Games of one store
-install one after another. If an install fails, the card shows why, with the install's log.
+What was downloaded is kept, so installing again into the same folder, which the dialog proposes,
+continues where it stopped. Games of one store
+install one after another; the others show **Waiting** and start by themselves. The dialog warns
+when the folder's drive has too little space. If an install fails, the card shows why, with the install's log.
 
 Once installed, the game is an ordinary library game: you can change its prefix, runner,
 settings and artwork in the game dialog. Its cover comes from the store; pick another one under
@@ -236,7 +240,7 @@ happened.
 
 **Uninstall** removes an Epic game through Legendary, an Amazon game through Nile (the files it
 installed), and a GOG game's folder (only once it's certain to be the game's: its
-`goggame-<id>.info` is in it).
+`goggame-<id>.info` is in it). A prefix inside that folder stays.
 
 Not supported yet: updating installed games, cloud saves (use your own backup), DLC picked one by
 one (the DLC you own is installed with the game), GOG's install scripts for a few older games and

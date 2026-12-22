@@ -7,7 +7,7 @@
   import Download from "@lucide/svelte/icons/download";
   import * as m from "#lib/paraglide/messages.js";
   import type { Compatibility, StoreGame } from "#lib/types.ts";
-  import { storeCoverUrl, storeName } from "#lib/stores/gameStores.ts";
+  import { storeCoverUrl, storeGameKey, storeName, storeQueue } from "#lib/stores/gameStores.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import GameFallbackIcon from "./GameFallbackIcon.svelte";
   import CompatBadges from "./CompatBadges.svelte";
@@ -40,6 +40,7 @@
 
   let coverSrc = $derived(storeCoverUrl(game));
   let installing = $derived(progress !== undefined);
+  let queued = $derived($storeQueue.includes(storeGameKey(game.store, game.app_name)));
 </script>
 
 <article
@@ -71,8 +72,10 @@
       <CompatBadges {compat} short />
       {#if installing}
         <div class="progress-row">
-          <span>{m.storeGame_installing()}</span>
-          <span>{m.storeGame_percent({ percent: Math.floor(progress ?? 0) })}</span>
+          <span>{queued ? m.storeGame_queued() : m.storeGame_installing()}</span>
+          {#if !queued}
+            <span>{m.storeGame_percent({ percent: Math.floor(progress ?? 0) })}</span>
+          {/if}
         </div>
         <div
           class="progress"

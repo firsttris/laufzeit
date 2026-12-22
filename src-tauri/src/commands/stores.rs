@@ -10,11 +10,12 @@
 //! store would add a `StoreKind` variant, a module next to these and its
 //! pinned tool.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -37,7 +38,7 @@ use crate::config::{update_config, AppConfig, ConfigState};
 use crate::error::AppError;
 use crate::host_env::xdg_open;
 use crate::lock::LockExt;
-use crate::models::{Game, PrefixInfo, StoreKind, StoreLink};
+use crate::models::{Game, PrefixInfo, StoreKind, StoreLink, StoresConfig};
 
 pub mod amazon;
 pub mod epic;
@@ -158,9 +159,65 @@ struct ActiveInstall {
     cancelled: bool,
 }
 
-/// The installs in progress, by store and game.
+/// The installs in progress, by store and game, and whether Laufzeit is
+/// quitting, from when on none starts. Only changed while the installs are
+/// locked.
 #[derive(Default)]
-pub struct StoreInstalls(Mutex<HashMap<(StoreKind, String), ActiveInstall>>);
+pub struct StoreInstalls(
+    Mutex<HashMap<(StoreKind, String), ActiveInstall>>,
+    AtomicBool,
+);
+
+impl StoreInstalls {
+    /// How many installs run in this process.
+    pub fn count(&self) -> usize {
+        self.0.locked().len()
+    }
+
+    /// Enters an install. The error is the store's other running one, or
+    /// `None` when Laufzeit is quitting.
+    fn start(&self, key: &(StoreKind, String)) -> Result<InstallSlot<'_>, Option<String>> {
+        let mut active = self.0.locked();
+        if self.1.load(Ordering::SeqCst) {
+            return Err(None);
+        }
+        if let Some((_, other)) = active.keys().find(|(store, _)| *store == key.0) {
+            return Err(Some(other.clone()));
+        }
+        active.insert(
+            key.clone(),
+            ActiveInstall {
+                pid: None,
+                percent: 0.0,
+                cancelled: false,
+            },
+        );
+        Ok(InstallSlot {
+            installs: self,
+            key: key.clone(),
+        })
+    }
+
+    /// See `end_all_installs`.
+    async fn end_all(&self) {
+        {
+            let mut active = self.0.locked();
+            // The window starts the next one waiting as soon as one ends.
+            self.1.store(true, Ordering::SeqCst);
+            for install in active.values_mut() {
+                install.cancelled = true;
+                install.stop();
+            }
+        }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !self.0.locked().is_empty() && Instant::now() < deadline {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        for install in self.0.locked().values() {
+            install.signal(libc::SIGKILL);
+        }
+    }
+}
 
 fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
@@ -276,7 +333,20 @@ async fn gog_credentials(gogdl: &Gogdl) -> Result<gog::Credentials, AppError> {
         .output(["auth"])
         .await
         .map_err(|e| command_failed(StoreKind::Gog, e))?;
-    gog::parse_credentials(&json)?.ok_or(AppError::StoreNotConnected {
+    if let Some(credentials) = gog::parse_credentials(&json)? {
+        return Ok(credentials);
+    }
+    // gogdl says the same for a login that expired and for one it couldn't
+    // refresh without a connection.
+    let has_login = fs::read_to_string(gogdl.auth_file()).is_ok_and(|raw| gog::has_login(&raw));
+    if has_login {
+        crate::http::client()
+            .get("https://auth.gog.com/")
+            .send()
+            .await
+            .map_err(|e| command_failed(StoreKind::Gog, format!("Could not reach GOG: {e}")))?;
+    }
+    Err(AppError::StoreNotConnected {
         store: StoreKind::Gog.display_name().to_string(),
     })
 }
@@ -771,32 +841,17 @@ pub async fn sync_store_library(
     state: State<'_, ConfigState>,
     store: StoreKind,
 ) -> Result<Vec<StoreGame>, AppError> {
-    let entries = match store {
-        StoreKind::Epic => {
-            let legendary = legendary(&app).await?;
-            let json = legendary
-                .output(epic::library_args())
-                .await
-                .map_err(|e| command_failed(store, e))?;
-            epic::parse_library(&json)?
-        }
-        StoreKind::Gog => gog_library(&app).await?,
-        StoreKind::Amazon => {
-            let nile = nile(&app).await?;
-            let (_, stderr) = nile
-                .output(amazon::library_sync_args())
-                .await
-                .map_err(|e| command_failed(store, e))?;
-            match fs::read_to_string(nile.files_dir().join("library.json")) {
-                Ok(json) => amazon::parse_library(&json)?,
-                // Nile logs a failed sync but exits with 0.
-                Err(_) => match amazon::error_message(&stderr) {
-                    Some(message) => return Err(command_failed(store, message)),
-                    None => Vec::new(),
-                },
+    let entries = fetch_library(&app, store).await.inspect_err(|error| {
+        // Nile keeps a login Amazon no longer accepts, which would go on
+        // showing as connected.
+        if matches!(error, AppError::StoreNotConnected { .. }) && store == StoreKind::Amazon {
+            if let Ok(dir) = nile_config_dir(&app) {
+                for file in amazon::login_files(&amazon::files_dir(&dir)) {
+                    let _ = fs::remove_file(file);
+                }
             }
         }
-    };
+    })?;
     write_library(&app, store, &entries)?;
     cache_covers(&app, store, &entries).await;
     let games = state.locked().games.clone();
@@ -808,12 +863,53 @@ pub async fn sync_store_library(
     ))
 }
 
+/// The account's games as the store has them now.
+async fn fetch_library(
+    app: &AppHandle,
+    store: StoreKind,
+) -> Result<Vec<StoreLibraryEntry>, AppError> {
+    Ok(match store {
+        StoreKind::Epic => {
+            let legendary = legendary(app).await?;
+            let json = legendary
+                .output(epic::library_args())
+                .await
+                .map_err(|e| command_failed(store, e))?;
+            epic::parse_library(&json)?
+        }
+        StoreKind::Gog => gog_library(app).await?,
+        StoreKind::Amazon => {
+            let nile = nile(app).await?;
+            let (_, stderr) = nile
+                .output(amazon::library_sync_args())
+                .await
+                .map_err(|e| command_failed(store, e))?;
+            // Nile logs a failed login but exits with 0, and leaves the list
+            // of the last sync in place.
+            if let Some(message) = amazon::error_message(&stderr) {
+                if amazon::needs_login(&message) {
+                    return Err(command_failed(store, message));
+                }
+            }
+            match fs::read_to_string(nile.files_dir().join("library.json")) {
+                Ok(json) => amazon::parse_library(&json)?,
+                // Nile logs a failed sync but exits with 0.
+                Err(_) => match amazon::error_message(&stderr) {
+                    Some(message) => return Err(command_failed(store, message)),
+                    None => Vec::new(),
+                },
+            }
+        }
+    })
+}
+
 /// How many games' details are fetched from GOG at once during a sync.
 const GOG_LOOKUPS: usize = 8;
 
 /// The GOG account's games: the ids from Galaxy's library, page by page,
-/// then each one's title and cover from GOG's game database. A game whose
-/// details can't be had is left out until the next sync.
+/// then each one's title and cover from GOG's game database. A game known
+/// from the last sync isn't looked up again; one whose details can't be had
+/// is left out until the next sync.
 async fn gog_library(app: &AppHandle) -> Result<Vec<StoreLibraryEntry>, AppError> {
     let gogdl = gogdl(app).await?;
     let credentials = gog_credentials(&gogdl).await?;
@@ -840,7 +936,8 @@ async fn gog_library(app: &AppHandle) -> Result<Vec<StoreLibraryEntry>, AppError
     ids.sort();
     ids.dedup();
     let token = credentials.access_token.as_str();
-    let mut entries: Vec<StoreLibraryEntry> = stream::iter(ids)
+    let (mut entries, unknown) = split_known(read_library(app, StoreKind::Gog), ids);
+    let found: Vec<StoreLibraryEntry> = stream::iter(unknown)
         .map(|id| async move {
             let url = format!("https://gamesdb.gog.com/platforms/gog/external_releases/{id}");
             let json = gog_get(&url, token).await.ok()?;
@@ -850,8 +947,23 @@ async fn gog_library(app: &AppHandle) -> Result<Vec<StoreLibraryEntry>, AppError
         .filter_map(|entry| async move { entry })
         .collect()
         .await;
+    entries.extend(found);
     entries.sort_by_key(|entry| entry.title.to_lowercase());
     Ok(entries)
+}
+
+/// The cached entries the account still has, and the ids to look up: those
+/// not cached, or cached without a cover.
+fn split_known(
+    cached: Vec<StoreLibraryEntry>,
+    mut ids: Vec<String>,
+) -> (Vec<StoreLibraryEntry>, Vec<String>) {
+    let known: Vec<StoreLibraryEntry> = cached
+        .into_iter()
+        .filter(|entry| entry.cover_url.is_some() && ids.contains(&entry.app_name))
+        .collect();
+    ids.retain(|id| !known.iter().any(|entry| &entry.app_name == id));
+    (known, ids)
 }
 
 /// `~/Games/Epic`, `~/Games/GOG` or `~/Games/Amazon`, for a store's first
@@ -871,6 +983,23 @@ fn new_prefix_path(app: &AppHandle, store: StoreKind, app_name: &str) -> Result<
     Ok(data_dir(app)?
         .join("prefixes")
         .join(format!("{}-{}", store.slug(), file_safe(app_name))))
+}
+
+/// Where a game goes unless the user says otherwise: where an unfinished
+/// install of it left its files, as it only continues there, or where the
+/// store's last game went.
+fn proposed_install_dir(
+    config: &StoresConfig,
+    partial: &BTreeMap<String, PathBuf>,
+    store: StoreKind,
+    app_name: &str,
+) -> Option<PathBuf> {
+    partial
+        .get(app_name)
+        .filter(|dir| dir.is_dir())
+        .and_then(|dir| dir.parent())
+        .or_else(|| config.install_dirs.get(&store).map(PathBuf::as_path))
+        .map(Path::to_path_buf)
 }
 
 /// What the install dialog starts with: the last install folder, where a
@@ -912,12 +1041,8 @@ pub async fn get_store_install_defaults(
                 .unwrap_or_default()
         }
     };
-    let install_dir = state
-        .locked()
-        .stores
-        .install_dirs
-        .get(&store)
-        .cloned()
+    let partial = read_partial(&partial_file(&app, store)?);
+    let install_dir = proposed_install_dir(&state.locked().stores, &partial, store, &app_name)
         .or_else(|| default_install_dir(store))
         .unwrap_or_default();
     Ok(StoreInstallDefaults {
@@ -956,14 +1081,31 @@ pub fn cancel_store_install(
         return Ok(());
     };
     install.cancelled = true;
-    if let Some(pid) = install.pid {
-        // The tool runs in a process group of its own (see
-        // `install_store_game`), which includes its download workers.
-        unsafe {
-            libc::kill(-(pid as libc::pid_t), libc::SIGTERM);
+    install.stop();
+    Ok(())
+}
+
+/// Stops every install and waits until its tool is gone, so none goes on
+/// downloading without a Laufzeit. Bounded: quitting doesn't wait for a tool
+/// that hangs, it's killed.
+pub async fn end_all_installs(app: &AppHandle) {
+    app.state::<StoreInstalls>().end_all().await;
+}
+
+impl ActiveInstall {
+    fn stop(&self) {
+        self.signal(libc::SIGTERM);
+    }
+
+    /// The tool runs in a process group of its own (see `run_install`), which
+    /// includes its download workers.
+    fn signal(&self, signal: libc::c_int) {
+        if let Some(pid) = self.pid {
+            unsafe {
+                libc::kill(-(pid as libc::pid_t), signal);
+            }
         }
     }
-    Ok(())
 }
 
 /// Takes `install` out of `StoreInstalls` when the install ends, however
@@ -990,12 +1132,22 @@ async fn follow_output(
     on_progress: impl Fn(f64),
 ) {
     use std::io::Write;
-    let mut lines = BufReader::new(output).lines();
-    while let Ok(Some(line)) = lines.next_line().await {
+    let mut output = BufReader::new(output);
+    let mut bytes = Vec::new();
+    // Not `lines`, which ends at the first one that isn't UTF-8: the tool
+    // would then write to a closed pipe.
+    while output
+        .read_until(b'\n', &mut bytes)
+        .await
+        .is_ok_and(|read| read > 0)
+    {
+        let line = String::from_utf8_lossy(&bytes);
+        let line = line.trim_end_matches(['\r', '\n']);
         let _ = writeln!(log.locked(), "{line}");
-        if let Some(percent) = epic::parse_progress(&line) {
+        if let Some(percent) = epic::parse_progress(line) {
             on_progress(percent);
         }
+        bytes.clear();
     }
 }
 
@@ -1140,13 +1292,17 @@ pub async fn install_store_game(
     let result = install(&app, &state, &installs, store, &app_name, options).await;
     // However it ended: a window that reloaded meanwhile only knows the
     // install from its progress events, and learns of the end from this.
-    let _ = app.emit(
-        "store-install-finished",
-        StoreInstallFinishedPayload {
-            store,
-            app_name: app_name.clone(),
-        },
-    );
+    // Not for one that was refused since another runs: that may be the very
+    // same game's.
+    if !matches!(result, Err(AppError::StoreInstallRunning { .. })) {
+        let _ = app.emit(
+            "store-install-finished",
+            StoreInstallFinishedPayload {
+                store,
+                app_name: app_name.clone(),
+            },
+        );
+    }
     result
 }
 
@@ -1171,28 +1327,17 @@ async fn install(
     }
 
     let key = (store, app_name.clone());
-    {
-        let mut active = installs.0.locked();
-        if let Some(((_, other), _)) = active.iter().find(|((s, _), _)| *s == store) {
+    let _slot = installs.start(&key).map_err(|other| match other {
+        Some(other) => {
             let title = read_library(app, store)
                 .into_iter()
-                .find(|e| &e.app_name == other)
-                .map_or_else(|| other.clone(), |e| e.title);
-            return Err(AppError::StoreInstallRunning { title });
+                .find(|e| e.app_name == other)
+                .map_or(other, |e| e.title);
+            AppError::StoreInstallRunning { title }
         }
-        active.insert(
-            key.clone(),
-            ActiveInstall {
-                pid: None,
-                percent: 0.0,
-                cancelled: false,
-            },
-        );
-    }
-    let _slot = InstallSlot {
-        installs,
-        key: key.clone(),
-    };
+        // Laufzeit is quitting.
+        None => AppError::StoreInstallCancelled,
+    })?;
     // The window and the command line each only know their own installs;
     // this lock is what keeps them from running two of a store's at once.
     let _store_lock = claim_store_install(app, store, &app_name)?;
@@ -1236,11 +1381,19 @@ async fn install(
         );
     };
     emit(0.0);
-
     let log_path = new_log_file(&store_log_dir(app, store.slug(), &app_name)?)?;
+    let _partial = PartialInstall {
+        app,
+        key: &key,
+        install_dir: &install_dir,
+        log_path: &log_path,
+        before: subfolders(&install_dir),
+    };
+
     let installed = match store {
         StoreKind::Epic => {
             let legendary = legendary(app).await?;
+            forget_missing_epic(&legendary, &app_name).await;
             run_install(
                 legendary.command(epic::install_args(&app_name, &install_dir)),
                 "Legendary",
@@ -1277,6 +1430,8 @@ async fn install(
             .await?
         }
         StoreKind::Amazon => {
+            let folder = install_dir.join(amazon::folder_name(&entry.title));
+            log_install_path(&log_path, &folder);
             install_amazon(
                 app,
                 &app_name,
@@ -1356,6 +1511,13 @@ async fn install_gog(
             format!("gogdl named no install folder for {app_name}"),
         ));
     }
+    // With the manifest of an earlier install that's gone from the disk,
+    // gogdl only downloads what changed since then.
+    if !gog::info_file(&install_dir.join(&plan.folder_name), app_name).is_file() {
+        let manifests = gog::manifests_dir(&gogdl.config_dir);
+        let _ = fs::remove_file(manifests.join(file_safe(app_name)));
+    }
+    log_install_path(log_path, &install_dir.join(&plan.folder_name));
     run_install(
         gogdl.command(gog::download_args(app_name, install_dir)),
         "gogdl",
@@ -1395,7 +1557,19 @@ async fn install_gog(
         ids.extend(plan.dependencies.iter().cloned());
         ids.sort();
         ids.dedup();
-        let result = gogdl.output(gog::redist_args(&ids, &redist_dir)).await;
+        let result = run_install(
+            gogdl.command(gog::redist_args(&ids, &redist_dir)),
+            "gogdl",
+            log_path,
+            installs,
+            key,
+            // A second run through 0 to 100 would look like starting over.
+            &|_| {},
+        )
+        .await;
+        if matches!(result, Err(AppError::StoreInstallCancelled)) {
+            return Err(AppError::StoreInstallCancelled);
+        }
         if result.is_ok() {
             let _ = fs::create_dir_all(&redist_dir);
             let _ = fs::write(&ids_file, serde_json::to_vec(&ids).unwrap_or_default());
@@ -1409,7 +1583,10 @@ async fn install_gog(
             // same, and the log says what's missing.
             (result, _) => {
                 use std::io::Write;
-                let reason = result.err().unwrap_or_else(|| "no manifest".to_string());
+                let reason = result.err().map_or_else(
+                    || "no manifest".to_string(),
+                    |e| e.localized(crate::locale::Locale::En),
+                );
                 if let Ok(mut log) = fs::OpenOptions::new().append(true).open(log_path) {
                     let _ = writeln!(log, "[laufzeit] Redistributables not downloaded: {reason}");
                 }
@@ -1438,6 +1615,7 @@ async fn install_amazon(
     emit: &(dyn Fn(f64) + Sync),
 ) -> Result<epic::InstalledGame, AppError> {
     let nile = nile(app).await?;
+    forget_missing_amazon(&nile, app_name).await;
     run_install(
         nile.command(amazon::install_args(app_name, install_dir)),
         "Nile",
@@ -1472,6 +1650,32 @@ async fn install_amazon(
     })
 }
 
+/// Makes Legendary forget a game whose files are gone: deleted by hand, or on
+/// a drive that isn't connected, and then only removed from the library.
+/// It would take it for installed and up to date, and download nothing.
+async fn forget_missing_epic(legendary: &Legendary, app_name: &str) {
+    let installed = legendary
+        .output(["list-installed", "--json"])
+        .await
+        .ok()
+        .and_then(|json| epic::parse_installed(&json, app_name).ok().flatten());
+    if installed.is_some_and(|game| !game.exe_path.is_file()) {
+        let _ = legendary
+            .output(["-y", "uninstall", app_name, "--keep-files"])
+            .await;
+    }
+}
+
+/// The same for Nile, whose uninstall skips files that aren't there.
+async fn forget_missing_amazon(nile: &Nile, app_name: &str) {
+    let installed = fs::read_to_string(nile.files_dir().join("installed.json"))
+        .ok()
+        .and_then(|json| amazon::parse_installed(&json, app_name).ok().flatten());
+    if installed.is_some_and(|dir| !dir.is_dir()) {
+        let _ = nile.output(["uninstall", app_name]).await;
+    }
+}
+
 /// Runs a store tool's install, its output into the log and its progress
 /// to `emit`.
 async fn run_install(
@@ -1501,18 +1705,15 @@ async fn run_install(
         // Cancelled before there was a process to stop (while the tool
         // looked the game up, say): stopped right away, as a cancel would.
         if install.cancelled {
-            if let Some(pid) = install.pid {
-                unsafe {
-                    libc::kill(-(pid as libc::pid_t), libc::SIGTERM);
-                }
-            }
+            install.stop();
         }
     }
 
     let last_emit = Mutex::new(None::<Instant>);
     let on_progress = |percent: f64| {
         if let Some(install) = installs.0.locked().get_mut(key) {
-            install.percent = percent;
+            // The redistributables' own run doesn't start over.
+            install.percent = install.percent.max(percent);
         }
         let mut last = last_emit.locked();
         if last.is_none_or(|at| at.elapsed() >= PROGRESS_INTERVAL) {
@@ -1531,6 +1732,10 @@ async fn run_install(
         .wait()
         .await
         .map_err(|e| format!("{tool_name} failed: {e}"))?;
+    // Its number may go to any other process now.
+    if let Some(install) = installs.0.locked().get_mut(key) {
+        install.pid = None;
+    }
 
     ensure_not_cancelled(installs, key)?;
     if !status.success() {
@@ -1555,10 +1760,237 @@ fn ensure_not_cancelled(
     Ok(())
 }
 
+/// Whether an install ended for want of space, by what the tools print then:
+/// Legendary, gogdl and Nile check before they start, and any of them can
+/// run into it on the way.
+fn disk_full(log: &str) -> bool {
+    [
+        "Not enough available disk space",
+        "Not enough disk space",
+        "Not enough space available",
+        "No space left on device",
+        "Disk quota exceeded",
+    ]
+    .iter()
+    .any(|text| log.contains(text))
+}
+
+/// The folders in an install folder.
+fn subfolders(dir: &Path) -> BTreeSet<PathBuf> {
+    fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir() && !path.is_symlink())
+        .collect()
+}
+
+/// What installs that didn't finish left on the disk, by game: the folder to
+/// delete if the user doesn't want to go on with it.
+fn partial_file(app: &AppHandle, store: StoreKind) -> Result<PathBuf, String> {
+    Ok(store_dir(app, store)?.join("partial.json"))
+}
+
+fn read_partial(path: &Path) -> BTreeMap<String, PathBuf> {
+    fs::read(path)
+        .ok()
+        .and_then(|raw| serde_json::from_slice(&raw).ok())
+        .unwrap_or_default()
+}
+
+/// `path` with its symlinks followed, as far as it exists.
+fn resolved(path: &Path) -> PathBuf {
+    fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+const INSTALL_PATH: &str = "Install path: ";
+
+/// Where the game goes, from an install's log: Legendary says it, and for
+/// the others `log_install_path` does.
+fn logged_install_path(log: &str) -> Option<PathBuf> {
+    log.lines()
+        .find_map(|line| line.split_once(INSTALL_PATH))
+        .map(|(_, path)| PathBuf::from(path.trim_end()))
+}
+
+fn log_install_path(log_path: &Path, folder: &Path) {
+    if let Ok(mut log) = fs::OpenOptions::new().append(true).open(log_path) {
+        let _ = writeln!(log, "[laufzeit] {INSTALL_PATH}{}", folder.display());
+    }
+}
+
+/// Notes the folder an install made, for as long as the game isn't
+/// installed: `folder`, where the tool put the game, if it (or the one it's
+/// in) is new in the install folder. Any other new one is someone else's.
+fn note_partial(
+    partial: &mut BTreeMap<String, PathBuf>,
+    app_name: &str,
+    folder: Option<&Path>,
+    before: &BTreeSet<PathBuf>,
+    after: &BTreeSet<PathBuf>,
+) {
+    let Some(folder) = folder.map(resolved) else {
+        return;
+    };
+    if let Some(dir) = after
+        .difference(before)
+        .find(|dir| folder.starts_with(resolved(dir)))
+    {
+        partial.insert(app_name.to_string(), dir.clone());
+    }
+}
+
+/// Keeps `partial.json` right when an install ends, however it ends.
+struct PartialInstall<'a> {
+    app: &'a AppHandle,
+    key: &'a (StoreKind, String),
+    install_dir: &'a Path,
+    log_path: &'a Path,
+    before: BTreeSet<PathBuf>,
+}
+
+impl Drop for PartialInstall<'_> {
+    fn drop(&mut self) {
+        let (store, app_name) = self.key;
+        let Ok(path) = partial_file(self.app, *store) else {
+            return;
+        };
+        let mut partial = read_partial(&path);
+        let installed = self
+            .app
+            .state::<ConfigState>()
+            .locked()
+            .games
+            .iter()
+            .filter_map(|game| game.store.as_ref())
+            .any(|link| link.store == *store && &link.app_name == app_name);
+        if installed {
+            partial.remove(app_name);
+        } else {
+            let after = subfolders(self.install_dir);
+            let log = fs::read(self.log_path).unwrap_or_default();
+            let folder = logged_install_path(&String::from_utf8_lossy(&log));
+            note_partial(
+                &mut partial,
+                app_name,
+                folder.as_deref(),
+                &self.before,
+                &after,
+            );
+        }
+        let _ = write_private(&path, &serde_json::to_vec(&partial).unwrap_or_default());
+    }
+}
+
+/// An install that was cancelled or failed, with files left on the disk.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct StorePartialInstall {
+    pub store: StoreKind,
+    pub app_name: String,
+    /// The folder the files are in.
+    pub path: String,
+}
+
+#[tauri::command(async)]
+pub fn list_partial_installs(app: AppHandle) -> Vec<StorePartialInstall> {
+    let mut all = Vec::new();
+    for store in StoreKind::ALL {
+        let Ok(path) = partial_file(&app, store) else {
+            continue;
+        };
+        all.extend(
+            read_partial(&path)
+                .into_iter()
+                .filter(|(_, dir)| dir.is_dir())
+                .map(|(app_name, dir)| StorePartialInstall {
+                    store,
+                    app_name,
+                    path: dir.display().to_string(),
+                }),
+        );
+    }
+    all
+}
+
+/// Whether something of the library is in `dir`: a folder a game was added
+/// from meanwhile is that game's, and a prefix made in it holds saves.
+fn in_library(config: &AppConfig, dir: &Path) -> bool {
+    let dir = resolved(dir);
+    let games = config.games.iter().flat_map(|game| {
+        let install_path = game
+            .store
+            .as_ref()
+            .and_then(|link| link.install_path.as_ref());
+        std::iter::once(&game.exe_path).chain(install_path)
+    });
+    games
+        .chain(&known_prefixes(config))
+        .any(|path| resolved(path).starts_with(&dir))
+}
+
+/// Deletes what an unfinished install downloaded.
+#[tauri::command]
+pub async fn delete_partial_install(
+    app: AppHandle,
+    state: State<'_, ConfigState>,
+    store: StoreKind,
+    app_name: String,
+) -> Result<(), AppError> {
+    // Not while anything of the store installs, here or elsewhere.
+    let _lock = claim_store_install(&app, store, &app_name)?;
+    let file = partial_file(&app, store)?;
+    let mut partial = read_partial(&file);
+    let Some(dir) = partial.get(&app_name).cloned() else {
+        return Ok(());
+    };
+    let in_use = in_library(&state.locked(), &dir);
+    if in_use {
+        return Err(format!("{} belongs to something in the library", dir.display()).into());
+    }
+    if dir.is_dir() {
+        tokio::fs::remove_dir_all(&dir)
+            .await
+            .map_err(|e| format!("Could not delete {}: {e}", dir.display()))?;
+    }
+    if store == StoreKind::Gog {
+        let manifests = gog::manifests_dir(&store_dir(&app, store)?.join("gogdl"));
+        let _ = fs::remove_file(manifests.join(file_safe(&app_name)));
+    }
+    partial.remove(&app_name);
+    write_private(&file, &serde_json::to_vec(&partial).unwrap_or_default())?;
+    Ok(())
+}
+
+/// The free space where a folder is, or would be made; `None` if that can't
+/// be told.
+#[tauri::command(async)]
+pub fn free_disk_space(path: PathBuf) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    if !path.is_absolute() {
+        return None;
+    }
+    let existing = path.ancestors().find(|dir| dir.is_dir())?;
+    let path = std::ffi::CString::new(existing.as_os_str().as_bytes()).ok()?;
+    let mut stat = std::mem::MaybeUninit::<libc::statvfs>::uninit();
+    // Fills `stat` when it returns 0.
+    let stat = unsafe {
+        (libc::statvfs(path.as_ptr(), stat.as_mut_ptr()) == 0).then(|| stat.assume_init())
+    }?;
+    (stat.f_bavail as u64).checked_mul(stat.f_frsize as u64)
+}
+
 /// An install that failed, with the error the tool logged (or `fallback`)
 /// and the log to read the rest in.
 fn install_failed(store: StoreKind, log_path: &Path, fallback: String) -> AppError {
-    let log_text = fs::read_to_string(log_path).unwrap_or_default();
+    let log_text = fs::read(log_path).unwrap_or_default();
+    let log_text = String::from_utf8_lossy(&log_text);
+    if disk_full(&log_text) {
+        return AppError::StoreDiskFull {
+            path: log_path.display().to_string(),
+        };
+    }
     // Legendary and gogdl log `[cli] ERROR: …`, Nile `ERROR [CLI]: …`.
     let logged = match store {
         StoreKind::Epic | StoreKind::Gog => epic::error_message(&log_text),
@@ -1571,13 +2003,15 @@ fn install_failed(store: StoreKind, log_path: &Path, fallback: String) -> AppErr
 }
 
 /// Uninstalls a store game: its files through the store's tool, then the
-/// game from the library, as `remove_game` removes any other.
+/// game from the library, as `remove_game` removes any other. With
+/// `keep_files` it only leaves the library.
 #[tauri::command]
 pub async fn uninstall_store_game(
     app: AppHandle,
     state: State<'_, ConfigState>,
     launching: State<'_, LaunchingGames>,
     id: String,
+    keep_files: Option<bool>,
 ) -> Result<(), AppError> {
     let game_id = Uuid::parse_str(&id).map_err(|e| format!("Invalid game id: {e}"))?;
     let link = state
@@ -1588,9 +2022,17 @@ pub async fn uninstall_store_game(
         .ok_or_else(|| format!("No game with id {id}"))?
         .store
         .clone();
+    let link = link.filter(|_| keep_files != Some(true));
     let Some(link) = link else {
-        return remove_game(app.clone(), launching, id);
+        return tokio::task::block_in_place(|| remove_game(app.clone(), launching, id));
     };
+    // On a drive that isn't connected, the tools would forget the game and
+    // leave its files behind.
+    if let Some(dir) = link.install_path.as_ref().filter(|dir| !dir.is_dir()) {
+        return Err(AppError::StoreFilesMissing {
+            path: dir.display().to_string(),
+        });
+    }
     {
         // Not while it runs; released again before `remove_game` claims it.
         let Some(_guard) = launching.claim(game_id) else {
@@ -1630,10 +2072,15 @@ pub async fn uninstall_store_game(
                 // gogdl has no uninstall: the game's folder goes, once it's
                 // certain to be that game's (its info file is in it).
                 if let Some(dir) = &link.install_path {
-                    if gog::info_file(dir, &link.app_name).is_file() {
-                        fs::remove_dir_all(dir)
-                            .map_err(|e| format!("Could not delete {}: {e}", dir.display()))?;
+                    let info = gog::info_file(dir, &link.app_name);
+                    if !info.is_file() {
+                        return Err(AppError::StoreFilesMissing {
+                            path: info.display().to_string(),
+                        });
                     }
+                    let prefixes = known_prefixes(&state.locked());
+                    delete_game_dir(dir, &info, &prefixes)
+                        .map_err(|e| format!("Could not delete {}: {e}", dir.display()))?;
                 }
                 if let Ok(dir) = store_dir(&app, StoreKind::Gog) {
                     let manifests = gog::manifests_dir(&dir.join("gogdl"));
@@ -1664,6 +2111,45 @@ pub async fn uninstall_store_game(
     // Taken only now: deleting the files can take minutes, and the window
     // doesn't wait for the lock. The game leaves the config as it is now.
     tokio::task::block_in_place(|| remove_game(app.clone(), launching, id))
+}
+
+/// Every prefix of the list or of a game.
+fn known_prefixes(config: &AppConfig) -> Vec<PathBuf> {
+    let listed = config.prefixes.iter().map(|prefix| &prefix.path);
+    let used = config.games.iter().map(|game| &game.prefix_path);
+    listed.chain(used).cloned().collect()
+}
+
+/// Deletes a game's folder, the file that tells whose it is last: if
+/// something can't be deleted, uninstalling again still knows the folder.
+/// What has one of `prefixes` in it stays: an uninstall keeps prefixes.
+fn delete_game_dir(dir: &Path, info: &Path, prefixes: &[PathBuf]) -> std::io::Result<()> {
+    let prefixes: Vec<PathBuf> = prefixes.iter().map(|path| resolved(path)).collect();
+    if prefixes.contains(&resolved(dir)) {
+        return Err(std::io::Error::other("it's a prefix as well"));
+    }
+    let mut kept = false;
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path == info {
+            continue;
+        }
+        if entry.file_type()?.is_dir() {
+            let real = resolved(&path);
+            if prefixes.iter().any(|prefix| prefix.starts_with(&real)) {
+                kept = true;
+                continue;
+            }
+            fs::remove_dir_all(&path)?;
+        } else {
+            fs::remove_file(&path)?;
+        }
+    }
+    if kept {
+        return fs::remove_file(info);
+    }
+    fs::remove_dir_all(dir)
 }
 
 /// How a store game starts right now. Asks online first (an online game

@@ -915,7 +915,8 @@ pub fn end_games_on_sigterm(app: &AppHandle) {
             return;
         };
         terminate.recv().await;
-        end_all_games(&app).await;
+        let installs = stores::end_all_installs(&app);
+        futures_util::future::join(end_all_games(&app), installs).await;
         app.exit(0);
     });
 }

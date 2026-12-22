@@ -2,7 +2,7 @@
 <script lang="ts">
   import * as m from "#lib/paraglide/messages.js";
   import type { Compatibility, StoreGame } from "#lib/types.ts";
-  import { storeCoverUrl, storeName } from "#lib/stores/gameStores.ts";
+  import { storeCoverUrl, storeGameKey, storeName, storeQueue } from "#lib/stores/gameStores.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import GameFallbackIcon from "./GameFallbackIcon.svelte";
   import CompatBadges from "./CompatBadges.svelte";
@@ -35,6 +35,7 @@
 
   let coverSrc = $derived(storeCoverUrl(game));
   let installing = $derived(progress !== undefined);
+  let queued = $derived($storeQueue.includes(storeGameKey(game.store, game.app_name)));
 </script>
 
 <div class="wrap">
@@ -73,7 +74,7 @@
       >
         <div class="fill" style:width="{progress ?? 0}%"></div>
       </div>
-      <span class="percent">{m.storeGame_percent({ percent: Math.floor(progress ?? 0) })}</span>
+      <span class="percent">{queued ? m.storeGame_queued() : m.storeGame_percent({ percent: Math.floor(progress ?? 0) })}</span>
       <button type="button" onclick={onCancel}>{m.common_cancel()}</button>
     {:else}
       <button type="button" class="primary" onclick={onInstall}>{m.storeGame_install()}</button>

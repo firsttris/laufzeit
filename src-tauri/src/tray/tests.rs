@@ -32,13 +32,13 @@ fn kill_menu_ids_parse_only_valid_uuid_entries() {
 
 #[test]
 fn quit_dialog_copy_varies_by_count_and_locale() {
-    let (message_de, title_de, confirm_de, cancel_de) = quit_dialog_copy(1, Locale::De);
+    let (message_de, title_de, confirm_de, cancel_de) = quit_dialog_copy(1, 0, Locale::De);
     assert!(message_de.contains("Ein Spiel läuft noch oder wird gerade gestartet."));
     assert_eq!(title_de, "Laufzeit beenden?");
     assert_eq!(confirm_de, "Spiele und Laufzeit beenden");
     assert_eq!(cancel_de, "Abbrechen");
 
-    let (message_en, title_en, confirm_en, cancel_en) = quit_dialog_copy(3, Locale::En);
+    let (message_en, title_en, confirm_en, cancel_en) = quit_dialog_copy(3, 0, Locale::En);
     assert!(message_en.contains("3 games are still running or starting."));
     assert_eq!(title_en, "Quit Laufzeit?");
     assert_eq!(confirm_en, "Quit games and Laufzeit");
@@ -85,4 +85,13 @@ fn the_host_check_can_still_report_a_missing_host() {
     assert!(tray.get());
     tray.record_host_check(false);
     assert!(!tray.get());
+}
+
+#[test]
+fn the_quit_dialog_tells_about_installs() {
+    let (only_install, _, confirm, _) = quit_dialog_copy(0, 1, Locale::En);
+    assert!(only_install.contains("install is still running"));
+    assert_eq!(confirm, "Stop the install and quit");
+    let (both, _, _, _) = quit_dialog_copy(1, 1, Locale::En);
+    assert!(both.contains("game is still running") && both.contains("install is still running"));
 }

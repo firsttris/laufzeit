@@ -414,3 +414,20 @@ fn reads_the_post_install_steps() {
     );
     assert!(post_install(&serde_json::json!({"Main": {}})).is_empty());
 }
+
+#[test]
+fn an_expired_login_needs_a_new_one_but_no_connection_does_not() {
+    assert!(needs_login("Failed to refresh the token <Response [400]>"));
+    assert!(!needs_login(
+        "Failed to refresh the token HTTPSConnectionPool(host='api.amazon.com', port=443)"
+    ));
+    assert!(!needs_login("Failed to refresh the token <Response [503]>"));
+    // Asked too often, or too slowly: the login is still good.
+    assert!(!needs_login("Failed to refresh the token <Response [429]>"));
+    assert!(!needs_login("Failed to refresh the token <Response [408]>"));
+}
+
+#[test]
+fn names_the_folder_as_nile_does() {
+    assert_eq!(folder_name("Quest™: What / Now?"), "Quest What  Now");
+}

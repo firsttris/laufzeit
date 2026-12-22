@@ -518,6 +518,15 @@ pub async fn remove_from_steam(
     change_steam(shutdown_steam, || remove_shortcut(game.id, &user)).await
 }
 
+/// Removes the Steam entry of a game that just left the library. `None` when
+/// it had none.
+pub async fn forget_in_steam(game_id: Uuid) -> Option<Result<SteamChange, AppError>> {
+    let user = SteamUser::find().ok()?;
+    let mut file = read_shortcuts_file(&user.shortcuts_path).ok()?;
+    find_shortcut(binary_vdf::map_entry(&mut file, "shortcuts"), game_id)?;
+    Some(change_steam(false, || remove_shortcut(game_id, &user)).await)
+}
+
 /// The ids of the games that have an entry in Steam. Empty without Steam,
 /// or if its shortcuts can't be read.
 #[tauri::command(async)]

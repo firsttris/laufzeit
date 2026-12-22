@@ -1,6 +1,6 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { writable } from "svelte/store";
+import { get, writable } from "svelte/store";
 import { refreshGames } from "#lib/stores/games.ts";
 import { refreshPrefixes } from "#lib/stores/prefixes.ts";
 import type {
@@ -12,6 +12,7 @@ import type {
   StoreInstallOptions,
   StoreInstallProgressPayload,
   StoreKind,
+  StorePartialInstall,
 } from "#lib/types.ts";
 
 // Store accounts (Epic, for now) and their games — see `commands::stores`.
@@ -23,6 +24,12 @@ export const storeGames = writable<StoreGame[]>([]);
 
 /** A running install's progress (0–100), by `storeGameKey`. */
 export const storeInstalls = writable<Record<string, number>>({});
+
+/** The installs among `storeInstalls` waiting for another of their store, by `storeGameKey`. */
+export const storeQueue = writable<string[]>([]);
+
+/** What cancelled and failed installs left on the disk. */
+export const storePartials = writable<StorePartialInstall[]>([]);
 
 /** An install's failure, by `storeGameKey`, until it's dismissed or retried. */
 export const storeInstallErrors = writable<Record<string, unknown>>({});
@@ -134,16 +141,48 @@ export function dismissStoreInstallError(store: StoreKind, appName: string): voi
   setError(storeGameKey(store, appName), null);
 }
 
+// The stores' tools install one game at a time, so the others wait here for
+// their turn. `resolve(false)` takes one out again.
+const waiting: { store: StoreKind; key: string; resolve: (go: boolean) => void }[] = [];
+
+function busy(store: StoreKind): boolean {
+  return Object.keys(get(storeInstalls)).some((key) => key.startsWith(`${store}:`) && !waiting.some((w) => w.key === key));
+}
+
+function unqueue(index: number, go: boolean) {
+  const [next] = waiting.splice(index, 1);
+  storeQueue.set(waiting.map((w) => w.key));
+  next?.resolve(go);
+}
+
+function startNext(store: StoreKind) {
+  const index = waiting.findIndex((w) => w.store === store);
+  if (index >= 0 && !busy(store)) unqueue(index, true);
+}
+
 /**
- * Installs a store game. Resolves once it's in the library; shows its
+ * Installs a store game, after those of the same store that already do.
+ * Resolves once it's in the library; shows its
  * progress in `storeInstalls` meanwhile. A failure is kept in
  * `storeInstallErrors` for the card to show — except a cancel, which is no
  * failure.
  */
 export async function installStoreGame(store: StoreKind, appName: string, options: StoreInstallOptions): Promise<Game | null> {
   const key = storeGameKey(store, appName);
+  if (key in get(storeInstalls)) return null;
   setError(key, null);
-  setProgress(key, 0);
+  const wait = busy(store);
+  if (wait) {
+    const turn = new Promise<boolean>((resolve) => waiting.push({ store, key, resolve }));
+    storeQueue.set(waiting.map((w) => w.key));
+    setProgress(key, 0);
+    if (!(await turn)) {
+      setProgress(key, null);
+      return null;
+    }
+  } else {
+    setProgress(key, 0);
+  }
   try {
     const game = await invoke<Game>("install_store_game", { store, appName, options });
     return game;
@@ -152,13 +191,14 @@ export async function installStoreGame(store: StoreKind, appName: string, option
     return null;
   } finally {
     setProgress(key, null);
+    startNext(store);
     await refreshInstalled();
   }
 }
 
 /** The library's game first, then the store's: between the two answers the game is never in neither. */
 async function refreshInstalled(): Promise<void> {
-  await Promise.allSettled([refreshGames().finally(() => refreshStoreGames()), refreshPrefixes()]);
+  await Promise.allSettled([refreshGames().finally(() => refreshStoreGames()), refreshPrefixes(), refreshPartials()]);
 }
 
 function isCancelled(error: unknown): boolean {
@@ -166,12 +206,29 @@ function isCancelled(error: unknown): boolean {
 }
 
 export async function cancelStoreInstall(store: StoreKind, appName: string): Promise<void> {
-  await invoke("cancel_store_install", { store, appName });
+  const queued = waiting.findIndex((w) => w.key === storeGameKey(store, appName));
+  if (queued >= 0) unqueue(queued, false);
+  else await invoke("cancel_store_install", { store, appName });
 }
 
-/** Deletes a store game's files and removes it from the library. */
-export async function uninstallStoreGame(id: string): Promise<void> {
-  await invoke("uninstall_store_game", { id });
+export async function refreshPartials(): Promise<void> {
+  storePartials.set(await invoke<StorePartialInstall[]>("list_partial_installs"));
+}
+
+/** Deletes what an unfinished install downloaded. */
+export async function deletePartialInstall(partial: StorePartialInstall): Promise<void> {
+  await invoke("delete_partial_install", { store: partial.store, appName: partial.app_name });
+  setError(storeGameKey(partial.store, partial.app_name), null);
+  await refreshPartials();
+}
+
+export async function freeDiskSpace(path: string): Promise<number | null> {
+  return await invoke<number | null>("free_disk_space", { path });
+}
+
+/** Deletes a store game's files (unless they're to stay) and removes it from the library. */
+export async function uninstallStoreGame(id: string, keepFiles = false): Promise<void> {
+  await invoke("uninstall_store_game", { id, keepFiles });
   // The other way round than after an install, for the same reason.
   await Promise.allSettled([refreshStoreGames().finally(() => refreshGames())]);
 }
@@ -198,6 +255,7 @@ export function initStoreEvents(): Promise<UnlistenFn[]> | null {
   const finished = listen<StoreInstallFinishedPayload>("store-install-finished", (event) => {
     const { store, app_name } = event.payload;
     setProgress(storeGameKey(store, app_name), null);
+    startNext(store);
     refreshInstalled();
   });
   Promise.all([listener, finished])

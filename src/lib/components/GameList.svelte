@@ -279,8 +279,11 @@
       await refreshSteamGames();
       const restarted = result.restarted_steam ? m.gameList_steam_restartedSuffix() : "";
       if (action === "remove-game") {
-        await removeOrUninstall(game);
-        notify(m.gameList_steam_doneRemovedBoth({ name: game.name, restarted }), "done");
+        const removed = await removeOrUninstall(game);
+        notify(
+          removed ? m.gameList_steam_doneRemovedBoth({ name: game.name, restarted }) : m.gameList_steam_doneRemoved({ name: game.name, restarted }),
+          "done",
+        );
       } else if (action === "remove") {
         notify(m.gameList_steam_doneRemoved({ name: game.name, restarted }), "done");
       } else {
@@ -298,8 +301,29 @@
   }
 
   // A store game's files go with it: they belong to the store's install.
-  function removeOrUninstall(game: Game): Promise<void> {
-    return game.store ? uninstallStoreGame(game.id) : removeGame(game.id);
+  // False when they aren't there, which the user is asked about.
+  async function removeOrUninstall(game: Game): Promise<boolean> {
+    if (!game.store) {
+      await removeGame(game.id);
+      return true;
+    }
+    try {
+      await uninstallStoreGame(game.id);
+      return true;
+    } catch (e) {
+      if ((e as { code?: string } | null)?.code !== "store_files_missing") throw e;
+      filesMissing = { game, message: backendError(e) };
+      return false;
+    }
+  }
+
+  let filesMissing = $state<{ game: Game; message: string } | null>(null);
+
+  function removeWithoutFiles() {
+    const game = filesMissing?.game;
+    filesMissing = null;
+    if (!game) return;
+    uninstallStoreGame(game.id, true).catch((e) => notify(m.gameList_steam_removeFailed({ name: game.name, error: backendError(e) }), "error"));
   }
 
   function handleRemove(game: Game) {
@@ -551,6 +575,15 @@
     showingNotes = null;
     onEdit(game, "notes");
   }}
+/>
+
+<ConfirmDialog
+  open={filesMissing !== null}
+  title={m.gameList_filesMissing_title()}
+  message={m.gameList_filesMissing_message({ reason: filesMissing?.message ?? "" })}
+  confirmLabel={m.gameList_filesMissing_confirm()}
+  onConfirm={removeWithoutFiles}
+  onCancel={() => (filesMissing = null)}
 />
 
 <ConfirmDialog
