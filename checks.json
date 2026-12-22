@@ -1,0 +1,16 @@
+{
+  "fileSize": {
+    "include": ["src/**/*.{ts,svelte,css}", "scripts/**/*.{ts,mjs}", "src-tauri/src/**/*.rs"],
+    "exclude": ["**/*.test.*", "**/*.spec.*", "**/tests/**", "**/tests.rs", "**/*.d.ts", "**/paraglide/**", "**/bindings/**", "**/node_modules/**"]
+  },
+  "i18n": {
+    "include": ["src/**/*.{ts,svelte}"],
+    "exclude": ["**/paraglide/**", "**/bindings/**"],
+    "dynamicPrefixes": ["backendErrors_", "native_"]
+  },
+  "cycles": {
+    "modules": ["src/lib/*", "src/routes"],
+    "aliases": { "#lib/": "src/lib/" }
+  },
+  "let": {}
+}

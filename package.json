@@ -17,7 +17,8 @@
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "bun scripts/tauri.ts",
     "test": "bun run i18n && bun --bun vitest run",
-    "lint": "bun --bun biome check --error-on-warnings",
+    "lint": "bun --bun biome check --error-on-warnings && bun run checks",
+    "checks": "bun scripts/checks.ts",
     "format": "bun --bun biome format --write",
     "screenshots": "bash scripts/screenshots.sh"
   },

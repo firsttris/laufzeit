@@ -1,0 +1,34 @@
+# Files with more than 400 lines from before the check (checks file-size, firsttris/workflows).
+# They may grow; split them in a pull request of their own. `checks file-size --clean` removes the
+# ones that are gone or small again.
+scripts/screenshots-art.mjs
+scripts/screenshots-demo.mjs
+src-tauri/src/cli.rs
+src-tauri/src/cli/install.rs
+src-tauri/src/cli/library.rs
+src-tauri/src/cli/store.rs
+src-tauri/src/commands/backup.rs
+src-tauri/src/commands/game_info.rs
+src-tauri/src/commands/games.rs
+src-tauri/src/commands/graphics_layers.rs
+src-tauri/src/commands/library.rs
+src-tauri/src/commands/runner_downloads.rs
+src-tauri/src/commands/steam.rs
+src-tauri/src/commands/steamgriddb.rs
+src-tauri/src/commands/stores.rs
+src-tauri/src/commands/stores/amazon.rs
+src-tauri/src/commands/stores/gog.rs
+src-tauri/src/commands/updates.rs
+src-tauri/src/config.rs
+src-tauri/src/lib.rs
+src-tauri/src/models.rs
+src-tauri/src/primary_output/kwin.rs
+src/app.css
+src/lib/components/ArtworkPicker.svelte
+src/lib/components/GameCard.svelte
+src/lib/components/GameForm.svelte
+src/lib/components/GameList.svelte
+src/lib/components/GamePage.svelte
+src/lib/components/OverlayEditor.svelte
+src/lib/components/PrefixManager.svelte
+src/routes/+page.svelte

@@ -46,6 +46,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # The whole history, for the hints of `checks pr` against the base branch
+          fetch-depth: 0
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -87,8 +90,16 @@ jobs:
       - name: Frontend type and Svelte checks
         run: bun run check
 
-      - name: Frontend formatting and lints
+      # Biome, then the shared checks of firsttris/workflows (checks.json)
+      - name: Frontend formatting, lints and shared checks
         run: bun run lint
+
+      # Hints only, never fails: functions grown past 80 lines, code without docs, a fix without a test
+      - name: Hints on the pull request
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: bun run checks pr --base "$BASE"
 
       - name: Frontend tests
         run: bun run test
