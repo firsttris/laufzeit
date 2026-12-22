@@ -37,3 +37,11 @@ fn returns_the_first_matching_flag_value() {
 
     assert_eq!(find_run_arg(&args), Some("first".to_string()));
 }
+
+#[test]
+fn the_window_does_not_reopen_fullscreen_after_big_picture() {
+    use tauri_plugin_window_state::StateFlags;
+    let flags = crate::remembered_window_state();
+    assert!(!flags.contains(StateFlags::FULLSCREEN));
+    assert!(flags.contains(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED));
+}
