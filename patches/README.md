@@ -28,7 +28,7 @@ Once a Tauri release copies the two only when they exist:
 
 - delete this folder and `scripts/tauri.ts`;
 - in `package.json`, set the `tauri` script back to `tauri`;
-- in `.github/workflows/ci.yml` and `release.yml`, remove the cache step for the patched CLI.
+- in `.github/workflows/packages.yml`, remove the cache step for the patched CLI.
 
 `scripts/tauri.ts` stops with a pointer here when a patch no longer applies to a new CLI version,
 which is the usual sign that Tauri changed or fixed that code.

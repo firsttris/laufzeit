@@ -107,7 +107,8 @@ jobs:
       - name: Upload the release's files
         uses: actions/upload-artifact@v7
         with:
-          name: release-assets
+          # Not release-*: "Re-run all jobs" would download it again together with the new packages
+          name: signed-release
           path: release/*
 
   release:
@@ -115,6 +116,6 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     uses: firsttris/workflows/.github/workflows/github-release.yml@v1
     with:
-      release-artifact: release-assets
+      release-artifact: signed-release
     permissions:
       contents: write

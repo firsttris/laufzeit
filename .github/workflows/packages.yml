@@ -1,6 +1,6 @@
 name: Packages
 
-# Builds the Tauri bundles (AppImage, .deb, .rpm) and starts them once. Runs on pull requests that
+# Builds the Tauri bundles (AppImage, .deb, .rpm) and starts the first two once. Runs on pull requests that
 # touch what goes into them besides the code itself (ci.yml builds that), by hand, and from
 # release.yml, which publishes them. No secrets: they are signed in release.yml.
 on:

@@ -344,13 +344,14 @@ Releases are built by CI from a tag `vX.Y.Z`, with the shared workflows from
    `src-tauri/Cargo.toml` (and `Cargo.lock`), commits, tags, and starts `release.yml`.
 3. `release.yml` runs the checks and tests (skipped when `main`'s CI already passed for the code,
    since the release commit only changes versions), builds the AppImage, `.deb` and `.rpm` on
-   Ubuntu 24.04 (`packages.yml`, which also starts each once), signs them, and attaches them to a
-   GitHub release, with `latest.json` for the update button, `SHA256SUMS` and a
-   [build attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
+   Ubuntu 24.04 (`packages.yml`, which also starts the AppImage and the `.deb` once), signs them,
+   and attaches them to a GitHub release, with `latest.json` for the update button, `SHA256SUMS` and
+   a [build attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
    (`gh attestation verify <file> -R firsttris/laufzeit`).
 
 **Signing.** Laufzeit installs an update only if it's signed with the key whose public half is
-`PUBLIC_KEY` in `src-tauri/src/commands/updates.rs`, for exactly the version it's offered as. The
+`PUBLIC_KEY` in `src-tauri/src/commands/updates.rs`, for exactly the version and kind of
+package it's offered as (the file name counts, so sign the packages under their final names). The
 private half is made with `bun run tauri signer generate -w ~/.tauri/laufzeit.key` and lives in two
 repository secrets, which only the job that signs can read:
 
