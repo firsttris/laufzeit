@@ -1,14 +1,14 @@
-// Draws docs/hero.png (the README's picture, at twice its size) and docs/social-preview.png (the
-// preview when a link to the website is shared, 1280 × 640) from card.html, which lays the app's
-// own screenshots next to the name and the claim. Run after new screenshots (bun run screenshots):
+// Draws docs/social-preview.png (the preview when a link to the website is shared, 1280 × 640) from
+// card.html, which lays the app's own screenshots next to the name and the claim. Run after new
+// screenshots (bun run screenshots):
 //   bun scripts/hero/render.mjs
-import { chromium } from "playwright";
+import { chromium } from "@playwright/test";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const docs = join(here, "../../docs");
-const b = await chromium.launch();
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 const jobs = [
   [
     "social-preview.png",
@@ -21,7 +21,6 @@ const jobs = [
       brand: "30px",
       h1: "50px",
       p: "20px",
-      code: "15px",
       sw: "820px",
       st: "70px",
       bw: "480px",
@@ -29,30 +28,11 @@ const jobs = [
       br: "-20px",
     },
   ],
-  [
-    "hero.png",
-    1600,
-    800,
-    {
-      gap: "56px",
-      pad: "80px",
-      tw: "560px",
-      brand: "36px",
-      h1: "60px",
-      p: "23px",
-      code: "17px",
-      sw: "1000px",
-      st: "90px",
-      bw: "600px",
-      bt: "310px",
-      br: "-20px",
-    },
-  ],
 ];
 for (const [name, w, h, v] of jobs) {
   const p = await b.newPage({
     viewport: { width: w, height: h },
-    deviceScaleFactor: name === "hero.png" ? 2 : 1,
+    deviceScaleFactor: 1,
   });
   await p.goto(`file://${join(here, "card.html")}`);
   await p.evaluate(

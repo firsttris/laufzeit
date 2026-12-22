@@ -1,16 +1,21 @@
 // Takes the screenshots in docs/ from the demo library (scripts/screenshots-demo.mjs), in English.
 //   bun run screenshots (scripts/screenshots.sh builds the frontend and runs this script), or by hand:
-//   bun run build && bun scripts/screenshots.mjs [docs]
+//   bun run build && bun scripts/screenshots.mjs [docs] [--demo]
+// --demo also makes demo.webp, the README's moving picture (needs ffmpeg).
 // The frontend runs in a plain browser: a stand-in for Tauri's IPC answers its commands, and a small
 // server here serves build/ and the demo covers. CHROMIUM_PATH picks another Chromium.
 
-import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { chromium } from "@playwright/test";
-import { COVERS, coverSvg, demoData, installDemo, sceneSvg } from "./screenshots-demo.mjs";
+import { coverSvg, sceneSvg } from "./screenshots-art.mjs";
+import { COVERS, demoData, installDemo } from "./screenshots-demo.mjs";
 
-const OUT = process.argv[2] ?? "docs";
+const DEMO = process.argv.includes("--demo");
+const OUT = process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? "docs";
 const BUILD = "build";
 const TYPES = {
   ".html": "text/html",
@@ -30,13 +35,13 @@ const server = createServer(async (req, res) => {
   const scene = path.match(/^\/demo\/artwork\/scene-(.+)-(\d+)\.svg$/);
   if (scene) {
     res.writeHead(200, { "content-type": TYPES[".svg"] });
-    res.end(sceneSvg(COVERS[scene[1]], Number(scene[2])));
+    res.end(sceneSvg(scene[1], Number(scene[2])));
     return;
   }
   if (cover) {
     const known = COVERS[cover[1]];
     res.writeHead(known ? 200 : 404, { "content-type": TYPES[".svg"] });
-    res.end(known ? coverSvg(known) : "");
+    res.end(known ? coverSvg(cover[1], known) : "");
     return;
   }
   const file = join(BUILD, normalize(path).replace(/^(\.\.[/\\])+/, ""));
@@ -101,6 +106,51 @@ async function shot(name) {
   console.log("shot", name);
 }
 
+/** From the library to a game's page and through Big Picture, as demo.webp. */
+async function demo() {
+  const dir = await mkdtemp(join(tmpdir(), "laufzeit-demo-"));
+  const frames = [];
+  const frame = async (seconds) => {
+    await settle();
+    const file = join(dir, `${frames.length}.png`);
+    await page.screenshot({ path: file, animations: "disabled" });
+    frames.push(`file '${file}'\nduration ${seconds}`);
+  };
+  await page.goto(`${base}/`);
+  await page.locator(".cover-hit").first().waitFor();
+  await frame(1.8);
+  const game = page.getByRole("button", { name: "Show details of Starfall Odyssey" }).first();
+  await game.hover();
+  await frame(0.6);
+  await game.click();
+  await page.getByRole("heading", { name: "About the game" }).waitFor();
+  await frame(2);
+  await page.getByRole("heading", { name: "About the game" }).scrollIntoViewIfNeeded();
+  await frame(1.6);
+  await page.keyboard.press("Escape");
+  await nav("Statistics").click();
+  await page.getByText("Most played").waitFor();
+  await frame(1.8);
+  await nav("Big Picture").click();
+  await page.getByText("Cross a dying galaxy").waitFor();
+  await frame(1.6);
+  for (const key of ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowDown", "ArrowRight"]) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(500);
+    await frame(0.8);
+  }
+  await page.keyboard.press("Enter");
+  await page.getByRole("heading", { name: "Quick settings" }).waitFor();
+  await frame(2.2);
+  const list = join(dir, "frames.txt");
+  // ffmpeg ignores the last duration unless the picture is named once more.
+  await writeFile(list, `${frames.join("\n")}\n${frames.at(-1).split("\n")[0]}\n`);
+  const args = ["-f", "concat", "-safe", "0", "-i", list, "-vf", "scale=960:-1:flags=lanczos", "-fps_mode", "vfr"];
+  execFileSync("ffmpeg", ["-v", "error", "-y", ...args, "-c:v", "libwebp_anim", "-q:v", "82", "-loop", "0", `${OUT}/demo.webp`]);
+  await rm(dir, { recursive: true });
+  console.log("demo", frames.length, "pictures");
+}
+
 // A sidebar entry, by its label (Downloads has its count after it).
 const nav = (label) => page.locator("nav.sidebar").getByRole("button", { name: new RegExp(`^${label}\\b`) });
 
@@ -141,6 +191,7 @@ await shot("statistics");
 await nav("Big Picture").click();
 await page.getByText("Cross a dying galaxy").waitFor();
 await shot("big-picture");
+if (DEMO) await demo();
 
 await browser.close();
 server.close();

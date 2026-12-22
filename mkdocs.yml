@@ -4,8 +4,8 @@
 # Locally: pip install -r requirements-docs.txt && zensical serve
 site_name: Laufzeit
 site_description: >-
-  The agentic game launcher for Linux: let an AI agent add, fix and organize
-  your Windows games on Wine and Proton, or do it yourself in a few clicks.
+  A native game launcher for Linux: your Windows games on Wine and Proton,
+  next to those from Epic, GOG and Amazon, in one library.
   Prefix manager with Proton-GE downloads, umu-launcher, MangoHud, Gamescope
   and Steam integration.
 site_url: https://firsttris.github.io/laufzeit/
