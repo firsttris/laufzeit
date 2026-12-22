@@ -7,7 +7,9 @@ use std::time::{Duration, SystemTime};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
-use crate::commands::games::{log_stdio, prepare_prefix, steer_profile_to_steamuser};
+use crate::commands::games::{
+    is_win32_prefix, log_stdio, prepare_prefix, steer_profile_to_steamuser,
+};
 use crate::commands::github::read_token;
 use crate::commands::logs::{new_log_file, prefix_log_dir};
 use crate::commands::prefixes::known_prefix;
@@ -266,7 +268,10 @@ pub async fn install_winetricks_verbs(
                 message: e,
                 log_path: log_path.display().to_string(),
             })?;
-        direct_winetricks_command(&app, &runner, &prefix, &prefix_path, &verbs).await?
+        {
+            let script = ensure_winetricks_script(&app).await?;
+            direct_winetricks_command(&script, &runner, &prefix, &prefix_path, &verbs)?
+        }
     };
 
     let status = command
@@ -305,14 +310,14 @@ fn uses_umu_winetricks(runner: &Runner) -> bool {
 
 /// Runs our own downloaded winetricks script directly against the runner's
 /// wine binary — for a Wine runner, or a Proton build without protonfixes.
-async fn direct_winetricks_command(
-    app: &AppHandle,
+fn direct_winetricks_command(
+    script: &Path,
     runner: &Runner,
     prefix: &Path,
     prefix_path: &str,
     verbs: &[String],
 ) -> Result<tokio::process::Command, String> {
-    let wine = wine_binary(&runner.path, false)?;
+    let wine = wine_binary(&runner.path, is_win32_prefix(prefix))?;
     let wineserver = wineserver_binary(&runner.path)?;
     let wine_str = wine
         .to_str()
@@ -329,10 +334,8 @@ async fn direct_winetricks_command(
     // its own implicit `wine cmd /c echo init` if this is a fresh prefix.
     steer_profile_to_steamuser(prefix)?;
 
-    let script = ensure_winetricks_script(app).await?;
-
     let mut command = runner_command(
-        &script,
+        script,
         [
             ("WINEPREFIX", prefix_path),
             ("WINE", wine_str),
