@@ -1,5 +1,5 @@
 // The demo library for the screenshots (scripts/screenshots.mjs): made-up games, runners and
-// settings, the covers drawn for them, and a stand-in for Tauri's IPC that answers the frontend's
+// settings (their artwork is in screenshots-art.mjs), and a stand-in for Tauri's IPC that answers the frontend's
 // commands from this data. Nothing here reads the real library or config.
 
 const HOME = "/home/player";
@@ -11,33 +11,31 @@ const day = (date) => Math.floor(Date.parse(`${date}T12:00:00Z`) / 1000);
 
 const overrides = () => ({ performance: {}, graphics: {}, overlay: {}, proton: {}, fsr4_model: null });
 
-// name, runner, prefix folder, cover colors, store (if installed from one)
+// id, name, runner, store (if installed from one)
 const GAMES = [
-  ["starfall", "Starfall Odyssey", "GE-Proton10-4", ["#1b2a6b", "#e8743b"]],
-  ["ironvale", "Ironvale Chronicles", "GE-Proton10-4", ["#3a2418", "#c9a227"]],
-  ["neon-drift", "Neon Drift 2088", "GE-Proton9-27", ["#2b0b3f", "#ff2e88"]],
-  ["lantern", "The Lantern Keeper", "wine-10.12-staging-amd64", ["#0e2a2a", "#f5c26b"]],
-  ["hollow-tide", "Hollow Tide", "GE-Proton10-4", ["#06283d", "#47b5ff"]],
-  ["pixel-garden", "Pixel Garden", "wine-10.12-staging-amd64", ["#1f3d1a", "#9be564"]],
-  ["frostbound", "Frostbound Tactics", "GE-Proton9-27", ["#1c2b3a", "#cfe8ff"]],
-  ["moonlit", "Moonlit Caravan", "GE-Proton10-4", ["#251a3d", "#f0d58a"], ["epic", "Cardamom"]],
-  ["verdant", "Echoes of Verdant", "wine-10.12-staging-amd64", ["#123524", "#7fd1ae"], ["gog", "1427"]],
-  ["rustwood", "Rustwood Rally", "GE-Proton10-1", ["#3b1d0f", "#ff8c42"]],
+  ["starfall", "Starfall Odyssey", "GE-Proton10-4"],
+  ["ironvale", "Ironvale Chronicles", "GE-Proton10-4"],
+  ["neon-drift", "Neon Drift 2088", "GE-Proton9-27"],
+  ["lantern", "The Lantern Keeper", "wine-10.12-staging-amd64"],
+  ["hollow-tide", "Hollow Tide", "GE-Proton10-4"],
+  ["pixel-garden", "Pixel Garden", "wine-10.12-staging-amd64"],
+  ["frostbound", "Frostbound Tactics", "GE-Proton9-27"],
+  ["moonlit", "Moonlit Caravan", "GE-Proton10-4", ["epic", "Cardamom"]],
+  ["verdant", "Echoes of Verdant", "wine-10.12-staging-amd64", ["gog", "1427"]],
+  ["rustwood", "Rustwood Rally", "GE-Proton10-1"],
 ];
 
 // Store games not installed yet; the first two are downloading.
 const STORE_ONLY = [
-  ["epic", "Juniper", "Skyforge Arena", ["#14213d", "#fca311"]],
-  ["gog", "2093", "Quiet Harbor", ["#0b3c49", "#a2d6f9"]],
-  ["amazon", "amzn1.adg.product.demo", "Cinder Protocol", ["#2d0a0a", "#ff5a36"]],
+  ["epic", "Juniper", "Skyforge Arena"],
+  ["gog", "2093", "Quiet Harbor"],
+  ["amazon", "amzn1.adg.product.demo", "Cinder Protocol"],
 ];
 
-export const COVERS = Object.fromEntries([
-  ...GAMES.map(([id, name, , colors]) => [id, { name, colors }]),
-  ...STORE_ONLY.map(([store, app, name, colors]) => [`${store}-${app}`, { name, colors }]),
-]);
+// The names of all games, by the file name of their artwork.
+export const COVERS = Object.fromEntries([...GAMES.map(([id, name]) => [id, name]), ...STORE_ONLY.map(([store, app, name]) => [`${store}-${app}`, name])]);
 
-const games = GAMES.map(([id, name, runner, , store]) => {
+const games = GAMES.map(([id, name, runner, store]) => {
   const folder = name.replace(/[^A-Za-z0-9]+/g, "");
   return {
     id,
@@ -171,7 +169,63 @@ const compatibility = {
 // What a store would say about the first game, for its page.
 const about = (kind, text) => ({ kind, text });
 const pictures = [1, 2, 3, 4, 5].map((n) => `/demo/artwork/scene-starfall-${n}.svg`);
+// The others only appear in Big Picture and with their picture.
+const brief = (id, genres, summary) => ({
+  source: "Steam",
+  page_url: "https://store.steampowered.com/app/480",
+  summary,
+  about: [],
+  developers: [],
+  publishers: [],
+  genres,
+  release_date: null,
+  metacritic: null,
+  heroes: [`/demo/artwork/scene-${id}-0.svg`],
+  trailers: [],
+  screenshots: [1, 2, 3].map((n) => ({ thumb: `/demo/artwork/scene-${id}-${n}.svg`, full: `/demo/artwork/scene-${id}-${n}.svg` })),
+});
 const gameInfo = {
+  "Ironvale Chronicles": brief(
+    "ironvale",
+    ["RPG", "Strategy"],
+    "Hold the last castle of the vale. Every winter the walls get higher, and so do the numbers at the gate.",
+  ),
+  "Neon Drift 2088": brief(
+    "neon-drift",
+    ["Racing", "Arcade"],
+    "Race through a city that never switches its lights off. One more lap, one more rival, one more song.",
+  ),
+  "The Lantern Keeper": brief(
+    "lantern",
+    ["Adventure", "Puzzle"],
+    "Carry the only light through a forest that has forgotten the day. What it doesn't reach, moves.",
+  ),
+  "Hollow Tide": brief(
+    "hollow-tide",
+    ["Exploration", "Co-op"],
+    "Dive with up to three friends to the ruins below the shelf, and follow the whales that already know the way.",
+  ),
+  "Pixel Garden": brief("pixel-garden", ["Farming", "Casual"], "A small house, a big garden and all the time in the world."),
+  "Frostbound Tactics": brief(
+    "frostbound",
+    ["Turn-based", "Strategy"],
+    "Three heroes, one frozen board. Use the ice, the wind and the dark before the others do.",
+  ),
+  "Moonlit Caravan": brief(
+    "moonlit",
+    ["Adventure", "Trading"],
+    "Lead a caravan across the dunes by night. Trade stories for water and water for a better map.",
+  ),
+  "Echoes of Verdant": brief(
+    "verdant",
+    ["Puzzle", "Exploration"],
+    "The temple still answers, if you ask in the right order. A quiet puzzle adventure deep in the jungle.",
+  ),
+  "Rustwood Rally": brief(
+    "rustwood",
+    ["Racing", "Simulation"],
+    "Gravel, leaves and a co-driver who has never been wrong. Fifty stages through an endless autumn.",
+  ),
   "Starfall Odyssey": {
     source: "Steam",
     page_url: "https://store.steampowered.com/app/480",
@@ -474,87 +528,4 @@ export function installDemo(data) {
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = {
     unregisterListener: (_event, id) => callbacks.delete(id),
   };
-}
-
-const escapeXml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-/** Splits a title into lines of about `width` characters. */
-function lines(title, width) {
-  const out = [];
-  for (const word of title.split(" ")) {
-    const last = out.at(-1);
-    if (last && `${last} ${word}`.length <= width) out[out.length - 1] = `${last} ${word}`;
-    else out.push(word);
-  }
-  return out;
-}
-
-/** A 1920×1080 landscape for a game's page: its cover's colors, hills and sun, without a title. */
-export function sceneSvg({ name, colors: [dark, light] }, n) {
-  let seed = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7 + n * 977);
-  const rand = () => {
-    seed = (seed * 1103515245 + 12345) >>> 0;
-    return seed / 2 ** 32;
-  };
-  const stars = Array.from({ length: 90 }, () => {
-    const [x, y, r] = [rand() * 1920, rand() * 620, 0.8 + rand() * 2];
-    return `<circle cx="${x.toFixed()}" cy="${y.toFixed()}" r="${r.toFixed(1)}" fill="#fff" opacity="${(0.3 + rand() * 0.6).toFixed(2)}"/>`;
-  }).join("");
-  const sunX = 300 + rand() * 1300;
-  const sunY = 420 + rand() * 180;
-  const hills = [0, 1, 2, 3]
-    .map((i) => {
-      const y = 640 + i * 110;
-      const points = [0, 1, 2, 3, 4].map((k) => y - 40 - rand() * (190 - i * 30) + (k % 2) * 90);
-      const curve = points.map((py, k) => `S${k * 480 + 120} ${py.toFixed()} ${k * 480 + 240} ${(py + 20).toFixed()}`).join(" ");
-      return `<path d="M-240 ${y} ${curve} V1080 H-240 Z" fill="${dark}" opacity="${0.45 + i * 0.18}"/>`;
-    })
-    .join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
-<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark}"/><stop offset="0.75" stop-color="${light}"/></linearGradient>
-<radialGradient id="sun"><stop offset="0" stop-color="#fff" stop-opacity="0.9"/><stop offset="1" stop-color="${light}" stop-opacity="0"/></radialGradient></defs>
-<rect width="1920" height="1080" fill="url(#sky)"/>${stars}
-<circle cx="${sunX.toFixed()}" cy="${sunY.toFixed()}" r="360" fill="url(#sun)"/>
-<circle cx="${sunX.toFixed()}" cy="${sunY.toFixed()}" r="${(70 + rand() * 60).toFixed()}" fill="#fff" opacity="0.9"/>
-${hills}
-</svg>`;
-}
-
-/**
- * A 600×900 cover (SteamGridDB's grid size) for a made-up game: a gradient, a few hills and a sun
- * in its colors, and its title. The same name always gives the same picture.
- */
-export function coverSvg({ name, colors: [dark, light] }) {
-  let seed = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const rand = () => {
-    seed = (seed * 1103515245 + 12345) >>> 0;
-    return seed / 2 ** 32;
-  };
-  const sunX = 140 + Math.round(rand() * 320);
-  const sunY = 400 + Math.round(rand() * 80);
-  const hills = [0, 1, 2]
-    .map((i) => {
-      const base = 600 + i * 90;
-      const peak = base - 80 - Math.round(rand() * 120);
-      const mid = 100 + Math.round(rand() * 400);
-      return `<path d="M0 ${base} Q${mid} ${peak} 600 ${base - 30 + i * 20} V900 H0 Z" fill="${dark}" opacity="${0.55 + i * 0.2}"/>`;
-    })
-    .join("");
-  const titleLines = lines(name.toUpperCase(), 14);
-  const text = titleLines
-    .map(
-      (line, i) =>
-        `<text x="300" y="${270 + i * 58 - (titleLines.length - 1) * 29}" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-weight="700" font-size="48" letter-spacing="2" fill="#fff">${escapeXml(line)}</text>`,
-    )
-    .join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
-<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark}"/><stop offset="1" stop-color="${light}"/></linearGradient>
-<radialGradient id="sun"><stop offset="0" stop-color="#fff" stop-opacity="0.95"/><stop offset="1" stop-color="${light}" stop-opacity="0"/></radialGradient></defs>
-<rect width="600" height="900" fill="url(#sky)"/>
-<circle cx="${sunX}" cy="${sunY}" r="150" fill="url(#sun)"/>
-<circle cx="${sunX}" cy="${sunY}" r="60" fill="#fff" opacity="0.85"/>
-${hills}
-<rect width="600" height="900" fill="none" stroke="#000" stroke-opacity="0.25" stroke-width="8"/>
-<g style="paint-order: stroke" stroke="#000" stroke-opacity="0.35" stroke-width="6">${text}</g>
-</svg>`;
 }

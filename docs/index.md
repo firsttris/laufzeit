@@ -26,12 +26,12 @@ watch the window. Or do it all yourself in a few clicks.</p>
 
 [Get started](getting-started.md){ .md-button .md-button--primary } [Download](https://github.com/firsttris/laufzeit/releases/latest){ .md-button }
 
-<p class="showcase-note" markdown>Free and open source · AppImage, deb, rpm and Flatpak · [Every feature in detail](user-guide.md)</p>
+<p class="showcase-note" markdown>Free and open source · no account, no telemetry · AppImage, deb, rpm and Flatpak · [Every feature in detail](user-guide.md)</p>
 
 </div>
 
 <div class="showcase-shot showcase-shot--hero" markdown>
-![The library: covers, Continue playing, categories as chips, the ProtonDB rating on the cards](screenshot-library.png){ width="1280" height="800" }
+![Laufzeit in motion: the library, the page of a game with its description and pictures, the statistics, and Big Picture](demo.webp){ width="960" height="600" }
 </div>
 
 <div class="showcase-feature" markdown>
@@ -69,11 +69,11 @@ Agent: laufzeit runner download proton-ge
 <div markdown>
 <span class="showcase-kicker">Every game</span>
 
-## Its own prefix, its own settings
+## A page of its own
 
-Each game knows its runner, prefix, launch arguments and environment, how long you played it and
-whether it was tested. Before you install anything you see its ProtonDB rating and whether
-umu-protonfixes has fixes for it.
+What it's about, with pictures and trailers; how well it runs on ProtonDB, and whether
+umu-protonfixes has fixes for it; how long you played it. The runner, MangoHud, GameMode and Gamescope
+are switched right there, and every game keeps its own prefix and settings.
 
 [The game's page](user-guide.md#the-games-page)
 </div>

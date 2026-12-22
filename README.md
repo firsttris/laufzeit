@@ -2,14 +2,15 @@
 
 <h1>Hand your games to an agent. Then play.</h1>
 
-<img src="docs/hero.png" alt="Laufzeit: the library with covers, categories and ProtonDB ratings, next to the page of a game with its artwork and description" width="900">
+<img src="docs/demo.webp" alt="Laufzeit in motion: the library, the page of a game with its description and pictures, the statistics, and Big Picture with a controller" width="900">
 
 **The agentic game launcher for Linux: Windows games on Wine and Proton, set up by an AI agent or by you.**
 
-Your agent adds your games, picks Proton, fixes the ones that won't start, tests them and sorts your
-library, while you watch the window. Laufzeit manages the prefixes, downloads runners like Proton-GE,
-installs from Epic, GOG and Amazon, and sets up every game with MangoHud, Gamescope, GameMode and
-Steam artwork. Everything an agent does on the command line also works with a few clicks.
+Your library with covers, descriptions and trailers. Epic, GOG and Amazon next to your own games.
+Proton-GE in one click, MangoHud and Gamescope without a start script, and a Big Picture view for the
+couch. Everything the window does, an AI agent can do for you on the command line.
+
+**[⬇️ Download](https://github.com/firsttris/laufzeit/releases/latest)** &nbsp;·&nbsp; **[Tour in pictures](https://firsttris.github.io/laufzeit/)** &nbsp;·&nbsp; **[Getting started](https://firsttris.github.io/laufzeit/getting-started.html)**
 
 [![Release](https://img.shields.io/github/v/release/firsttris/laufzeit?logo=github&label=release)](https://github.com/firsttris/laufzeit/releases/latest)
 [![CI](https://github.com/firsttris/laufzeit/actions/workflows/ci.yml/badge.svg)](https://github.com/firsttris/laufzeit/actions/workflows/ci.yml)
@@ -19,16 +20,12 @@ Steam artwork. Everything an agent does on the command line also works with a fe
 ![Platform: Linux](https://img.shields.io/badge/Platform-Linux-1f2937?logo=linux&logoColor=white)
 
 [Why?](#why-laufzeit) •
-[Features](#features) •
-[Let an agent do it](#let-an-agent-do-it) •
 [Quick start](#quick-start) •
+[Screenshots](#screenshots) •
+[Let an agent do it](#let-an-agent-do-it) •
+[Features](#features) •
 [FAQ](#faq) •
-[Documentation](https://firsttris.github.io/laufzeit/) •
 [Development](#development)
-
-🖼️ **[Tour in pictures](https://firsttris.github.io/laufzeit/)**: library, game pages, stores, runners and the overlay
-
-🤖 **Let an agent set it up**: run `laufzeit skill install` once and hand your games to Claude Code or another coding agent, see [Let an agent do it](#let-an-agent-do-it)
 
 <sub>🇩🇪 Laufzeit startet Windows-Spiele unter Linux mit Wine und Proton, und ein KI-Agent wie Claude Code richtet sie für dich ein, repariert und testet sie. Die App gibt es auf Deutsch und Englisch.</sub>
 
@@ -49,6 +46,10 @@ Bazzite or SteamOS. If you know [Lutris](https://lutris.net/), [Bottles](https:/
 [Heroic](https://heroicgameslauncher.com/) or [PortProton](https://linux-gaming.ru/), Laufzeit covers
 the same ground with a focus on prefixes, and uses theirs as they are.
 
+- **A page for every game**: description, pictures and trailers, how well it runs on ProtonDB, your
+  play time, and the settings you change most
+- **From the couch**: [Big Picture](https://firsttris.github.io/laufzeit/user-guide.html#big-picture)
+  with large covers for a controller, which opens by itself in Game Mode
 - **Made for agents**: Claude Code or another agent adds, fixes, tests and sorts your games through
   the [command line](https://firsttris.github.io/laufzeit/cli.html), and the open window shows each change
 - **Proton the way Steam runs it**: umu-launcher in the Steam Linux Runtime, with
@@ -57,29 +58,63 @@ the same ground with a focus on prefixes, and uses theirs as they are.
   a prefix or a save game on its own
 - **Open source, no account**: GPL-3.0, no telemetry, downloads checksum-verified from their own releases
 
-## Features
+## Quick start
 
-In short per area; the details are on the linked page of the [documentation](https://firsttris.github.io/laufzeit/).
+Download a package from the [latest release](https://github.com/firsttris/laufzeit/releases/latest):
 
-| Area | What Laufzeit does |
-|---|---|
-| 🎮 [Library](https://firsttris.github.io/laufzeit/user-guide.html#the-library) | Grid and list with search, card size and sorting, *Continue playing*, installed and store games in their own sections, play time and [statistics](https://firsttris.github.io/laufzeit/user-guide.html#statistics), a page per game with description, pictures and quick settings, [Big Picture](https://firsttris.github.io/laufzeit/user-guide.html#big-picture) for a controller, launch arguments and environment variables |
-| 🗂️ [Organizing](https://firsttris.github.io/laufzeit/user-guide.html#favorites-categories-and-hidden-games) | Your own categories (*Kids*, *Co-op*, …), favorites and hidden games as chips above the library; a game can be in several categories |
-| 🩺 [Compatibility](https://firsttris.github.io/laufzeit/user-guide.html#the-games-page) | The [ProtonDB](https://www.protondb.com) rating and whether umu-protonfixes has fixes, on every card; test results (works, with issues, broken) with a note |
-| 📦 [Installers](https://firsttris.github.io/laufzeit/user-guide.html#installing-a-game-from-its-setup-program) | Setup files and disc images run in the prefix you choose, from the app, the command line or your file manager's *Open With*; the shortcut they create becomes the game |
-| 🛒 [Stores](https://firsttris.github.io/laufzeit/user-guide.html#stores-epic-games-gog-amazon) | Epic Games, GOG and Amazon Games in the library, installed with one click into a prefix of their own; a *Downloads* page with speed and time left; powered by [Legendary](https://github.com/Heroic-Games-Launcher/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) and [Nile](https://github.com/imLinguin/nile) |
-| 🍷 [Prefixes](https://firsttris.github.io/laufzeit/user-guide.html#prefixes) | Create new ones or import those of Steam, Lutris, Bottles and PortProton; listed by the games that use them, with filters for a few hundred; [winetricks](https://github.com/Winetricks/winetricks), `winecfg` and `regedit` from the app |
-| ⬇️ [Runners](https://firsttris.github.io/laufzeit/user-guide.html#runners) | Proton-GE, Proton-CachyOS and Wine (Kron4ek) from their GitHub releases, checksum-verified; any build in the runners folder shows up too |
-| 🚀 [Launching](https://firsttris.github.io/laufzeit/configuration.html#what-a-launch-sets-up) | Proton through umu-launcher in the Steam Linux Runtime with the UMU ID looked up; Wine with DXVK, VKD3D-Proton and wine-mono set up by itself |
-| 🎛️ [Tuning](https://firsttris.github.io/laufzeit/user-guide.html#game-settings) | [MangoHud](https://github.com/flightlessmango/MangoHud) with presets and a live preview, [Gamescope](https://github.com/ValveSoftware/gamescope), [GameMode](https://github.com/FeralInteractive/gamemode), [vkBasalt](https://github.com/DadSchoorse/vkBasalt), frame generation with [MAKO](https://github.com/eugeniosegala/MAKO), power profiles and every `PROTON_*` switch; set once for all games, changed per game |
-| 🖼️ [Artwork and Steam](https://firsttris.github.io/laufzeit/user-guide.html#artwork) | Covers, icons, heroes and logos from [SteamGridDB](https://www.steamgriddb.com/); any game as a non-Steam game in Steam, artwork included, for Big Picture and Game Mode |
-| ⌨️ [Command line](https://firsttris.github.io/laufzeit/cli.html) | Everything the window does as `laufzeit game …`, `prefix …`, `runner …`, `store …`, `category …`, with `--json` for scripts and agents; an open window shows the changes right away |
-| 💾 [Backup](https://firsttris.github.io/laufzeit/user-guide.html#backup-and-restore) | The library, every setting, categories, play times and artwork in one file; a backup before every restore, and automatically every few days if you like |
+| Package | For | Install |
+|---|---|---|
+| `.AppImage` | Any distribution | `chmod +x laufzeit_*.AppImage && ./laufzeit_*.AppImage` |
+| `.deb` | Debian, Ubuntu, Linux Mint, Pop!_OS | `sudo apt install ./laufzeit_*_amd64.deb` |
+| `.rpm` | Fedora, openSUSE, Nobara | `sudo dnf install ./laufzeit-*.x86_64.rpm` |
+| `.flatpak` | Any distribution with Flatpak, including Bazzite and SteamOS | `flatpak install --user ./laufzeit_*_x86_64.flatpak` |
 
-Also: [desktop and app menu shortcuts](https://firsttris.github.io/laufzeit/user-guide.html#shortcuts),
-a [tray icon](https://firsttris.github.io/laufzeit/user-guide.html#the-tray-icon) with the running games and a way to stop a hung one,
-the [logs](https://firsttris.github.io/laufzeit/user-guide.html#logs) of the last 10 runs per game and prefix,
-a `vm.max_map_count` check, and the app in [English and German](https://firsttris.github.io/laufzeit/user-guide.html#language).
+Laufzeit tells you when there is a new version and installs it at the click of a button (the Flatpak
+leads you to the download).
+
+Choose the way that suits you:
+
+- **In the window:** download a runner under **Runners**, then **Add game**, choose the game's `.exe` and
+  press **Play**. The [getting started guide](https://firsttris.github.io/laufzeit/getting-started.html)
+  walks through the first game.
+- **From a setup file or a disc:** open the installer with *Install Laufzeit* from your file manager's
+  *Open With* menu, or run `laufzeit game install ~/Downloads/setup.exe --prefix ~/Games/prefixes/game`.
+- **From your stores:** connect Epic Games, GOG or Amazon under **Stores** and install with one click.
+- **From an agent:** run `laufzeit skill install` once, start Claude Code on your desktop and say:
+  *"Add all games under `/mnt/games/` to Laufzeit and check whether each one starts."*
+
+You need Linux on x86_64 with a Vulkan driver (Mesa or NVIDIA) and the 32-bit graphics libraries
+your distribution packages for Steam. Laufzeit downloads umu-launcher, runners, DXVK, VKD3D-Proton,
+wine-mono and winetricks itself when they're first needed; MangoHud, GameMode, Gamescope and vkBasalt
+are optional.
+
+> [!IMPORTANT]
+> Save games live inside each game's prefix (`drive_c/users/…`). Removing a game or a prefix from
+> Laufzeit never deletes them, but deleting the prefix folder does: copy the saves first. Before
+> larger changes to your library, run `laufzeit backup create`
+> ([Backup and restore](https://firsttris.github.io/laufzeit/user-guide.html#backup-and-restore)).
+
+## Screenshots
+
+<table>
+  <tr>
+    <td colspan="2"><a href="docs/screenshot-library.png?raw=true"><img src="docs/screenshot-library.png" alt="The library with covers, Continue playing, categories as chips, and the ProtonDB rating on the cards"></a><br><sub><b>Library</b>: covers, categories and the compatibility of every game at a glance</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/screenshot-game.png?raw=true"><img src="docs/screenshot-game.png" alt="The page of a game: artwork, description, pictures, developer and genres, play time and how well it runs"></a><br><sub><b>The game's page</b>: description, trailers, pictures, play time and compatibility</sub></td>
+    <td width="50%"><a href="docs/screenshot-big-picture.png?raw=true"><img src="docs/screenshot-big-picture.png" alt="Big Picture: large covers in rows, with the picture and the description of the chosen game above them"></a><br><sub><b>Big Picture</b>: for a controller, the TV and the Steam Deck</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/screenshot-downloads.png?raw=true"><img src="docs/screenshot-downloads.png" alt="Downloads: two store games installing with their progress"></a><br><sub><b>Downloads</b>: store games installing</sub></td>
+    <td width="50%"><a href="docs/screenshot-runner-downloads.png?raw=true"><img src="docs/screenshot-runner-downloads.png" alt="Download runner: Proton-GE versions with date and size, Wine and Proton-CachyOS as tabs"></a><br><sub><b>Runners</b>: Proton-GE, Proton-CachyOS and Wine in one click</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/screenshot-settings.png?raw=true"><img src="docs/screenshot-settings.png" alt="The overlay settings: MangoHud presets, a live preview, position, colors and the values to show"></a><br><sub><b>Overlay</b>: MangoHud with presets and a live preview</sub></td>
+    <td width="50%"><a href="docs/screenshot-statistics.png?raw=true"><img src="docs/screenshot-statistics.png" alt="Statistics: play time in total and per day, and the games played most"></a><br><sub><b>Statistics</b>: how much you played, and what</sub></td>
+  </tr>
+</table>
+
+<sub>The games in these pictures are made up, artwork included (`bun run screenshots`). Your library shows the real covers, descriptions and trailers.</sub>
 
 ## Let an agent do it
 
@@ -135,27 +170,29 @@ sequenceDiagram
 Store logins stay with you: you sign in in the browser and hand the agent what the page shows. More in
 [Working with an AI agent](https://firsttris.github.io/laufzeit/cli.html#working-with-an-ai-agent).
 
-## Screenshots
+## Features
 
-<table>
-  <tr>
-    <td colspan="2"><a href="docs/screenshot-library.png?raw=true"><img src="docs/screenshot-library.png" alt="The library with covers, Continue playing, categories as chips, and the ProtonDB rating on the cards"></a><br><sub><b>Library</b>: covers, categories and the compatibility of every game at a glance</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><a href="docs/screenshot-game.png?raw=true"><img src="docs/screenshot-game.png" alt="The page of a game: artwork, description, pictures, developer and genres, play time and how well it runs"></a><br><sub><b>The game's page</b>: description, pictures, play time and compatibility</sub></td>
-    <td width="50%"><a href="docs/screenshot-runner-downloads.png?raw=true"><img src="docs/screenshot-runner-downloads.png" alt="Download runner: Proton-GE versions with date and size, Wine and Proton-CachyOS as tabs"></a><br><sub><b>Runners</b>: Proton-GE, Proton-CachyOS and Wine in one click</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><a href="docs/screenshot-downloads.png?raw=true"><img src="docs/screenshot-downloads.png" alt="Downloads: two store games installing with their progress"></a><br><sub><b>Downloads</b>: store games installing</sub></td>
-    <td width="50%"><a href="docs/screenshot-settings.png?raw=true"><img src="docs/screenshot-settings.png" alt="The overlay settings: MangoHud presets, a live preview, position, colors and the values to show"></a><br><sub><b>Overlay</b>: MangoHud with presets and a live preview</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><a href="docs/screenshot-big-picture.png?raw=true"><img src="docs/screenshot-big-picture.png" alt="Big Picture: large covers in rows, with the picture and the description of the chosen game above them"></a><br><sub><b>Big Picture</b>: for a controller, the TV and the Steam Deck</sub></td>
-    <td width="50%"><a href="docs/screenshot-statistics.png?raw=true"><img src="docs/screenshot-statistics.png" alt="Statistics: play time in total and per day, and the games played most"></a><br><sub><b>Statistics</b>: how much you played, and what</sub></td>
-  </tr>
-</table>
+In short per area; the details are on the linked page of the [documentation](https://firsttris.github.io/laufzeit/).
 
-<sub>With a made-up library (`bun run screenshots`).</sub>
+| Area | What Laufzeit does |
+|---|---|
+| 🎮 [Library](https://firsttris.github.io/laufzeit/user-guide.html#the-library) | Grid and list with search, card size and sorting, *Continue playing*, installed and store games in their own sections, play time and [statistics](https://firsttris.github.io/laufzeit/user-guide.html#statistics), a page per game with description, pictures and quick settings, [Big Picture](https://firsttris.github.io/laufzeit/user-guide.html#big-picture) for a controller, launch arguments and environment variables |
+| 🗂️ [Organizing](https://firsttris.github.io/laufzeit/user-guide.html#favorites-categories-and-hidden-games) | Your own categories (*Kids*, *Co-op*, …), favorites and hidden games as chips above the library; a game can be in several categories |
+| 🩺 [Compatibility](https://firsttris.github.io/laufzeit/user-guide.html#the-games-page) | The [ProtonDB](https://www.protondb.com) rating and whether umu-protonfixes has fixes, on every card; test results (works, with issues, broken) with a note |
+| 📦 [Installers](https://firsttris.github.io/laufzeit/user-guide.html#installing-a-game-from-its-setup-program) | Setup files and disc images run in the prefix you choose, from the app, the command line or your file manager's *Open With*; the shortcut they create becomes the game |
+| 🛒 [Stores](https://firsttris.github.io/laufzeit/user-guide.html#stores-epic-games-gog-amazon) | Epic Games, GOG and Amazon Games in the library, installed with one click into a prefix of their own; a *Downloads* page with speed and time left; powered by [Legendary](https://github.com/Heroic-Games-Launcher/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) and [Nile](https://github.com/imLinguin/nile) |
+| 🍷 [Prefixes](https://firsttris.github.io/laufzeit/user-guide.html#prefixes) | Create new ones or import those of Steam, Lutris, Bottles and PortProton; listed by the games that use them, with filters for a few hundred; [winetricks](https://github.com/Winetricks/winetricks), `winecfg` and `regedit` from the app |
+| ⬇️ [Runners](https://firsttris.github.io/laufzeit/user-guide.html#runners) | Proton-GE, Proton-CachyOS and Wine (Kron4ek) from their GitHub releases, checksum-verified; any build in the runners folder shows up too |
+| 🚀 [Launching](https://firsttris.github.io/laufzeit/configuration.html#what-a-launch-sets-up) | Proton through umu-launcher in the Steam Linux Runtime with the UMU ID looked up; Wine with DXVK, VKD3D-Proton and wine-mono set up by itself |
+| 🎛️ [Tuning](https://firsttris.github.io/laufzeit/user-guide.html#game-settings) | [MangoHud](https://github.com/flightlessmango/MangoHud) with presets and a live preview, [Gamescope](https://github.com/ValveSoftware/gamescope), [GameMode](https://github.com/FeralInteractive/gamemode), [vkBasalt](https://github.com/DadSchoorse/vkBasalt), frame generation with [MAKO](https://github.com/eugeniosegala/MAKO), power profiles and every `PROTON_*` switch; set once for all games, changed per game |
+| 🖼️ [Artwork and Steam](https://firsttris.github.io/laufzeit/user-guide.html#artwork) | Covers, icons, heroes and logos from [SteamGridDB](https://www.steamgriddb.com/); any game as a non-Steam game in Steam, artwork included, for Big Picture and Game Mode |
+| ⌨️ [Command line](https://firsttris.github.io/laufzeit/cli.html) | Everything the window does as `laufzeit game …`, `prefix …`, `runner …`, `store …`, `category …`, with `--json` for scripts and agents; an open window shows the changes right away |
+| 💾 [Backup](https://firsttris.github.io/laufzeit/user-guide.html#backup-and-restore) | The library, every setting, categories, play times and artwork in one file; a backup before every restore, and automatically every few days if you like |
+
+Also: [desktop and app menu shortcuts](https://firsttris.github.io/laufzeit/user-guide.html#shortcuts),
+a [tray icon](https://firsttris.github.io/laufzeit/user-guide.html#the-tray-icon) with the running games and a way to stop a hung one,
+the [logs](https://firsttris.github.io/laufzeit/user-guide.html#logs) of the last 10 runs per game and prefix,
+a `vm.max_map_count` check, and the app in [English and German](https://firsttris.github.io/laufzeit/user-guide.html#language).
 
 ## Laufzeit and the alternatives
 
@@ -168,42 +205,6 @@ All of them are good launchers; Laufzeit's focus is prefixes, and an agent that 
 | **Heroic** | Launcher for Epic, GOG and Amazon | Laufzeit uses the same tools (Legendary, gogdl, Nile) for these stores, next to your own games, discs and installers |
 | **Bottles** | Wine environments ("bottles") for apps and games | Its bottles can be imported as prefixes; Laufzeit adds Proton through umu, store games and a library |
 | **PortProton** | Proton-based launcher | Its prefixes can be imported |
-
-## Quick start
-
-Download a package from the [latest release](https://github.com/firsttris/laufzeit/releases/latest):
-
-| Package | For | Install |
-|---|---|---|
-| `.AppImage` | Any distribution | `chmod +x laufzeit_*.AppImage && ./laufzeit_*.AppImage` |
-| `.deb` | Debian, Ubuntu, Linux Mint, Pop!_OS | `sudo apt install ./laufzeit_*_amd64.deb` |
-| `.rpm` | Fedora, openSUSE, Nobara | `sudo dnf install ./laufzeit-*.x86_64.rpm` |
-| `.flatpak` | Any distribution with Flatpak, including Bazzite and SteamOS | `flatpak install --user ./laufzeit_*_x86_64.flatpak` |
-
-Laufzeit tells you when there is a new version and installs it at the click of a button (the Flatpak
-leads you to the download).
-
-Choose the way that suits you:
-
-- **In the window:** download a runner under **Runners**, then **Add game**, choose the game's `.exe` and
-  press **Play**. The [getting started guide](https://firsttris.github.io/laufzeit/getting-started.html)
-  walks through the first game.
-- **From a setup file or a disc:** open the installer with *Install Laufzeit* from your file manager's
-  *Open With* menu, or run `laufzeit game install ~/Downloads/setup.exe --prefix ~/Games/prefixes/game`.
-- **From your stores:** connect Epic Games, GOG or Amazon under **Stores** and install with one click.
-- **From an agent:** run `laufzeit skill install` once, start Claude Code on your desktop and say:
-  *"Add all games under `/mnt/games/` to Laufzeit and check whether each one starts."*
-
-You need Linux on x86_64 with a Vulkan driver (Mesa or NVIDIA) and the 32-bit graphics libraries
-your distribution packages for Steam. Laufzeit downloads umu-launcher, runners, DXVK, VKD3D-Proton,
-wine-mono and winetricks itself when they're first needed; MangoHud, GameMode, Gamescope and vkBasalt
-are optional.
-
-> [!IMPORTANT]
-> Save games live inside each game's prefix (`drive_c/users/…`). Removing a game or a prefix from
-> Laufzeit never deletes them, but deleting the prefix folder does: copy the saves first. Before
-> larger changes to your library, run `laufzeit backup create`
-> ([Backup and restore](https://firsttris.github.io/laufzeit/user-guide.html#backup-and-restore)).
 
 ## FAQ
 
@@ -241,8 +242,10 @@ restore undoes, and store logins stay with you in the browser.
 <details>
 <summary><b>Does it work on the Steam Deck or Bazzite?</b></summary>
 
-Yes, as Flatpak or AppImage in Desktop Mode. Add your games to Steam through Laufzeit to play them in
-Game Mode.
+It is made for them, as Flatpak or AppImage: install it in Desktop Mode, then add your games to Steam
+through Laufzeit, or add Laufzeit itself as a non-Steam game. In Game Mode it opens in
+[Big Picture](https://firsttris.github.io/laufzeit/user-guide.html#big-picture). That view is new, and
+[reports from real devices](https://github.com/firsttris/laufzeit/issues) are very welcome.
 </details>
 
 <details>

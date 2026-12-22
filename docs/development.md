@@ -241,18 +241,19 @@ The pictures in `docs/screenshot-*.png` (README, the Flatpak's metainfo) are tak
 `bun run screenshots`: it builds the frontend and runs `scripts/screenshots.mjs`, which serves
 `build/` and opens it in a headless Chromium with [Playwright](https://playwright.dev/). There is no
 Rust backend: a stand-in for Tauri's IPC (`scripts/screenshots-demo.mjs`) answers every command
-from a made-up library with drawn covers, so the pictures never show anyone's real games. A
-command without an answer is logged and fails the run; add its demo data there.
+from a made-up library, and `scripts/screenshots-art.mjs` draws the games' covers and pictures. Real
+covers belong to their publishers, so they don't appear in the pictures. A command without an answer is logged and fails the run; add its demo data there.
 
 The first run needs Playwright's browser: `bunx playwright install --only-shell chromium`. After a
 change to the look, run *Actions → Screenshots → Run workflow*: it takes the pictures in the
 official Playwright image, so fonts and rendering are the same every time, and commits the ones
 that changed.
 
-The README's picture (`docs/hero.png`) and the preview shown when a link to the website is shared
-(`docs/social-preview.png`) lay these screenshots next to the app's name and claim. After new
-screenshots, draw them again with `bun scripts/hero/render.mjs` (`scripts/hero/card.html` is the
-layout).
+The README's and the website's moving picture (`docs/demo.webp`) comes from the same script:
+`bun run build && bun scripts/screenshots.mjs docs --demo`, which needs `ffmpeg`. The preview shown when a
+link to the website is shared (`docs/social-preview.png`) lays the screenshots next to the app's name
+and claim. After new screenshots, draw it again with `bun scripts/hero/render.mjs`
+(`scripts/hero/card.html` is the layout).
 
 ### Icon
 
