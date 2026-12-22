@@ -32,7 +32,7 @@ use crate::commands::steamgriddb::{
 };
 use crate::commands::stores;
 use crate::commands::umu::{ensure_umu, runtime_present};
-use crate::config::{save_config, ConfigState};
+use crate::config::{edit_config, ConfigState};
 use crate::env::{self, Env};
 use crate::game_control::{request_stop, serve as serve_game_name};
 use crate::host_env::{flatpak_id, host_command, host_data_home, host_std_command, is_flatpak};
@@ -909,11 +909,7 @@ fn umu_fields(id: Option<String>, store: Option<String>) -> (Option<String>, Opt
 }
 
 #[tauri::command(async)]
-pub fn add_game(
-    app: AppHandle,
-    state: State<ConfigState>,
-    game: GameInput,
-) -> Result<Game, AppError> {
+pub fn add_game(app: AppHandle, game: GameInput) -> Result<Game, AppError> {
     // Checked here too, so a typo shows up when saving rather than as a
     // failed launch.
     split_launch_args(&game.launch_args)?;
@@ -943,13 +939,13 @@ pub fn add_game(
         store: None,
     };
 
-    let mut config = state.locked();
-    config.games.push(new_game.clone());
-    config
-        .library
-        .record_added(&game_key(&new_game), now_secs());
-    save_config(&app, &config)?;
-    Ok(new_game)
+    edit_config(&app, |config| {
+        config.games.push(new_game.clone());
+        config
+            .library
+            .record_added(&game_key(&new_game), now_secs());
+        Ok(new_game)
+    })
 }
 
 #[tauri::command(async)]
@@ -978,26 +974,24 @@ pub fn update_game(
     let icon = needs_icon
         .then(|| save_exe_icon(&app, game_id, extract_icon_png(&game.exe_path).as_deref()));
 
-    let mut config = state.locked();
-    let index = find(&config.games)?;
-    let existing = &mut config.games[index];
+    edit_config(&app, |config| {
+        let index = find(&config.games)?;
+        let existing = &mut config.games[index];
 
-    if let Some(icon) = icon {
-        existing.icon = icon;
-    }
-    existing.name = game.name;
-    existing.exe_path = game.exe_path;
-    existing.prefix_path = game.prefix_path;
-    existing.runner_id = game.runner_id;
-    existing.env_vars = game.env_vars;
-    existing.launch_args = game.launch_args;
-    existing.notes = game.notes;
-    (existing.umu_id, existing.umu_store) = umu_fields(game.umu_id, game.umu_store);
-    existing.overrides = game.overrides;
-    let updated = existing.clone();
-
-    save_config(&app, &config)?;
-    Ok(updated)
+        if let Some(icon) = icon {
+            existing.icon = icon;
+        }
+        existing.name = game.name;
+        existing.exe_path = game.exe_path;
+        existing.prefix_path = game.prefix_path;
+        existing.runner_id = game.runner_id;
+        existing.env_vars = game.env_vars;
+        existing.launch_args = game.launch_args;
+        existing.notes = game.notes;
+        (existing.umu_id, existing.umu_store) = umu_fields(game.umu_id, game.umu_store);
+        existing.overrides = game.overrides;
+        Ok(existing.clone())
+    })
 }
 
 /// Removes a game from the library along with everything Laufzeit made for
@@ -1012,7 +1006,6 @@ pub fn update_game(
 #[tauri::command(async)]
 pub fn remove_game(
     app: AppHandle,
-    state: State<ConfigState>,
     launching: State<LaunchingGames>,
     id: String,
 ) -> Result<(), AppError> {
@@ -1020,17 +1013,15 @@ pub fn remove_game(
     let Some(_guard) = launching.claim(game_id) else {
         return Err(AppError::GameRunning);
     };
-    let mut config = state.locked();
-
-    let Some(game) = config.games.iter().find(|g| g.id == game_id) else {
-        return Err(format!("No game with id {id}").into());
-    };
-    let game = game.clone();
-    config.library.game_removed(&game);
-
-    config.games.retain(|g| g.id != game_id);
-    save_config(&app, &config)?;
-    drop(config);
+    edit_config(&app, |config| {
+        let Some(game) = config.games.iter().find(|g| g.id == game_id) else {
+            return Err(format!("No game with id {id}").into());
+        };
+        let game = game.clone();
+        config.library.game_removed(&game);
+        config.games.retain(|g| g.id != game_id);
+        Ok(())
+    })?;
 
     let legacy_shortcut_icon = app
         .path()

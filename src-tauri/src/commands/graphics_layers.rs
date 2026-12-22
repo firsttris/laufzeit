@@ -9,7 +9,7 @@ use crate::commands::github::read_token;
 use crate::commands::runner_downloads::{
     extraction_dir, move_extracted_dir, replace_dir, with_optional_auth,
 };
-use crate::config::{save_config, ConfigState};
+use crate::config::{edit_config, ConfigState};
 use crate::error::AppError;
 use crate::lock::LockExt;
 
@@ -315,15 +315,15 @@ pub async fn set_directx_layer_version(
     if read_version(&cache.join(layer.dir)).as_deref() != Some(release.tag_name.as_str()) {
         install_layer(&cache, layer, release, token.as_deref()).await?;
     }
-    let picked = {
-        let mut config = state.locked();
-        match version {
-            Some(version) => config.layer_versions.insert(layer.dir.to_string(), version),
-            None => config.layer_versions.remove(layer.dir),
-        };
-        save_config(&app, &config)?;
-        config.layer_versions.clone()
-    };
+    let picked = tokio::task::block_in_place(|| {
+        edit_config(&app, |config| {
+            match version {
+                Some(version) => config.layer_versions.insert(layer.dir.to_string(), version),
+                None => config.layer_versions.remove(layer.dir),
+            };
+            Ok(config.layer_versions.clone())
+        })
+    })?;
     Ok(layer_statuses(&cache, &picked))
 }
 

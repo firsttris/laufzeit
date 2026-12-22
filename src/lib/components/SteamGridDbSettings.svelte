@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { steamGridDbConfig, refreshSteamGridDbConfig, saveSteamGridDbConfig } from "#lib/stores/steamgriddb.ts";
   import type { SteamGridDbConfig } from "#lib/types.ts";
+  import { guardUnsaved } from "#lib/unsaved.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
   const FALLBACK: SteamGridDbConfig = { api_key: "" };
@@ -23,6 +24,8 @@
       initialized = true;
     }
   });
+
+  guardUnsaved(() => initialized && (config.api_key?.trim() ?? "") !== ($steamGridDbConfig?.api_key ?? ""));
 
   async function handleSave() {
     saving = true;

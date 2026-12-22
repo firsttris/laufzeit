@@ -5,6 +5,7 @@
   import SettingsPanel from "#lib/components/SettingsPanel.svelte";
   import { graphicsConfig, refreshGraphicsConfig, saveGraphicsConfig } from "#lib/stores/graphics.ts";
   import type { GraphicsConfig } from "#lib/types.ts";
+  import { guardUnsaved, sameSettings } from "#lib/unsaved.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
   let draft = $state<GraphicsConfig | null>(null);
@@ -26,6 +27,8 @@
       };
     }
   });
+
+  guardUnsaved(() => draft !== null && !sameSettings(draft, $graphicsConfig));
 
   async function handleSave() {
     if (!draft) return;

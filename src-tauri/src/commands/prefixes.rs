@@ -7,7 +7,7 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::commands::games::LaunchingGames;
-use crate::config::{save_config, AppConfig, ConfigState};
+use crate::config::{edit_config, AppConfig, ConfigState};
 use crate::lock::LockExt;
 use crate::models::PrefixInfo;
 
@@ -53,44 +53,39 @@ pub(crate) fn known_prefix(config: &AppConfig, path: &str) -> Result<PathBuf, St
 /// which for a Proton compat data folder is its `pfx/` (see
 /// `effective_prefix_path`).
 #[tauri::command(async)]
-pub fn add_prefix(
-    app: AppHandle,
-    state: State<ConfigState>,
-    path: String,
-) -> Result<PathBuf, AppError> {
+pub fn add_prefix(app: AppHandle, path: String) -> Result<PathBuf, AppError> {
     let prefix_path = effective_prefix_path(Path::new(&path));
 
-    let mut config = state.locked();
+    edit_config(&app, |config| {
+        if config.prefixes.iter().any(|p| p.path == prefix_path) {
+            return Err(AppError::PrefixAlreadyExists {
+                path: prefix_path.display().to_string(),
+            });
+        }
 
-    if config.prefixes.iter().any(|p| p.path == prefix_path) {
-        return Err(AppError::PrefixAlreadyExists {
-            path: prefix_path.display().to_string(),
+        if prefix_path.exists() {
+            if !prefix_path.is_dir() {
+                return Err(AppError::PathNotADirectory { path: path.clone() });
+            }
+            let has_contents = fs::read_dir(&prefix_path)
+                .map_err(|e| format!("Could not read {path}: {e}"))?
+                .next()
+                .is_some();
+            // A Proton "compat data" folder was already swapped for its `pfx/`.
+            let looks_like_prefix = prefix_path.join("drive_c").is_dir();
+            if has_contents && !looks_like_prefix {
+                return Err(AppError::PrefixDirNotEmpty { path: path.clone() });
+            }
+        } else {
+            fs::create_dir_all(&prefix_path)
+                .map_err(|e| format!("Could not create prefix directory: {e}"))?;
+        }
+
+        config.prefixes.push(PrefixInfo {
+            path: prefix_path.clone(),
         });
-    }
-
-    if prefix_path.exists() {
-        if !prefix_path.is_dir() {
-            return Err(AppError::PathNotADirectory { path: path.clone() });
-        }
-        let has_contents = fs::read_dir(&prefix_path)
-            .map_err(|e| format!("Could not read {path}: {e}"))?
-            .next()
-            .is_some();
-        // A Proton "compat data" folder was already swapped for its `pfx/`.
-        let looks_like_prefix = prefix_path.join("drive_c").is_dir();
-        if has_contents && !looks_like_prefix {
-            return Err(AppError::PrefixDirNotEmpty { path: path.clone() });
-        }
-    } else {
-        fs::create_dir_all(&prefix_path)
-            .map_err(|e| format!("Could not create prefix directory: {e}"))?;
-    }
-
-    config.prefixes.push(PrefixInfo {
-        path: prefix_path.clone(),
-    });
-    save_config(&app, &config)?;
-    Ok(prefix_path)
+        Ok(prefix_path)
+    })
 }
 
 /// Removes a prefix from the app only; its folder on disk is left exactly as
@@ -124,9 +119,12 @@ pub async fn delete_prefix(
         }
     }
 
-    let mut config = state.locked();
-    config.prefixes.retain(|p| p.path != prefix_path);
-    save_config(&app, &config).map_err(AppError::from)
+    tokio::task::block_in_place(|| {
+        edit_config(&app, |config| {
+            config.prefixes.retain(|p| p.path != prefix_path);
+            Ok(())
+        })
+    })
 }
 
 /// The prefixes in the list, straight from the config: no disk access, so

@@ -200,3 +200,16 @@ fn a_store_games_prerequisites_are_marked_installed_in_the_given_config() {
     // An unknown game changes nothing.
     mark_installed(&mut config, uuid::Uuid::new_v4());
 }
+
+#[test]
+fn the_stores_folder_is_closed_to_other_users() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = crate::test_util::TestDir::new("stores-mode");
+    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    let new = dir.join("data/stores");
+    make_private_dir(&new);
+    assert_eq!(mode(&new), 0o700);
+    fs::set_permissions(&new, fs::Permissions::from_mode(0o755)).unwrap();
+    make_private_dir(&new);
+    assert_eq!(mode(&new), 0o700);
+}

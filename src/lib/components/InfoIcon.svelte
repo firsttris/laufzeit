@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as m from "#lib/paraglide/messages.js";
+  import { openLayer } from "#lib/layers.ts";
 
   let { text }: { text: string } = $props();
 
@@ -21,13 +22,29 @@
     }
   }
 
+  // Escape closes just this, not the dialog it's in as well.
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") open = false;
+    if (e.key === "Tab") open = false;
+    if (e.key !== "Escape") return;
+    e.stopImmediatePropagation();
+    open = false;
   }
-</script>
 
-<!-- Only listening while open: a settings page has dozens of these. -->
-<svelte:window onclick={open ? handleWindowClick : undefined} onkeydown={open ? handleKeydown : undefined} />
+  // Only listening while open: a settings page has dozens of these. On top
+  // of the dialog, so that one leaves Escape alone even when it hears it
+  // first.
+  $effect(() => {
+    if (!open) return;
+    const layer = openLayer();
+    window.addEventListener("click", handleWindowClick);
+    window.addEventListener("keydown", handleKeydown);
+    return () => {
+      layer.close();
+      window.removeEventListener("click", handleWindowClick);
+      window.removeEventListener("keydown", handleKeydown);
+    };
+  });
+</script>
 
 <span class="info-wrap" bind:this={root}>
   <button type="button" class="info-icon" class:active={open} onclick={toggle} aria-expanded={open} aria-label={m.common_moreInfo()}>ⓘ</button>

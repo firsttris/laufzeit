@@ -208,9 +208,8 @@ fn rewrite_config_file(path: &Path, pairs: &[(PathBuf, PathBuf)]) -> Result<(), 
     }
     let text = serde_json::to_string_pretty(&value)
         .map_err(|e| format!("Could not serialize config: {e}"))?;
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, text).map_err(|e| format!("Could not write {}: {e}", tmp.display()))?;
-    fs::rename(&tmp, path).map_err(|e| format!("Could not write {}: {e}", path.display()))
+    crate::config::write_private_file(path, text.as_bytes())
+        .map_err(|e| format!("Could not write {}: {e}", path.display()))
 }
 
 /// Replaces Prefixr's agent skill (`~/.claude/skills/prefixr`), which tells

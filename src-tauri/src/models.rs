@@ -6,6 +6,18 @@ use uuid::Uuid;
 
 use crate::error::AppError;
 
+/// For a setting that names one of a fixed set: a value this version doesn't
+/// know, from a newer one, counts as not set. Otherwise it would make the
+/// whole config unreadable, and Laufzeit refuse to start.
+fn known_or_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned + Default,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).unwrap_or_default())
+}
+
 /// The kind of compatibility layer a runner provides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -372,7 +384,7 @@ pub struct GameOverrides {
     #[serde(default)]
     pub proton: BTreeMap<String, bool>,
     /// See `ProtonConfig::fsr4_model`.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known_or_default")]
     pub fsr4_model: Option<Fsr4Model>,
 }
 
@@ -534,7 +546,7 @@ pub struct GraphicsConfig {
     pub mako: MakoSettings,
     /// Which monitor games start on. Global only, as it's about the desk,
     /// not the game.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known_or_default")]
     pub launch_monitor: LaunchMonitor,
 }
 
@@ -573,7 +585,7 @@ pub struct GamescopeSettings {
     #[serde(default)]
     pub output_height: Option<u32>,
     /// How the picture is scaled; `None` leaves gamescope's default.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known_or_default")]
     pub filter: Option<GamescopeFilter>,
     /// For FSR and NIS, from 0 (soft) to 20 (sharpest) — the other way round
     /// than gamescope's own option. `None` leaves gamescope's default.
@@ -609,6 +621,7 @@ pub struct MakoSettings {
     pub enabled: bool,
     /// Frames shown per frame the game renders, 2 to 5.
     pub multiplier: u8,
+    #[serde(deserialize_with = "known_or_default")]
     pub mode: MakoMode,
 }
 
@@ -623,11 +636,12 @@ impl Default for MakoSettings {
 }
 
 /// MAKO FG's quality modes, by the names MAKO gives them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "kebab-case")]
 pub enum MakoMode {
     Quality,
+    #[default]
     Balanced,
     Performance,
     ExtraPerformance,
@@ -748,7 +762,7 @@ pub struct ProtonConfig {
     /// takes a name, and it's read by the libraries Proton ships rather than
     /// by its script, so there's no telling which runner knows it; one that
     /// doesn't ignores it.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known_or_default")]
     pub fsr4_model: Fsr4Model,
 }
 

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use tauri::{AppHandle, Manager, State};
 
-use crate::config::{save_config, ConfigState};
+use crate::config::{edit_config, ConfigState};
 use crate::lock::LockExt;
 use crate::models::{MangoHudConfig, MangoHudLayout};
 
@@ -121,13 +121,12 @@ pub fn get_mangohud_config(state: State<ConfigState>) -> Result<MangoHudConfig, 
 #[tauri::command(async)]
 pub fn save_mangohud_config(
     app: AppHandle,
-    state: State<ConfigState>,
     config: MangoHudConfig,
 ) -> Result<MangoHudConfig, AppError> {
-    let mut app_config = state.locked();
-    app_config.mangohud = config;
-    save_config(&app, &app_config)?;
-    Ok(app_config.mangohud.clone())
+    edit_config(&app, |app_config| {
+        app_config.mangohud = config;
+        Ok(app_config.mangohud.clone())
+    })
 }
 
 #[cfg(test)]

@@ -7,6 +7,7 @@
   import { performanceConfig, refreshPerformanceConfig, savePerformanceConfig } from "#lib/stores/performance.ts";
   import { maxMapCountStatus, refreshMaxMapCountStatus, fixMaxMapCount } from "#lib/stores/system.ts";
   import type { PerformanceConfig } from "#lib/types.ts";
+  import { guardUnsaved, sameSettings } from "#lib/unsaved.ts";
   import { backendError, getLocale } from "#lib/i18n/index.svelte.ts";
 
   let draft = $state<PerformanceConfig | null>(null);
@@ -36,6 +37,8 @@
       fixingMapCount = false;
     }
   }
+
+  guardUnsaved(() => draft !== null && !sameSettings(draft, $performanceConfig));
 
   async function handleSave() {
     if (!draft) return;

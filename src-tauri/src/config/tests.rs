@@ -128,3 +128,82 @@ fn leaves_current_shape_alone() {
     migrate(&mut value);
     assert_eq!(value, before);
 }
+
+#[test]
+fn a_process_holding_the_config_lock_gets_it_again() {
+    let dir = TestDir::new("config-lock-shared");
+    let path = dir.join("config.json.lock");
+    let held = Mutex::new(Weak::new());
+    let first = lock_shared(&held, &path).unwrap();
+    let second = lock_shared(&held, &path).unwrap();
+    let other = fs::OpenOptions::new().write(true).open(&path).unwrap();
+    drop(first);
+    assert!(other.try_lock().is_err());
+    drop(second);
+    assert!(other.try_lock().is_ok());
+}
+
+#[test]
+fn the_config_is_only_readable_by_its_owner() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = TestDir::new("config-mode");
+    let path = dir.join("config.json");
+    fs::create_dir_all(dir.join("")).unwrap();
+    let readable = fs::Permissions::from_mode(0o644);
+    for file in [&path, &dir.join("config.json.tmp")] {
+        fs::write(file, "old").unwrap();
+        fs::set_permissions(file, readable.clone()).unwrap();
+    }
+    write_private_file(&path, b"new").unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), "new");
+    assert_eq!(
+        fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+}
+
+#[test]
+fn the_config_from_before_a_new_version_is_kept_once() {
+    let dir = TestDir::new("config-before");
+    let path = dir.join("config.json");
+    // Nothing to keep on the very first start.
+    fs::create_dir_all(dir.join("")).unwrap();
+    keep_copy_before(&path, "1");
+    assert!(!dir.join("config.json.before-1").exists());
+
+    fs::write(&path, "first").unwrap();
+    keep_copy_before(&path, "1");
+    fs::write(&path, "second").unwrap();
+    keep_copy_before(&path, "1");
+    assert_eq!(
+        fs::read_to_string(dir.join("config.json.before-1")).unwrap(),
+        "first"
+    );
+
+    for version in ["2", "3", "4", "5"] {
+        std::thread::sleep(Duration::from_millis(15));
+        keep_copy_before(&path, version);
+    }
+    let kept = |v: &str| dir.join(format!("config.json.before-{v}")).exists();
+    assert!(kept("5") && kept("4") && kept("3"));
+    assert!(!kept("2") && !kept("1"));
+}
+
+#[test]
+fn values_a_newer_version_added_dont_make_the_config_unreadable() {
+    let config: AppConfig = serde_json::from_value(json!({
+        "runners_dir": "/r",
+        "graphics": {
+            "gamescope": { "enabled": true, "width": 1280, "filter": "hologram" },
+            "vkbasalt": { "enabled": false },
+            "mako": { "enabled": true, "multiplier": 3, "mode": "ultra" },
+            "launch_monitor": "third"
+        },
+        "proton": { "options": {}, "fsr4_model": "fp4" }
+    }))
+    .unwrap();
+    assert_eq!(config.graphics.gamescope.filter, None);
+    assert_eq!(config.graphics.gamescope.width, Some(1280));
+    assert_eq!(config.graphics.mako.multiplier, 3);
+    assert_eq!(config.graphics.mako.mode, crate::models::MakoMode::Balanced);
+}

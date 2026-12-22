@@ -9,7 +9,7 @@ use tauri::AppHandle;
 
 use super::{absolute, table, Out};
 use crate::commands::backup::{
-    automatic_backups, backup_info, create, file_name, restore, BackupInfo, BackupReason, Locations,
+    create, file_name, restorable_backups, restore, BackupInfo, BackupReason,
 };
 use crate::error::AppError;
 
@@ -34,15 +34,6 @@ pub(super) enum BackupCommand {
 /// itself, around the moment it writes.
 pub(super) fn changes_config(_command: &BackupCommand) -> bool {
     false
-}
-
-/// The automatic backups `backup list` shows, newest first: the ones it can
-/// read. Numbers count these, so they always match the list.
-pub(crate) fn readable_backups(backups_dir: &std::path::Path) -> Vec<BackupInfo> {
-    automatic_backups(backups_dir)
-        .iter()
-        .filter_map(|path| backup_info(path).ok())
-        .collect()
 }
 
 /// The backup `query` names: a number from `backup list` (1 is the newest),
@@ -84,7 +75,6 @@ pub(super) async fn backup_command(
     out: Out,
     command: BackupCommand,
 ) -> Result<(), AppError> {
-    let locations = Locations::of(app)?;
     match command {
         BackupCommand::Create { path, with_secrets } => {
             let path = match path {
@@ -98,7 +88,7 @@ pub(super) async fn backup_command(
             out.print(&info, || format!("Backed up to {}", info.path))
         }
         BackupCommand::List => {
-            let backups = readable_backups(&locations.backups_dir);
+            let backups = restorable_backups(app)?;
             out.print(&backups, || {
                 if backups.is_empty() {
                     return "No automatic backups yet".to_string();
@@ -119,7 +109,7 @@ pub(super) async fn backup_command(
             })
         }
         BackupCommand::Restore { backup } => {
-            let listed: Vec<PathBuf> = readable_backups(&locations.backups_dir)
+            let listed: Vec<PathBuf> = restorable_backups(app)?
                 .into_iter()
                 .map(|b| PathBuf::from(b.path))
                 .collect();

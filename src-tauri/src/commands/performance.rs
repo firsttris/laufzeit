@@ -5,7 +5,7 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::commands::games::command_on_path;
-use crate::config::{save_config, ConfigState};
+use crate::config::{edit_config, ConfigState};
 use crate::lock::LockExt;
 use crate::models::PerformanceConfig;
 
@@ -18,13 +18,12 @@ pub fn get_performance_config(state: State<ConfigState>) -> Result<PerformanceCo
 #[tauri::command(async)]
 pub fn save_performance_config(
     app: AppHandle,
-    state: State<ConfigState>,
     config: PerformanceConfig,
 ) -> Result<PerformanceConfig, AppError> {
-    let mut app_config = state.locked();
-    app_config.performance = config;
-    save_config(&app, &app_config)?;
-    Ok(app_config.performance.clone())
+    edit_config(&app, |app_config| {
+        app_config.performance = config;
+        Ok(app_config.performance.clone())
+    })
 }
 
 /// The value Steam's own client applies system-wide since ~2023, which the

@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 use uuid::Uuid;
 
-use crate::config::{save_config, update_config, AppConfig, ConfigState};
+use crate::config::{edit_config, update_config, AppConfig, ConfigState};
 use crate::error::AppError;
 use crate::lock::LockExt;
 use crate::models::{Game, StoreKind};
@@ -308,15 +308,12 @@ pub fn record_play_session(app: &AppHandle, key: &str, played: Duration) {
 
 fn change(
     app: &AppHandle,
-    state: &State<ConfigState>,
     edit: impl FnOnce(&mut LibraryConfig) -> Result<(), String>,
 ) -> Result<LibraryConfig, AppError> {
-    let mut config = state.locked();
-    let mut library = config.library.clone();
-    edit(&mut library)?;
-    config.library = library;
-    save_config(app, &config)?;
-    Ok(config.library.clone())
+    edit_config(app, |config| {
+        edit(&mut config.library)?;
+        Ok(config.library.clone())
+    })
 }
 
 /// A copy of the library's organization as it is in `config`.
@@ -332,57 +329,40 @@ pub fn get_library(state: State<ConfigState>) -> LibraryConfig {
 #[tauri::command(async)]
 pub fn set_favorite(
     app: AppHandle,
-    state: State<ConfigState>,
     key: String,
     favorite: bool,
 ) -> Result<LibraryConfig, AppError> {
-    change(&app, &state, |library| {
+    change(&app, |library| {
         library.set_favorite(&key, favorite);
         Ok(())
     })
 }
 
 #[tauri::command(async)]
-pub fn set_hidden(
-    app: AppHandle,
-    state: State<ConfigState>,
-    key: String,
-    hidden: bool,
-) -> Result<LibraryConfig, AppError> {
-    change(&app, &state, |library| {
+pub fn set_hidden(app: AppHandle, key: String, hidden: bool) -> Result<LibraryConfig, AppError> {
+    change(&app, |library| {
         library.set_hidden(&key, hidden);
         Ok(())
     })
 }
 
 #[tauri::command(async)]
-pub fn create_category(
-    app: AppHandle,
-    state: State<ConfigState>,
-    name: String,
-) -> Result<LibraryConfig, AppError> {
-    change(&app, &state, |library| {
-        library.create_category(&name).map(|_| ())
-    })
+pub fn create_category(app: AppHandle, name: String) -> Result<LibraryConfig, AppError> {
+    change(&app, |library| library.create_category(&name).map(|_| ()))
 }
 
 #[tauri::command(async)]
 pub fn rename_category(
     app: AppHandle,
-    state: State<ConfigState>,
     id: String,
     name: String,
 ) -> Result<LibraryConfig, AppError> {
-    change(&app, &state, |library| library.rename_category(&id, &name))
+    change(&app, |library| library.rename_category(&id, &name))
 }
 
 #[tauri::command(async)]
-pub fn delete_category(
-    app: AppHandle,
-    state: State<ConfigState>,
-    id: String,
-) -> Result<LibraryConfig, AppError> {
-    change(&app, &state, |library| library.delete_category(&id))
+pub fn delete_category(app: AppHandle, id: String) -> Result<LibraryConfig, AppError> {
+    change(&app, |library| library.delete_category(&id))
 }
 
 /// Records how a library game ran when tested, or (`status` left out) takes
@@ -402,7 +382,7 @@ pub fn set_test_status(
         .find(|g| g.id.to_string() == game_id)
         .cloned()
         .ok_or_else(|| format!("No game with id {game_id}"))?;
-    change(&app, &state, |library| {
+    change(&app, |library| {
         library.set_tested(&game, status, &note, now_secs());
         Ok(())
     })
@@ -414,14 +394,11 @@ pub fn set_test_status(
 #[tauri::command(async)]
 pub fn set_in_category(
     app: AppHandle,
-    state: State<ConfigState>,
     id: String,
     key: String,
     member: bool,
 ) -> Result<LibraryConfig, AppError> {
-    change(&app, &state, |library| {
-        library.set_in_category(&id, &[key], member)
-    })
+    change(&app, |library| library.set_in_category(&id, &[key], member))
 }
 
 #[cfg(test)]
