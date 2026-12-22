@@ -193,9 +193,11 @@ pub fn register_outcome(logged_in: bool, stderr: &str) -> RegisterOutcome {
     }
 }
 
-/// Whether Nile failed for want of a login (`library sync` without one).
+/// Whether Nile failed for want of a login: without one, or with one Amazon
+/// no longer accepts (`Failed to refresh the token <Response [400]>`; without
+/// a connection it's an exception's text instead).
 pub fn needs_login(message: &str) -> bool {
-    message.contains("not logged in")
+    message.contains("not logged in") || message.contains("refresh the token <Response [4")
 }
 
 /// The logged-in account's name from Nile's `current_user.json`

@@ -28,6 +28,7 @@
     storeCoverUrl,
     storeInstallErrors,
     storeInstalls,
+    storeQueue,
     storeName,
   } from "#lib/stores/gameStores.ts";
   import { getGameCover } from "#lib/stores/steamgriddb.ts";
@@ -93,6 +94,7 @@
   let source = $derived(game?.store ? storeName(game.store.store) : storeGame ? storeName(storeGame.store) : null);
 
   let progress = $derived($storeInstalls[key]);
+  let queued = $derived($storeQueue.includes(key));
   let installError = $derived($storeInstallErrors[key]);
 
   // The page of another game starts over.
@@ -259,8 +261,10 @@
           {:else if storeGame && progress !== undefined}
             <div class="installing">
               <div class="progress-row">
-                <span>{m.storeGame_installing()}</span>
-                <span>{m.storeGame_percent({ percent: Math.floor(progress) })}</span>
+                <span>{queued ? m.storeGame_queued() : m.storeGame_installing()}</span>
+                {#if !queued}
+                  <span>{m.storeGame_percent({ percent: Math.floor(progress) })}</span>
+                {/if}
               </div>
               <div
                 class="progress"

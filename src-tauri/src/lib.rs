@@ -68,9 +68,10 @@ use commands::steamgriddb::{
     set_game_cover, set_game_icon,
 };
 use commands::stores::{
-    cancel_store_install, connect_store, disconnect_store, get_store_install_defaults,
-    install_store_game, list_store_accounts, list_store_games, list_store_installs,
-    login_store_in_app, open_store_login, sync_store_library, uninstall_store_game, StoreInstalls,
+    cancel_store_install, connect_store, delete_partial_install, disconnect_store, free_disk_space,
+    get_store_install_defaults, install_store_game, list_partial_installs, list_store_accounts,
+    list_store_games, list_store_installs, login_store_in_app, open_store_login,
+    sync_store_library, uninstall_store_game, StoreInstalls,
 };
 use commands::trailer::get_trailer_sound;
 use commands::umu::{get_umu_status, install_umu, latest_umu_version};
@@ -385,7 +386,9 @@ pub fn run() {
             if app.state::<TrayAvailable>().get() {
                 hide_main_window(app);
                 rebuild_tray_menu(app);
-            } else if !app.state::<LaunchingGames>().ids().is_empty() {
+            } else if !app.state::<LaunchingGames>().ids().is_empty()
+                || app.state::<StoreInstalls>().count() > 0
+            {
                 let _ = window.minimize();
             } else {
                 app.exit(0);
@@ -472,6 +475,9 @@ pub fn run() {
             install_store_game,
             list_store_installs,
             cancel_store_install,
+            list_partial_installs,
+            delete_partial_install,
+            free_disk_space,
             uninstall_store_game,
             create_backup,
             list_backups,

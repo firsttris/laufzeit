@@ -273,6 +273,7 @@ export function demoData(version) {
         { store: "epic", app_name: "Juniper", percent: 63 },
         { store: "gog", app_name: "2093", percent: 18 },
       ],
+      list_partial_installs: [],
       list_store_accounts: [
         account("epic", true, "player", 3, "legendary", "0.20.39"),
         account("gog", true, "player", 2, "gogdl", "1.1.2"),
@@ -423,6 +424,8 @@ export function installDemo(data) {
         return data.gameInfo[args.name] ?? null;
       case "list_runner_releases":
         return data.releases[args.source] ?? [];
+      case "free_disk_space":
+        return 412_000_000_000;
       case "get_store_install_defaults":
         return {
           install_dir: `/home/player/Games/${args.appName}`,

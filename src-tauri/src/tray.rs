@@ -7,6 +7,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use uuid::Uuid;
 
 use crate::commands::games::{end_all_games, kill_running_game, LaunchingGames, RunningGames};
+use crate::commands::stores::{end_all_installs, StoreInstalls};
 use crate::env;
 use crate::host_env::flatpak_shared_runtime_dir;
 use crate::locale::{text, Locale, LocaleState};
@@ -197,7 +198,19 @@ fn parse_kill_game_id(id: &str) -> Option<Uuid> {
         .and_then(|game_id| Uuid::parse_str(game_id).ok())
 }
 
-fn quit_dialog_copy(active: usize, locale: Locale) -> (String, String, String, String) {
+fn quit_dialog_copy(
+    active: usize,
+    installs: usize,
+    locale: Locale,
+) -> (String, String, String, String) {
+    if active == 0 {
+        return (
+            text(locale, "native_quitDialog_installing", &[]),
+            text(locale, "native_quitDialog_title", &[]),
+            text(locale, "native_quitDialog_confirmInstalling", &[]),
+            text(locale, "common_cancel", &[]),
+        );
+    }
     let count = active.to_string();
     let running = match active {
         1 => text(locale, "native_quitDialog_oneRunning", &[]),
@@ -207,12 +220,19 @@ fn quit_dialog_copy(active: usize, locale: Locale) -> (String, String, String, S
             &[("count", &count)],
         ),
     };
+    let mut message = text(
+        locale,
+        "native_quitDialog_message",
+        &[("running", &running)],
+    );
+    if installs > 0 {
+        message = format!(
+            "{message} {}",
+            text(locale, "native_quitDialog_installing", &[])
+        );
+    }
     (
-        text(
-            locale,
-            "native_quitDialog_message",
-            &[("running", &running)],
-        ),
+        message,
         text(locale, "native_quitDialog_title", &[]),
         text(locale, "native_quitDialog_confirm", &[]),
         text(locale, "common_cancel", &[]),
@@ -291,13 +311,14 @@ fn handle_menu_event(app: &AppHandle, id: &str) {
 /// a restarted Laufzeit wouldn't know about them anymore and so couldn't end
 /// them either; confirming ends them first.
 fn quit(app: &AppHandle) {
-    let active = app.state::<LaunchingGames>().ids().len();
-    if active == 0 {
+    let games = app.state::<LaunchingGames>().ids().len();
+    let installs = app.state::<StoreInstalls>().count();
+    if games + installs == 0 {
         app.exit(0);
         return;
     }
     let locale = tray_locale(app);
-    let (message, title, confirm_label, cancel_label) = quit_dialog_copy(active, locale);
+    let (message, title, confirm_label, cancel_label) = quit_dialog_copy(games, installs, locale);
     let app = app.clone();
     app.dialog()
         .message(message)
@@ -312,7 +333,7 @@ fn quit(app: &AppHandle) {
                 return;
             }
             tauri::async_runtime::spawn(async move {
-                end_all_games(&app).await;
+                futures_util::future::join(end_all_games(&app), end_all_installs(&app)).await;
                 app.exit(0);
             });
         });

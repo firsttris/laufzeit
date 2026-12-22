@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::IsTerminal;
+use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Arc;
@@ -31,7 +31,7 @@ use crate::commands::runner_downloads::{
     download_runner, list_runner_releases, list_runner_sources, recommended_release,
 };
 use crate::commands::runners::{delete_runner, scan_runners, wineserver_binary};
-use crate::commands::steam::{export_to_steam, remove_from_steam, SteamChange};
+use crate::commands::steam::{export_to_steam, forget_in_steam, remove_from_steam, SteamChange};
 use crate::commands::steamgriddb::{
     list_steamgriddb_artwork, list_steamgriddb_grids, list_steamgriddb_icons,
     search_steamgriddb_games, set_game_artwork, set_game_cover, set_game_icon,
@@ -152,8 +152,14 @@ enum GameCommand {
     Install(install::InstallGame),
     /// Change a game; what isn't given stays as it is
     Edit(EditGame),
-    /// Remove a game from the library; its prefix and files stay
-    Remove { game: String },
+    /// Remove a game from the library; its prefix and files stay. A game
+    /// installed from a store is uninstalled with `store uninstall`
+    Remove {
+        game: String,
+        /// Take a store game out of the library without deleting its files
+        #[arg(long)]
+        keep_files: bool,
+    },
     /// Start a game and wait until it exits
     Launch { game: String },
     /// End a game's whole session, wherever it was started
@@ -943,9 +949,18 @@ async fn game_command(app: &AppHandle, out: Out, command: GameCommand) -> Result
             let updated = update_game(app.clone(), app.state(), game.id.to_string(), input)?;
             out.print(&updated, || describe_game(&updated))
         }
-        GameCommand::Remove { game } => {
+        GameCommand::Remove { game, keep_files } => {
             let game = lookup_game(app, &game)?;
+            if game.store.is_some() && !keep_files {
+                return Err(format!(
+                    "\"{}\" was installed from a store. Uninstall it with `laufzeit store \
+                     uninstall`, or pass --keep-files to only take it out of the library.",
+                    game.name
+                )
+                .into());
+            }
             remove_game(app.clone(), app.state(), game.id.to_string())?;
+            note_steam_entry(out, game.id, &game.name).await;
             out.print(&game.id, || format!("Removed \"{}\"", game.name))
         }
         GameCommand::Install(args) => install::install(app, out, args).await,
@@ -981,10 +996,20 @@ async fn game_command(app: &AppHandle, out: Out, command: GameCommand) -> Result
             let latest =
                 latest_log(&dir).ok_or_else(|| format!("\"{}\" has no logs yet", game.name))?;
             if print {
-                let text = fs::read_to_string(&latest)
+                // Games print what they like, not only UTF-8.
+                let bytes = fs::read(&latest)
                     .map_err(|e| format!("Could not read {}: {e}", latest.display()))?;
-                print!("{text}");
-                return Ok(());
+                let log = String::from_utf8_lossy(&bytes);
+                if out.json {
+                    return out.print(&log, String::new);
+                }
+                // `| head` closes the pipe early; that's no failure.
+                return match std::io::stdout().write_all(log.as_bytes()) {
+                    Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => {
+                        Err(format!("Could not print the log: {e}").into())
+                    }
+                    _ => Ok(()),
+                };
             }
             out.print(&latest, || latest.display().to_string())
         }
@@ -1023,6 +1048,19 @@ async fn game_command(app: &AppHandle, out: Out, command: GameCommand) -> Result
             )
         }
     }
+}
+
+/// Takes a removed game out of Steam as well, or says that it's still there.
+async fn note_steam_entry(out: Out, id: uuid::Uuid, name: &str) {
+    let still_there = match forget_in_steam(id).await {
+        None | Some(Ok(SteamChange::Done { .. })) => return,
+        Some(Ok(_)) => "Steam is running or can't be checked".to_string(),
+        Some(Err(e)) => e.localized(crate::locale::Locale::En),
+    };
+    out.note(&format!(
+        "\"{name}\" is still in Steam ({still_there}). Remove it there by hand: right-click, \
+         Manage, Remove non-Steam game."
+    ));
 }
 
 fn steam_result(out: Out, change: SteamChange, done: &str) -> Result<(), AppError> {

@@ -213,3 +213,80 @@ fn the_stores_folder_is_closed_to_other_users() {
     make_private_dir(&new);
     assert_eq!(mode(&new), 0o700);
 }
+
+fn cached(app_name: &str, cover: bool) -> StoreLibraryEntry {
+    StoreLibraryEntry {
+        app_name: app_name.into(),
+        title: app_name.into(),
+        cover_url: cover.then(|| "https://images.gog.com/x.jpg".into()),
+    }
+}
+
+#[test]
+fn a_sync_only_looks_up_games_it_does_not_know() {
+    let known = vec![cached("1", true), cached("2", false), cached("gone", true)];
+    let ids = ["1", "2", "3"].map(String::from).to_vec();
+    let (entries, unknown) = split_known(known, ids);
+    let names: Vec<_> = entries.iter().map(|e| e.app_name.as_str()).collect();
+    assert_eq!(names, ["1"]);
+    assert_eq!(unknown, ["2", "3"]);
+}
+
+#[test]
+fn recognizes_a_full_disk_in_every_tools_words() {
+    for log in [
+        "[cli] FATAL: Not enough available disk space! 12.00 GiB < 40.00 GiB",
+        "Unable to proceed, Not enough disk space",
+        "ERROR [IM]:\t Not enough space available",
+        "OSError: [Errno 28] No space left on device",
+    ] {
+        assert!(disk_full(log), "{log}");
+    }
+    // Only a warning: the install goes on.
+    assert!(!disk_full(
+        "WARNING: Potentially not enough available disk space!"
+    ));
+}
+
+#[test]
+fn notes_the_one_folder_an_install_made() {
+    let dirs = |names: &[&str]| -> BTreeSet<PathBuf> {
+        names
+            .iter()
+            .map(|name| Path::new("/g").join(name))
+            .collect()
+    };
+    let mut partial = BTreeMap::new();
+    note_partial(&mut partial, "a", &dirs(&["Old"]), &dirs(&["Old", "New"]));
+    assert_eq!(partial["a"], Path::new("/g/New"));
+    // Going on with it later makes no folder; it's still the same one.
+    note_partial(&mut partial, "a", &dirs(&["New"]), &dirs(&["New"]));
+    assert_eq!(partial["a"], Path::new("/g/New"));
+    // Two at once: whose is whose?
+    note_partial(&mut partial, "b", &dirs(&[]), &dirs(&["X", "Y"]));
+    assert!(!partial.contains_key("b"));
+}
+
+#[test]
+fn a_games_folder_goes_with_everything_in_it() {
+    let dir = TestDir::new("delete-game");
+    let game = dir.join("Game");
+    fs::create_dir_all(game.join("data/deep")).unwrap();
+    fs::write(game.join("data/deep/a.pak"), "x").unwrap();
+    fs::write(game.join("game.exe"), "x").unwrap();
+    let info = game.join("goggame-1.info");
+    fs::write(&info, "{}").unwrap();
+    let elsewhere = dir.join("saves");
+    fs::create_dir_all(&elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, game.join("saves")).unwrap();
+    delete_game_dir(&game, &info).unwrap();
+    assert!(!game.exists());
+    assert!(elsewhere.is_dir());
+}
+
+#[test]
+fn tells_the_free_space_of_a_folder_yet_to_be_made() {
+    let dir = TestDir::new("free-space");
+    assert!(free_disk_space(dir.join("not/yet")).is_some());
+    assert_eq!(free_disk_space(PathBuf::from("relative")), None);
+}

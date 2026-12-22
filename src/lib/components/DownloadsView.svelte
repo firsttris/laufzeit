@@ -6,8 +6,8 @@
 <script lang="ts">
   import Download from "@lucide/svelte/icons/download";
   import * as m from "#lib/paraglide/messages.js";
-  import { untrack } from "svelte";
-  import type { StoreGame } from "#lib/types.ts";
+  import { onMount, untrack } from "svelte";
+  import type { StoreGame, StorePartialInstall } from "#lib/types.ts";
   import {
     cancelStoreInstall,
     dismissStoreInstallError,
@@ -17,11 +17,17 @@
     storeGames,
     storeInstallErrors,
     storeInstalls,
+    storePartials,
+    storeQueue,
+    deletePartialInstall,
+    refreshPartials,
+    storeGameKey,
     storeName,
   } from "#lib/stores/gameStores.ts";
   import { storeEntryKey } from "#lib/stores/libraryMeta.ts";
   import { addSample, estimate, formatDuration, type Sample } from "#lib/downloadRate.ts";
   import { backendError, getLocale } from "#lib/i18n/index.svelte.ts";
+  import ConfirmDialog from "./ConfirmDialog.svelte";
   import GameFallbackIcon from "./GameFallbackIcon.svelte";
 
   let { onInstallStoreGame }: { onInstallStoreGame: (game: StoreGame) => void } = $props();
@@ -29,6 +35,23 @@
   let byKey = $derived(new Map($storeGames.map((game) => [storeEntryKey(game), game])));
   let active = $derived(Object.entries($storeInstalls));
   let failed = $derived(Object.entries($storeInstallErrors).filter(([key]) => !(key in $storeInstalls)));
+
+  // Left by installs that were cancelled or failed, by key.
+  let partials = $derived(new Map($storePartials.map((partial) => [storeGameKey(partial.store, partial.app_name), partial])));
+  let paused = $derived([...partials].filter(([key]) => !(key in $storeInstalls) && !(key in $storeInstallErrors)));
+  let deleting = $state<StorePartialInstall | null>(null);
+  let deleteError = $state<unknown>(null);
+
+  onMount(() => {
+    refreshPartials().catch(() => {});
+  });
+
+  function confirmDelete() {
+    const partial = deleting;
+    deleting = null;
+    deleteError = null;
+    if (partial) deletePartialInstall(partial).catch((e) => (deleteError = e));
+  }
 
   // Progress samples and download sizes, by key, while this view is open;
   // each progress update adds a sample.
@@ -72,7 +95,13 @@
   </div>
 {/snippet}
 
-{#if active.length === 0 && failed.length === 0}
+{#snippet deleteFiles(partial: StorePartialInstall | undefined)}
+  {#if partial}
+    <button type="button" class="ghost" onclick={() => (deleting = partial)}>{m.downloads_deleteFiles()}</button>
+  {/if}
+{/snippet}
+
+{#if active.length === 0 && failed.length === 0 && paused.length === 0}
   <div class="empty-state">
     <span class="empty-icon"><Download size="1.5rem" aria-hidden="true" /></span>
     <h3>{m.downloads_empty_title()}</h3>
@@ -104,7 +133,9 @@
             <div class="fill" style:width="{percent}%"></div>
           </div>
           <div class="stats">
-            {#if percent <= 0}
+            {#if $storeQueue.includes(key)}
+              <span>{m.storeGame_queued()}</span>
+            {:else if percent <= 0}
               <span>{m.downloads_preparing()}</span>
             {:else}
               <span>{m.storeGame_percent({ percent: Math.floor(percent) })}</span>
@@ -136,6 +167,7 @@
           <span class="name">{game?.title ?? key}</span>
           <span class="error">{backendError(error)}</span>
         </div>
+        {@render deleteFiles(partials.get(key))}
         {#if game}
           <button type="button" class="primary" onclick={() => onInstallStoreGame(game)}>{m.downloads_retry()}</button>
           <button type="button" class="ghost" onclick={() => dismissStoreInstallError(game.store, game.app_name)}>{m.downloads_dismiss()}</button>
@@ -144,6 +176,39 @@
     {/each}
   </ul>
 {/if}
+
+{#if paused.length > 0}
+  <h2 class="group">{m.downloads_unfinished()}</h2>
+  <ul class="downloads">
+    {#each paused as [key, partial] (key)}
+      {@const game = byKey.get(key)}
+      <li class="download">
+        {@render thumb(game)}
+        <div class="info">
+          <span class="name">{game?.title ?? partial.app_name}</span>
+          <span class="muted">{partial.path}</span>
+        </div>
+        {@render deleteFiles(partial)}
+        {#if game}
+          <button type="button" class="primary" onclick={() => onInstallStoreGame(game)}>{m.downloads_continue()}</button>
+        {/if}
+      </li>
+    {/each}
+  </ul>
+{/if}
+
+{#if deleteError}
+  <p class="error" role="alert">{backendError(deleteError)}</p>
+{/if}
+
+<ConfirmDialog
+  open={deleting !== null}
+  title={m.downloads_deleteTitle()}
+  message={m.downloads_deleteMessage({ path: deleting?.path ?? "" })}
+  confirmLabel={m.downloads_deleteFiles()}
+  onConfirm={confirmDelete}
+  onCancel={() => (deleting = null)}
+/>
 
 <style>
   .group {
