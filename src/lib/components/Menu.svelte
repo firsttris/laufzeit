@@ -138,35 +138,37 @@
 
   .menu {
     position: fixed;
-    z-index: 30;
+    z-index: 120;
     max-height: calc(100vh - 1em);
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    min-width: 12em;
-    background: var(--surface-raised);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 0.3em;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    min-width: 13rem;
+    background: var(--popover);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 5px;
+    box-shadow: var(--shadow-md);
+    outline: none;
   }
 
   .menu :global([role="menuitem"]) {
-    display: flex;
-    align-items: center;
-    gap: 0.55em;
+    justify-content: flex-start;
+    gap: 0.7em;
+    min-height: 2.1rem;
     text-align: left;
     background: transparent;
     border: none;
-    padding: 0.5em 0.6em;
-    border-radius: 6px;
-    font-size: 0.85em;
+    padding: 0 0.65em;
+    border-radius: var(--radius-item);
+    font-size: 0.9rem;
+    font-weight: 400;
     color: var(--text);
     white-space: nowrap;
   }
 
   .menu :global([role="menuitem"]:hover:not(:disabled)) {
-    background: var(--surface);
+    background: var(--active);
   }
 
   .menu :global([role="menuitem"].danger) {

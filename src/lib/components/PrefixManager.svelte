@@ -6,6 +6,8 @@
   with the explanation of what a prefix is, as it only matters then.
 -->
 <script lang="ts">
+  import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
+  import Plus from "@lucide/svelte/icons/plus";
   import * as m from "#lib/paraglide/messages.js";
   import Message from "#lib/components/Message.svelte";
   import Menu from "#lib/components/Menu.svelte";
@@ -225,6 +227,16 @@
   <strong>{affectedGames.join(", ")}</strong>
 {/snippet}
 
+<header class="page-header">
+  <h1>{m.library_prefixesHeading()}</h1>
+  {#if !empty}
+    <button type="button" class="primary" aria-expanded={formOpen} onclick={() => (adding = !adding)}>
+      <Plus size="1.1em" aria-hidden="true" />
+      {m.prefixManager_addToggle()}
+    </button>
+  {/if}
+</header>
+
 <section class="prefixes">
   <!-- Nothing to search, sort or toggle on the empty page: the form is open. -->
   {#if !empty}
@@ -235,9 +247,6 @@
         <option value="path">{m.prefixManager_sortPath()}</option>
         <option value="games">{m.prefixManager_sortGames()}</option>
       </select>
-      <button type="button" class="primary add-toggle" aria-expanded={formOpen} onclick={() => (adding = !adding)}>
-        {m.prefixManager_addToggle()}
-      </button>
     </div>
   {/if}
 
@@ -358,11 +367,11 @@
             {m.prefixManager_filterNotSetUp()}
           </span>
         {:else if entry.state === "missing"}
-          <span class="badge missing" title={m.prefixManager_missingTitle()}>
+          <span class="badge bad" title={m.prefixManager_missingTitle()}>
             {m.prefixManager_filterMissing()}
           </span>
         {:else if entry.state === "unreadable"}
-          <span class="badge missing" title={m.prefixManager_unreadableTitle()}>
+          <span class="badge bad" title={m.prefixManager_unreadableTitle()}>
             {m.prefixManager_filterUnreadable()}
           </span>
         {:else if entry.state === "timed_out"}
@@ -394,7 +403,7 @@
       </button>
       <Menu label={m.prefixManager_moreActions()} triggerClass="icon-btn ghost-icon">
         {#snippet trigger()}
-          ⋮
+          <EllipsisVertical size="1.1rem" aria-hidden="true" />
         {/snippet}
         {#snippet items(close)}
           <button
@@ -471,8 +480,7 @@
   .prefixes {
     display: flex;
     flex-direction: column;
-    gap: 1em;
-    max-width: var(--page-max);
+    gap: 1rem;
   }
 
   .toolbar {
@@ -483,16 +491,11 @@
 
   .toolbar input[type="search"] {
     flex: 1;
-    max-width: 360px;
+    max-width: 26rem;
   }
 
   .toolbar select {
     width: auto;
-  }
-
-  .add-toggle {
-    margin-left: auto;
-    white-space: nowrap;
   }
 
   .visually-hidden {
@@ -508,11 +511,10 @@
     display: flex;
     flex-direction: column;
     gap: 0.6em;
-    padding: 1em 1.2em;
-    background: var(--surface);
-    border: 1px solid var(--accent);
+    padding: 1rem 1.2rem;
+    background: var(--warning-bg);
+    border: 1px solid var(--warning-line);
     border-radius: var(--radius);
-    font-size: 0.9em;
   }
 
   .panel {
@@ -559,34 +561,6 @@
     color: var(--danger);
   }
 
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4em;
-  }
-
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35em;
-    padding: 0.3em 0.8em;
-    font-size: 0.82em;
-    border-radius: 999px;
-    background: var(--surface);
-    color: var(--text-muted);
-  }
-
-  .chip.active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-  }
-
-  .chip .count {
-    opacity: 0.75;
-  }
-
   .shown-count {
     margin-left: auto;
     color: var(--text-muted);
@@ -603,9 +577,10 @@
     display: flex;
     align-items: baseline;
     gap: 0.6em;
-    margin-top: 0.6em;
-    font-size: 0.8em;
-    font-weight: 600;
+    margin-top: 0.9rem;
+    font-size: 0.87rem;
+    font-weight: 500;
+    letter-spacing: 0;
     color: var(--text-muted);
   }
 
@@ -614,7 +589,7 @@
   }
 
   .root-path {
-    font-family: monospace;
+    font-family: var(--mono);
     word-break: break-all;
   }
 
@@ -627,26 +602,26 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(36rem, 100%), 1fr));
+    gap: 0.5rem 0.7rem;
   }
 
   li {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 1em;
-    padding: 0.35em 0.4em 0.35em 0.8em;
+    gap: 1rem;
+    min-width: 0;
+    padding: 0.6rem 0.6rem 0.6rem 1.1rem;
     background: var(--surface);
-    border: 1px solid transparent;
-    border-radius: 6px;
-    font-size: 0.9em;
+    border: 1px solid var(--border);
+    border-radius: 10px;
     transition: border-color 0.3s;
   }
 
   li:hover {
-    background: var(--surface-raised);
+    border-color: var(--border-strong);
   }
 
   li.highlighted {
@@ -672,21 +647,25 @@
 
   .game-link,
   .game-name {
-    font-weight: 600;
-    color: var(--text);
+    font-weight: 550;
+    color: var(--text-strong);
   }
 
   .game-link {
+    display: inline;
+    min-height: 0;
     background: none;
     border: none;
     padding: 0;
     font-size: inherit;
+    line-height: inherit;
     text-align: left;
   }
 
   .game-link:hover:not(:disabled) {
-    color: var(--accent);
+    background: none;
     text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .unused {
@@ -699,25 +678,9 @@
     font-size: 0.9em;
   }
 
-  .badge {
-    align-self: center;
-    padding: 0 0.55em;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    color: var(--text-muted);
-    font-size: 0.75em;
-    white-space: nowrap;
-  }
-
-  .badge.missing {
-    border-color: transparent;
-    background: var(--danger-bg);
-    color: var(--danger);
-  }
-
   .path {
     color: var(--text-muted);
-    font-family: monospace;
+    font-family: var(--mono);
     font-size: 0.82em;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -731,24 +694,6 @@
     flex-shrink: 0;
   }
 
-  button.small {
-    padding: 0.3em 0.7em;
-    font-size: 0.82em;
-    color: var(--text-muted);
-  }
-
-  button.small:hover:not(:disabled) {
-    color: var(--text);
-  }
-
-  .actions :global(button.ghost-icon) {
-    width: 2em;
-    height: 2em;
-    background: transparent;
-    border-color: transparent;
-    font-size: 1.05em;
-  }
-
   .empty {
     color: var(--text-muted);
     font-size: 0.9em;
@@ -756,7 +701,7 @@
   }
 
   .dialog-path {
-    font-family: monospace;
+    font-family: var(--mono);
     word-break: break-all;
   }
 

@@ -6,12 +6,19 @@
   dialog behind the gear.
 -->
 <script lang="ts">
+  import CircleX from "@lucide/svelte/icons/circle-x";
+  import CircleAlert from "@lucide/svelte/icons/circle-alert";
+  import CircleCheck from "@lucide/svelte/icons/circle-check";
+  import EyeOff from "@lucide/svelte/icons/eye-off";
+  import Star from "@lucide/svelte/icons/star";
+  import Settings2 from "@lucide/svelte/icons/settings-2";
+  import Plus from "@lucide/svelte/icons/plus";
   import * as m from "#lib/paraglide/messages.js";
-  import type { Category } from "#lib/types.ts";
+  import type { Category, TestStatus } from "#lib/types.ts";
   import type { Collection } from "#lib/libraryView.ts";
   import { get } from "svelte/store";
   import { createCategory, libraryMeta } from "#lib/stores/libraryMeta.ts";
-  import { TEST_STATUSES, TEST_SYMBOL, testLabel } from "#lib/testStatus.ts";
+  import { TEST_STATUSES, testLabel } from "#lib/testStatus.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import CategoryManager from "./CategoryManager.svelte";
 
@@ -24,6 +31,8 @@
     counts: Record<Collection, number>;
     categories: Category[];
   } = $props();
+
+  const TEST_ICON: Record<TestStatus, typeof Star> = { works: CircleCheck, issues: CircleAlert, broken: CircleX };
 
   let adding = $state(false);
   let newName = $state("");
@@ -54,10 +63,10 @@
   }
 </script>
 
-{#snippet chip(value: Collection, label: string, icon?: string, iconClass = "")}
+{#snippet chip(value: Collection, label: string, Icon?: typeof Star, iconClass = "")}
   <button type="button" class="chip" class:active={collection === value} aria-pressed={collection === value} onclick={() => (collection = value)}>
-    {#if icon}
-      <span class="icon {iconClass}" aria-hidden="true">{icon}</span>
+    {#if Icon}
+      <span class="icon {iconClass}"><Icon size="0.95rem" aria-hidden="true" /></span>
     {/if}
     {label}
     <span class="count">{counts[value] ?? 0}</span>
@@ -66,18 +75,18 @@
 
 <div class="chips" role="group" aria-label={m.gameList_chips_label()}>
   {@render chip("all", m.gameList_chips_all())}
-  {@render chip("installed", m.gameList_chips_installed(), "✓")}
-  {@render chip("favorites", m.gameList_chips_favorites(), "★")}
+  {@render chip("installed", m.gameList_chips_installed())}
+  {@render chip("favorites", m.gameList_chips_favorites(), Star)}
   {#each categories as category (category.id)}
     {@render chip(`category:${category.id}`, category.name)}
   {/each}
   {#each TEST_STATUSES as status (status)}
     {#if (counts[`tested:${status}`] ?? 0) > 0 || collection === `tested:${status}`}
-      {@render chip(`tested:${status}`, testLabel(status), TEST_SYMBOL[status], `test ${status}`)}
+      {@render chip(`tested:${status}`, testLabel(status), TEST_ICON[status], `test ${status}`)}
     {/if}
   {/each}
   {#if (counts.hidden ?? 0) > 0}
-    {@render chip("hidden", m.gameList_chips_hidden(), "◌")}
+    {@render chip("hidden", m.gameList_chips_hidden(), EyeOff)}
   {/if}
 
   {#if adding}
@@ -102,12 +111,13 @@
     </form>
   {:else}
     <button type="button" class="chip add" onclick={() => (adding = true)}>
+      <Plus size="0.95rem" aria-hidden="true" />
       {m.gameList_chips_newCategory()}
     </button>
   {/if}
   {#if categories.length > 0}
     <button type="button" class="chip manage" aria-label={m.gameList_chips_manage()} title={m.gameList_chips_manage()} onclick={() => (managing = true)}>
-      ⚙
+      <Settings2 size="1rem" aria-hidden="true" />
     </button>
   {/if}
 </div>
@@ -118,47 +128,15 @@
 <CategoryManager open={managing} {categories} onClose={() => (managing = false)} />
 
 <style>
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4em;
-    margin-bottom: 1.3em;
-  }
-
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35em;
-    padding: 0.35em 0.85em;
-    font-size: 0.85em;
-    border-radius: 999px;
-    background: var(--surface);
-    color: var(--text-muted);
-  }
-
-  .chip.active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-  }
-
-  .chip.active:hover:not(:disabled) {
-    background: var(--accent-hover);
-  }
-
   .chip.add,
   .chip.manage {
     border-style: dashed;
+    border-color: var(--border-strong);
     background: transparent;
   }
 
   .icon {
-    font-size: 0.95em;
-  }
-
-  .icon.test {
-    font-weight: 700;
+    display: inline-flex;
   }
 
   .icon.works {
@@ -166,7 +144,7 @@
   }
 
   .icon.issues {
-    color: #f5b43c;
+    color: var(--warning);
   }
 
   .icon.broken {
@@ -177,32 +155,31 @@
     color: inherit;
   }
 
-  .count {
-    font-size: 0.85em;
-    opacity: 0.75;
-  }
-
   .new {
     display: flex;
     gap: 0.3em;
   }
 
   .new input {
-    width: 12em;
-    padding: 0.3em 0.7em;
-    font-size: 0.85em;
+    width: 13rem;
+    min-height: 1.95rem;
     border-radius: 999px;
+    font-size: 0.87rem;
   }
 
   .new button {
-    padding: 0.3em 0.8em;
-    font-size: 0.82em;
+    min-height: 1.95rem;
     border-radius: 999px;
+    font-size: 0.87rem;
   }
 
   .error {
     color: var(--danger);
     font-size: 0.85em;
     margin: -0.8em 0 1em;
+  }
+
+  .chips {
+    margin-bottom: 1.6rem;
   }
 </style>

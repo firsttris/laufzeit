@@ -39,7 +39,7 @@ The chips above the games pick what you see: **All**, **Favorites**, each of you
 test results (once a game has one), and **Hidden** (once you've hidden a game). The numbers say how many games each holds.
 
 - **Favorites**: the star on a card or row marks a game as a favorite.
-- **Categories**: **+ Category** creates one, such as *Kinder* or *Koop*; the gear renames and
+- **Categories**: **Category** (with the plus) creates one, such as *Kinder* or *Koop*; the gear renames and
   deletes them. Add a game to categories in its details. An AI agent can sort a whole library into
   categories, see [Command line](cli.md#library-categories-and-favorites).
 - **Hidden**: hide a game in its details, say a store's giveaway you won't play. It then only shows
@@ -61,7 +61,7 @@ categories, and how well it runs:
   for a game whose UMU ID is a Steam app ID.
 - **umu fix**: umu-protonfixes has fixes for the game and applies them at launch.
 
-Both also show as small badges on the cards, so you can see before installing a store game whether
+The ProtonDB rating also shows on the cards, and both in the list view, so you can see before installing a store game whether
 it's likely to run. Play time is counted for every launch, also from Steam.
 
 ### Downloads
@@ -87,7 +87,7 @@ card.
 the Wine session for a Wine game. Use it when a game hangs. It is the same as closing a game the
 hard way, so unsaved progress is lost.
 
-The **⋮** menu on a card or in a list row (where editing, artwork and removing also have buttons of their own) has:
+The **⋮** menu on a card (while you point at it) or in a list row has:
 
 - **Show notes**: only for a game with notes; see [Adding and editing games](#adding-and-editing-games).
 - **Select artwork**: see [Artwork](#artwork).
@@ -104,7 +104,7 @@ The **⋮** menu on a card or in a list row (where editing, artwork and removing
 
 ## Adding and editing games
 
-**+ Add game** opens the game dialog. The **General** tab holds what every game needs:
+**Add game** opens the game dialog. The **General** tab holds what every game needs:
 
 | Field | Notes |
 | --- | --- |
@@ -259,7 +259,7 @@ removed from the list, the page says so and offers to **Add it again**.
 
 ### Adding a prefix
 
-Click **+ Add prefix**, choose a folder and click **Add prefix**:
+Click **Add prefix** at the top, choose a folder and click **Add prefix** below it:
 
 - **A new or empty folder** becomes a new prefix. Nothing is written until the first game or tool
   runs in it.

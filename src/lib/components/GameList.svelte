@@ -1,4 +1,10 @@
 <script lang="ts">
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import FolderOpen from "@lucide/svelte/icons/folder-open";
+  import Gamepad2 from "@lucide/svelte/icons/gamepad-2";
+  import List from "@lucide/svelte/icons/list";
+  import LayoutGrid from "@lucide/svelte/icons/layout-grid";
+  import Search from "@lucide/svelte/icons/search";
   import * as m from "#lib/paraglide/messages.js";
   import { onDestroy, onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
@@ -329,7 +335,7 @@
   <section class="section">
     <h2 class="section-title">
       <button type="button" class="section-toggle" aria-expanded={!isCollapsed} title={m.gameList_section_toggle()} onclick={() => toggleSection(id)}>
-        <span class="chevron" class:collapsed={isCollapsed} aria-hidden="true">▾</span>
+        <span class="chevron" class:collapsed={isCollapsed} aria-hidden="true"><ChevronDown size="1.05rem" /></span>
         {title}
         <span class="count">{list.length}</span>
       </button>
@@ -342,13 +348,27 @@
 
 {#if hasAnything}
   <div class="toolbar">
-    <input
-      bind:this={searchInput}
-      type="search"
-      placeholder={m.gameList_toolbar_searchShortcut()}
-      bind:value={query}
-      aria-label={m.gameList_toolbar_searchLabel()}
-    >
+    <div class="search">
+      <Search size="1.05rem" aria-hidden="true" />
+      <input
+        bind:this={searchInput}
+        type="search"
+        placeholder={m.gameList_toolbar_searchShortcut()}
+        bind:value={query}
+        aria-label={m.gameList_toolbar_searchLabel()}
+      >
+    </div>
+
+    {#if storesInLibrary.length > 0 || source !== "all"}
+      <select bind:value={source} aria-label={m.gameList_sources_label()}>
+        {#each sourceOptions as option (option)}
+          <option value={option}>
+            {option === "all" ? m.gameList_sources_all() : option === "local" ? m.gameList_sources_local() : storeName(option)}
+            ({perSource[option] ?? 0})
+          </option>
+        {/each}
+      </select>
+    {/if}
 
     <select bind:value={sortBy} aria-label={m.gameList_toolbar_sortLabel()}>
       <option value="name-asc">{m.gameList_toolbar_sortNameAsc()}</option>
@@ -361,46 +381,42 @@
 
     <div class="toolbar-end">
       {#if viewMode === "grid"}
-        <label class="size" title={m.gameList_toolbar_cardSize()}>
-          <span class="size-icon small" aria-hidden="true">▪</span>
-          <input type="range" min="130" max="260" step="10" bind:value={cardSize} aria-label={m.gameList_toolbar_cardSize()}>
-          <span class="size-icon" aria-hidden="true">■</span>
-        </label>
+        <input
+          type="range"
+          class="size"
+          min="130"
+          max="260"
+          step="10"
+          bind:value={cardSize}
+          aria-label={m.gameList_toolbar_cardSize()}
+          title={m.gameList_toolbar_cardSize()}
+        >
       {/if}
 
-      <div class="view-toggle" role="group" aria-label={m.gameList_toolbar_viewToggleLabel()}>
+      <div class="segmented" role="group" aria-label={m.gameList_toolbar_viewToggleLabel()}>
         <button
           type="button"
           class:active={viewMode === "grid"}
+          aria-pressed={viewMode === "grid"}
           onclick={() => (viewMode = "grid")}
           aria-label={m.gameList_toolbar_gridView()}
           title={m.gameList_toolbar_gridView()}
         >
-          ▦
+          <LayoutGrid size="1.1rem" aria-hidden="true" />
         </button>
         <button
           type="button"
           class:active={viewMode === "list"}
+          aria-pressed={viewMode === "list"}
           onclick={() => (viewMode = "list")}
           aria-label={m.gameList_toolbar_listView()}
           title={m.gameList_toolbar_listView()}
         >
-          ☰
+          <List size="1.1rem" aria-hidden="true" />
         </button>
       </div>
     </div>
   </div>
-
-  {#if storesInLibrary.length > 0 || source !== "all"}
-    <div class="sources" role="group" aria-label={m.gameList_sources_label()}>
-      {#each sourceOptions as option (option)}
-        <button type="button" class="source-chip" class:active={source === option} aria-pressed={source === option} onclick={() => (source = option)}>
-          {option === "all" ? m.gameList_sources_all() : option === "local" ? m.gameList_sources_local() : storeName(option)}
-          <span class="count">{perSource[option] ?? 0}</span>
-        </button>
-      {/each}
-    </div>
-  {/if}
 
   <LibraryChips bind:collection {counts} categories={$libraryMeta.categories} />
 {/if}
@@ -408,8 +424,8 @@
 {#if loadError && !hasAnything}
   <p class="load-error">{m.gameList_loadFailed({ error: backendError(loadError) })}</p>
 {:else if !hasAnything}
-  <div class="empty">
-    <span class="empty-icon">🎮</span>
+  <div class="empty-state">
+    <span class="empty-icon"><Gamepad2 size="1.5rem" aria-hidden="true" /></span>
     <h3>{m.gameList_emptyLibrary_title()}</h3>
     <p>{m.gameList_emptyLibrary_hint()}</p>
     {#if nativeLibrary}
@@ -421,14 +437,14 @@
   </div>
 {:else if shown.installed.length === 0 && shown.available.length === 0}
   {#if query.trim()}
-    <div class="empty">
-      <span class="empty-icon">🔍</span>
+    <div class="empty-state">
+      <span class="empty-icon"><Search size="1.5rem" aria-hidden="true" /></span>
       <h3>{m.gameList_emptySearch_title()}</h3>
       <p>{m.gameList_emptySearch_hint({ query })}</p>
     </div>
   {:else}
-    <div class="empty">
-      <span class="empty-icon">🗂</span>
+    <div class="empty-state">
+      <span class="empty-icon"><FolderOpen size="1.5rem" aria-hidden="true" /></span>
       <h3>{m.gameList_emptyCollection_title()}</h3>
       <p>{m.gameList_emptyCollection_hint()}</p>
     </div>
@@ -436,7 +452,7 @@
 {:else}
   {#if continuePlaying.length > 0}
     <section class="section">
-      <h2 class="section-title plain">{m.gameList_section_continue()}</h2>
+      <h2 class="section-title">{m.gameList_section_continue()}</h2>
       <div class="strip" style:--card-min="{cardSize}px">
         {#each continuePlaying as entry (entry.key)}
           {@render entryView(entry, false)}
@@ -493,24 +509,22 @@
 <style>
   .notice {
     position: fixed;
-    bottom: 1.2em;
+    bottom: 1.4rem;
     left: 50%;
     transform: translateX(-50%);
     z-index: 20;
-    max-width: min(36em, calc(100vw - 2em));
-    padding: 0.6em 1em;
-    border-radius: 8px;
-    font-size: 0.85em;
-    background: var(--surface-raised);
+    max-width: min(36rem, calc(100vw - 2rem));
+    padding: 0.75rem 1.1rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    background: var(--popover);
     color: var(--text);
-    border: 1px solid var(--border);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    box-shadow: var(--shadow-md);
   }
 
   .notice.done {
-    background: var(--success-bg);
+    border-color: var(--success-line);
     color: var(--success);
-    border-color: transparent;
   }
 
   .load-error {
@@ -518,50 +532,20 @@
   }
 
   .notice.error {
-    background: var(--danger-bg);
+    border-color: var(--danger-line);
     color: var(--danger);
-    border-color: transparent;
   }
 
   .toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.6em;
-    margin-bottom: 1.3em;
-  }
-
-  .toolbar input[type="search"] {
-    flex: 1;
-    max-width: 320px;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
   }
 
   .toolbar select {
     width: auto;
-  }
-
-  .view-toggle {
-    display: flex;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    overflow: hidden;
-    flex-shrink: 0;
-  }
-
-  .view-toggle button {
-    border: none;
-    border-radius: 0;
-    background: var(--surface-raised);
-    padding: 0.5em 0.8em;
-    color: var(--text-muted);
-  }
-
-  .view-toggle button + button {
-    border-left: 1px solid var(--border);
-  }
-
-  .view-toggle button.active {
-    background: var(--accent);
-    color: #fff;
   }
 
   .grid {
@@ -577,87 +561,46 @@
     grid-auto-columns: var(--card-min, 170px);
     gap: 1.1em;
     overflow-x: auto;
-    padding-bottom: 0.4em;
+    /* Room at the top for a card to rise when it's pointed at. */
+    margin-top: -4px;
+    padding: 4px 0 0.4em;
   }
 
   .toolbar-end {
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 0.8em;
+    gap: 1.1rem;
   }
 
   .size {
-    flex-direction: row;
-    align-items: center;
-    gap: 0.4em;
-  }
-
-  .size input {
-    width: 7em;
-    padding: 0;
-    accent-color: var(--accent);
-  }
-
-  .size-icon {
-    color: var(--text-muted);
-    font-size: 0.9em;
-  }
-
-  .size-icon.small {
-    font-size: 0.6em;
-  }
-
-  .sources {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4em;
-    margin: -0.5em 0 0.7em;
-  }
-
-  .source-chip {
-    padding: 0.3em 0.75em;
-    font-size: 0.82em;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--text-muted);
-  }
-
-  .source-chip.active {
-    background: var(--surface-raised);
-    color: var(--text);
-    border-color: var(--accent);
+    width: 8rem;
   }
 
   .count {
-    margin-left: 0.35em;
-    font-size: 0.85em;
-    opacity: 0.7;
+    color: var(--text-dim);
+    font-size: 0.93rem;
+    font-weight: 500;
   }
 
   .section {
-    margin-bottom: 1.8em;
+    margin-bottom: 2.2rem;
   }
 
   .section-title {
-    font-size: 1em;
-    margin-bottom: 0.8em;
-  }
-
-  .section-title.plain {
-    color: var(--text-muted);
-    font-weight: 600;
+    margin-bottom: 0.9rem;
+    font-size: 1.1rem;
   }
 
   .section-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45em;
-    padding: 0.2em 0.4em 0.2em 0.1em;
+    gap: 0.45rem;
+    min-height: 0;
+    margin-left: -0.25rem;
+    padding: 0.15rem 0.5rem 0.15rem 0.2rem;
     background: none;
     border: none;
-    color: var(--text-muted);
-    font-size: 1em;
+    color: var(--text-strong);
+    font-size: 1.1rem;
     font-weight: 600;
   }
 
@@ -666,7 +609,8 @@
   }
 
   .chevron {
-    display: inline-block;
+    display: inline-flex;
+    color: var(--text-dim);
     transition: transform 0.15s;
   }
 
@@ -680,33 +624,32 @@
     gap: 0.5em;
   }
 
-  .empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.5em;
-    color: var(--text-muted);
-    text-align: center;
-    padding: 4em 1em;
-    border: 1px dashed var(--border);
-    border-radius: var(--radius);
-  }
-
-  .empty-icon {
-    font-size: 2.4em;
-    margin-bottom: 0.2em;
-  }
-
-  .empty h3 {
-    color: var(--text);
-  }
-
-  .empty .primary {
-    margin-top: 0.8em;
-  }
-
   .native-library {
     max-width: 60ch;
     font-size: 0.9em;
+  }
+
+  .search {
+    position: relative;
+    flex: 1;
+    min-width: 12rem;
+    max-width: 26rem;
+    color: var(--text-dim);
+  }
+
+  .search :global(svg) {
+    position: absolute;
+    top: 50%;
+    left: 0.75rem;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .search input {
+    padding-left: 2.3rem;
+  }
+
+  .empty-state .primary {
+    margin-top: 0.8rem;
   }
 </style>

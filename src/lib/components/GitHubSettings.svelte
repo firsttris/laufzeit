@@ -49,8 +49,8 @@
   <p class="hint">{m.githubSettings_hint()}</p>
 
   <div class="row">
-    <input type="password" class="text-input" placeholder={m.githubSettings_tokenPlaceholder()} bind:value={config.token} oninput={() => (saved = false)}>
-    <button type="button" class="ghost" disabled={saving} onclick={handleSave}>
+    <input type="password" placeholder={m.githubSettings_tokenPlaceholder()} bind:value={config.token} oninput={() => (saved = false)}>
+    <button type="button" disabled={saving} onclick={handleSave}>
       {saving ? m.githubSettings_saving() : m.common_save()}
     </button>
   </div>
@@ -64,41 +64,28 @@
 
 <style>
   .github-token {
-    background: var(--surface-raised);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 0.5em 0.8em;
-    margin-bottom: 0.8em;
-    font-size: 0.9em;
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: 0.95rem 1.15rem;
   }
 
   summary {
     cursor: pointer;
-    color: var(--text-muted);
-    font-weight: 600;
-    font-size: 0.85em;
+    color: var(--text-strong);
+    font-weight: 550;
   }
 
   .hint {
     color: var(--text-muted);
-    font-size: 0.85em;
-    max-width: 60ch;
-    margin: 0.6em 0;
+    font-size: 0.87rem;
+    max-width: 65ch;
+    margin: 0.7rem 0;
   }
 
   .row {
     display: flex;
     gap: 0.5em;
-  }
-
-  .text-input {
-    flex: 1;
-    padding: 0.5em 0.7em;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text);
-    font-size: 0.9em;
   }
 
   .error {

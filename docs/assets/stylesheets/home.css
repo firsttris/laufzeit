@@ -56,7 +56,7 @@
 [data-md-color-scheme="slate"] .md-typeset .showcase-shot img {
   box-shadow:
     0 0 0 1px rgb(255 255 255 / 12%),
-    0 0 2.4rem rgb(91 140 255 / 14%);
+    0 0 2.4rem rgb(255 255 255 / 6%);
 }
 
 .md-typeset .showcase-shot--hero img {
@@ -184,14 +184,14 @@
 }
 
 /* Dark: the primary color is the header's near-black (extra.css), so the main button takes the
-   app's accent blue instead */
+   app's near-white instead */
 [data-md-color-scheme="slate"] .md-typeset .md-button--primary {
-  background-color: var(--md-accent-fg-color);
-  border-color: var(--md-accent-fg-color);
-  color: #fff;
+  background-color: #f4f4f5;
+  border-color: #f4f4f5;
+  color: #18181b;
 }
 
 [data-md-color-scheme="slate"] .md-typeset .md-button--primary:hover {
-  background-color: #4576f0;
-  border-color: #4576f0;
+  background-color: #ffffff;
+  border-color: #ffffff;
 }

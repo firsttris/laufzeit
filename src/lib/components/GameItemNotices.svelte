@@ -33,7 +33,7 @@
   <div class="toast" class:inline>
     <span>{backendError(runState.error)}</span>
     {#if runState.logPath}
-      <button type="button" class="ghost" onclick={() => showLog(runState.logPath!)}>
+      <button type="button" class="small" onclick={() => showLog(runState.logPath!)}>
         {m.gameCard_showLog()}
       </button>
     {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Info from "@lucide/svelte/icons/info";
   import * as m from "#lib/paraglide/messages.js";
   import { openLayer } from "#lib/layers.ts";
 
@@ -47,7 +48,9 @@
 </script>
 
 <span class="info-wrap" bind:this={root}>
-  <button type="button" class="info-icon" class:active={open} onclick={toggle} aria-expanded={open} aria-label={m.common_moreInfo()}>ⓘ</button>
+  <button type="button" class="info-icon" class:active={open} onclick={toggle} aria-expanded={open} aria-label={m.common_moreInfo()}>
+    <Info size="1rem" aria-hidden="true" />
+  </button>
   {#if open}
     <div class="info-popup" class:flip role="tooltip" bind:this={popup}>{text}</div>
   {/if}
@@ -60,30 +63,21 @@
   }
 
   .info-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.4em;
-    height: 1.4em;
-    margin-left: 0.3em;
+    width: 1.5rem;
+    min-height: 1.5rem;
+    margin: -0.2rem 0 -0.2rem 0.15rem;
     padding: 0;
     border: none;
     border-radius: 50%;
     background: transparent;
-    color: var(--text-muted);
-    font-size: 0.85em;
-    line-height: 1;
+    color: var(--text-dim);
     vertical-align: middle;
-    cursor: pointer;
-    transition:
-      background-color 0.15s,
-      color 0.15s;
   }
 
   .info-icon:hover,
   .info-icon.active {
-    color: var(--accent);
-    background: var(--surface-raised);
+    color: var(--text-strong);
+    background: var(--active);
   }
 
   .info-popup {
@@ -92,16 +86,16 @@
     left: 0;
     z-index: 20;
     width: max-content;
-    max-width: 280px;
-    padding: 0.65em 0.85em;
-    border-radius: 8px;
-    background: var(--surface-raised);
-    border: 1px solid var(--border);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    max-width: 320px;
+    padding: 0.75rem 0.95rem;
+    border-radius: 10px;
+    background: var(--popover);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-md);
     color: var(--text);
-    font-size: 0.8em;
+    font-size: 0.87rem;
     font-weight: 400;
-    line-height: 1.45;
+    line-height: 1.5;
   }
 
   .info-popup.flip {

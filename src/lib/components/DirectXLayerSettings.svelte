@@ -89,7 +89,7 @@
 
   {#if anyInstalled}
     <div class="row">
-      <button type="button" class="ghost" disabled={updating} onclick={handleUpdate}>
+      <button type="button" class="small" disabled={updating} onclick={handleUpdate}>
         {updating ? m.directXLayers_updating() : m.directXLayers_update()}
       </button>
     </div>
@@ -104,31 +104,30 @@
 
 <style>
   .layers {
-    background: var(--surface-raised);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 0.5em 0.8em;
-    margin-bottom: 0.8em;
-    font-size: 0.9em;
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: 0.95rem 1.15rem;
   }
 
   summary {
     cursor: pointer;
-    color: var(--text-muted);
-    font-weight: 600;
-    font-size: 0.85em;
+    color: var(--text-strong);
+    font-weight: 550;
   }
 
   .status {
+    margin-left: 0.5em;
+    color: var(--text-muted);
+    font-size: 0.87rem;
     font-weight: 400;
-    margin-left: 0.4em;
   }
 
   .hint {
     color: var(--text-muted);
-    font-size: 0.85em;
-    max-width: 60ch;
-    margin: 0.6em 0;
+    font-size: 0.87rem;
+    max-width: 65ch;
+    margin: 0.7rem 0;
   }
 
   .versions {

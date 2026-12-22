@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import * as m from "#lib/paraglide/messages.js";
   import { onMount, untrack } from "svelte";
   import type { ArtworkKind, Game, SteamGridDbGameMatch, SteamGridDbGrid } from "#lib/types.ts";
@@ -171,9 +172,9 @@
 </script>
 
 <div class="picker">
-  <div class="kind-tabs" role="tablist">
+  <div class="segmented" role="tablist">
     {#each Object.keys(kindLabels) as k (k)}
-      <button type="button" role="tab" aria-selected={kind === k} class="kind-tab" class:active={kind === k} onclick={() => switchKind(k as Kind)}>
+      <button type="button" role="tab" aria-selected={kind === k} class:active={kind === k} onclick={() => switchKind(k as Kind)}>
         {kindLabels[k as Kind]}
       </button>
     {/each}
@@ -197,14 +198,8 @@
 
   {#if stage === "search"}
     <div class="search-row">
-      <input
-        type="text"
-        class="text-input"
-        placeholder={m.artworkPicker_searchPlaceholder()}
-        bind:value={query}
-        onkeydown={(e) => e.key === "Enter" && handleSearch()}
-      >
-      <button type="button" onclick={handleSearch} disabled={loading}>{m.artworkPicker_searchButton()}</button>
+      <input type="text" placeholder={m.artworkPicker_searchPlaceholder()} bind:value={query} onkeydown={(e) => e.key === "Enter" && handleSearch()}>
+      <button type="button" class="primary" onclick={handleSearch} disabled={loading}>{m.artworkPicker_searchButton()}</button>
     </div>
 
     {#if loading}
@@ -228,7 +223,7 @@
       </ul>
     {/if}
   {:else}
-    <button type="button" class="ghost back" onclick={backToSearch}>{m.artworkPicker_backToSearch()}</button>
+    <button type="button" class="ghost back" onclick={backToSearch}><ArrowLeft size="1rem" aria-hidden="true" />{m.artworkPicker_backToSearch()}</button>
 
     {#if loading}
       <p class="hint">{m.artworkPicker_loadingKind({ kind: kindLabels[kind] })}</p>
@@ -253,24 +248,6 @@
     display: flex;
     flex-direction: column;
     gap: 1em;
-  }
-
-  .kind-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4em;
-  }
-
-  .kind-tab {
-    padding: 0.4em 1em;
-    border-radius: 999px;
-    background: var(--surface-raised);
-    color: var(--text-muted);
-  }
-
-  .kind-tab.active {
-    background: var(--accent);
-    color: var(--on-accent, #fff);
   }
 
   .tune-title {
@@ -311,17 +288,7 @@
 
   .search-row {
     display: flex;
-    gap: 0.5em;
-  }
-
-  .text-input {
-    flex: 1;
-    padding: 0.5em 0.7em;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--surface-raised);
-    color: var(--text);
-    font-size: 0.9em;
+    gap: 0.5rem;
   }
 
   .matches {
@@ -337,25 +304,17 @@
 
   .match {
     width: 100%;
+    min-height: 0;
     display: flex;
     justify-content: space-between;
     align-items: center;
     text-align: left;
-    padding: 0.6em 0.8em;
-    background: var(--surface-raised);
-    border-radius: 8px;
+    padding: 0.6rem 0.8rem;
+    font-weight: 500;
   }
 
   .match:hover {
-    border-color: var(--accent);
-  }
-
-  .badge {
-    font-size: 0.75em;
-    color: var(--text-muted);
-    background: var(--bg);
-    padding: 0.15em 0.6em;
-    border-radius: 999px;
+    background: var(--hover);
   }
 
   .back {
@@ -435,5 +394,13 @@
   .error {
     color: var(--danger);
     font-size: 0.85em;
+  }
+
+  .search-row input {
+    flex: 1;
+  }
+
+  .segmented {
+    align-self: flex-start;
   }
 </style>

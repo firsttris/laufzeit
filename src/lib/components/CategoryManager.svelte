@@ -55,7 +55,7 @@
             <span class="actions">
               <button
                 type="button"
-                class="ghost"
+                class="ghost small"
                 onclick={() => {
                   renaming = category.id;
                   renameTo = category.name;
@@ -63,7 +63,7 @@
               >
                 {m.categories_rename()}
               </button>
-              <button type="button" class="ghost danger-text" onclick={() => (deleting = category)}>{m.categories_delete()}</button>
+              <button type="button" class="ghost small danger-text" onclick={() => (deleting = category)}>{m.categories_delete()}</button>
             </span>
           {/if}
         </li>
@@ -142,11 +142,6 @@
     margin-left: auto;
     display: flex;
     gap: 0.2em;
-  }
-
-  .actions button {
-    padding: 0.3em 0.6em;
-    font-size: 0.85em;
   }
 
   .danger-text {

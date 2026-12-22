@@ -76,14 +76,14 @@
 
 {#snippet tristate(option: ProtonOption)}
   {@const value = lookup(values, option)}
-  <div class="tristate" role="group" aria-label={option.env}>
-    <button type="button" aria-pressed={value === null} onclick={() => set(option, null)}>
+  <div class="tristate segmented" role="group" aria-label={option.env}>
+    <button type="button" class:active={value === null} aria-pressed={value === null} onclick={() => set(option, null)}>
       {neutralLabel(option)}
     </button>
-    <button type="button" aria-pressed={value === true} onclick={() => set(option, true)}>
+    <button type="button" class:active={value === true} aria-pressed={value === true} onclick={() => set(option, true)}>
       {m.protonEditor_on()}
     </button>
-    <button type="button" aria-pressed={value === false} onclick={() => set(option, false)}>
+    <button type="button" class:active={value === false} aria-pressed={value === false} onclick={() => set(option, false)}>
       {m.protonEditor_off()}
     </button>
   </div>
@@ -152,7 +152,7 @@
       {#each unknown as name (name)}
         <div class="compact-row overridden">
           <code>{name}={values[name] ? "1" : "0"}</code>
-          <button type="button" class="reset" onclick={() => remove(name)}>{m.common_remove()}</button>
+          <button type="button" class="small" onclick={() => remove(name)}>{m.common_remove()}</button>
         </div>
       {/each}
     </div>
@@ -169,7 +169,7 @@
   .list {
     display: flex;
     flex-direction: column;
-    gap: 0.7em;
+    gap: 1rem;
   }
 
   @container settings-panel (min-width: 960px) {
@@ -182,77 +182,49 @@
   .row {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    gap: 1em;
-    padding: 0.7em 0.9em;
-    border-radius: 10px;
-    background: var(--surface-raised);
+    align-items: flex-start;
+    gap: 1.2rem;
+    padding: 1rem 1.15rem;
+    border-radius: var(--radius);
+    background: var(--surface);
     border: 1px solid var(--border);
   }
 
   .row.overridden,
   .compact-row.overridden {
-    border-color: var(--accent);
+    border-color: var(--control-line);
   }
 
   .label {
-    font-weight: 600;
-    color: var(--text);
+    font-weight: 550;
+    color: var(--text-strong);
     display: block;
   }
 
   .desc {
     color: var(--text-muted);
-    font-size: 0.82em;
-    margin: 0.25em 0 0;
-    max-width: 52ch;
+    font-size: 0.87rem;
+    margin: 0.2rem 0 0;
+    max-width: 62ch;
   }
 
   .env-name {
     display: inline-block;
-    margin-top: 0.3em;
-    color: var(--text-muted);
-    font-size: 0.75em;
+    margin-top: 0.4rem;
+    color: var(--text-dim);
+    font-size: 0.78rem;
   }
 
   .model {
     flex-shrink: 0;
     width: auto;
     max-width: 50%;
-    font-size: 0.85em;
-  }
-
-  .tristate {
-    display: flex;
-    flex-shrink: 0;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    overflow: hidden;
-  }
-
-  .tristate button {
-    border: none;
-    border-radius: 0;
-    padding: 0.3em 0.7em;
-    font-size: 0.8em;
-    background: none;
-    white-space: nowrap;
-  }
-
-  .tristate button + button {
-    border-left: 1px solid var(--border);
-  }
-
-  .tristate button[aria-pressed="true"] {
-    background: var(--accent);
-    color: #fff;
   }
 
   .advanced summary {
     cursor: pointer;
-    color: var(--text-muted);
-    font-weight: 600;
-    font-size: 0.9em;
+    color: var(--text);
+    font-weight: 500;
   }
 
   .advanced[open] {
@@ -263,7 +235,7 @@
 
   .hint {
     color: var(--text-muted);
-    font-size: 0.85em;
+    font-size: 0.87rem;
     margin: 0;
   }
 
@@ -284,16 +256,15 @@
   }
 
   .compact-row code {
-    font-size: 0.8em;
+    font-size: 0.82rem;
     overflow-wrap: anywhere;
-  }
-
-  .reset {
-    padding: 0.25em 0.6em;
-    font-size: 0.8em;
   }
 
   .error {
     color: var(--danger);
+  }
+
+  .tristate button {
+    white-space: nowrap;
   }
 </style>

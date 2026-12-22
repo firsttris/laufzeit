@@ -473,13 +473,15 @@
     <p class="error">{backendError(error)}</p>
   {/if}
 
-  <button type="submit" class="primary submit" disabled={submitting}>
-    {#if submitting}
-      {existingGame ? m.gameForm_submitSaving() : m.gameForm_submitAdding()}
-    {:else}
-      {existingGame ? m.common_save() : m.gameForm_submitAdd()}
-    {/if}
-  </button>
+  <div class="submit">
+    <button type="submit" class="primary" disabled={submitting}>
+      {#if submitting}
+        {existingGame ? m.gameForm_submitSaving() : m.gameForm_submitAdding()}
+      {:else}
+        {existingGame ? m.common_save() : m.gameForm_submitAdd()}
+      {/if}
+    </button>
+  </div>
 </form>
 
 <style>
@@ -495,56 +497,55 @@
   .tabs {
     position: sticky;
     top: -1.2em;
-    z-index: 1;
+    z-index: 2;
     margin-top: -1.2em;
-    padding-top: 1.2em;
+    padding: 1.2em 0 0.7em;
     background: var(--surface);
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3em;
+    gap: 0.3rem;
     border-bottom: 1px solid var(--border);
-    padding-bottom: 0.5em;
   }
 
   .submit {
     position: sticky;
     bottom: -1.2em;
     z-index: 1;
-    margin-bottom: -1.2em;
-    box-shadow:
-      0 0.6em 0 var(--surface),
-      0 -1em 1em -0.4em var(--surface);
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 -1.2em -1.2em;
+    padding: 0.9em 1.2em;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
   }
 
   .tabs button {
     background: none;
-    border: 1px solid transparent;
+    border-color: transparent;
     color: var(--text-muted);
-    padding: 0.4em 0.8em;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    gap: 0.4em;
+    min-height: 2.1rem;
+    padding: 0 0.8rem;
   }
 
   .tabs button:hover {
-    background: var(--surface-raised);
+    background: var(--hover);
+    color: var(--text-strong);
   }
 
   .tabs button.active {
-    background: var(--surface-raised);
-    color: var(--text);
-    font-weight: 600;
+    background: var(--active);
+    color: var(--text-strong);
   }
 
   .count {
-    min-width: 1.4em;
-    padding: 0 0.4em;
+    min-width: 1.25rem;
+    padding: 0 0.35rem;
     border-radius: 999px;
     background: var(--accent);
-    color: #fff;
-    font-size: 0.75em;
-    font-weight: 600;
+    color: var(--on-accent);
+    font-size: 0.75rem;
+    font-weight: 650;
+    line-height: 1.25rem;
     text-align: center;
   }
 
@@ -575,23 +576,19 @@
     font-size: 0.85em;
   }
 
-  [aria-invalid="true"] {
-    border-color: var(--danger);
-  }
-
   .hint {
     color: var(--text-muted);
-    font-size: 0.85em;
+    font-size: 0.87rem;
     margin: 0;
   }
 
   .link {
+    min-height: 0;
     background: none;
     border: none;
     padding: 0;
-    color: var(--accent);
+    color: var(--text-strong);
     font-size: inherit;
     text-decoration: underline;
-    cursor: pointer;
   }
 </style>

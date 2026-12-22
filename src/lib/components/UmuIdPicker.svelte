@@ -200,7 +200,7 @@
   }
 
   .current.set code {
-    color: var(--accent);
+    color: var(--text-strong);
   }
 
   .reset {
@@ -230,14 +230,14 @@
 
   .match {
     width: 100%;
+    min-height: 0;
     display: flex;
     align-items: center;
     gap: 0.6em;
     text-align: left;
-    padding: 0.45em 0.7em;
+    padding: 0.5rem 0.7rem;
     background: var(--bg);
-    border: 1px solid transparent;
-    border-radius: 8px;
+    font-weight: 500;
   }
 
   .match:hover {
@@ -252,15 +252,6 @@
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
-  }
-
-  .badge {
-    flex-shrink: 0;
-    font-size: 0.75em;
-    color: var(--text-muted);
-    background: var(--surface-raised);
-    padding: 0.15em 0.6em;
-    border-radius: 999px;
   }
 
   .manual summary {

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import Check from "@lucide/svelte/icons/check";
   import * as m from "#lib/paraglide/messages.js";
   import RunnerSelect from "#lib/components/RunnerSelect.svelte";
   import Message from "#lib/components/Message.svelte";
@@ -109,7 +111,7 @@
           <span class="verb-label">
             {pickMsg(msgGroup.winetricksVerbs_label, verb.id)}
             {#if installed.has(verb.id)}
-              <span class="badge">{m.winetricksInstaller_installedBadge()}</span>
+              <span class="badge ok">{m.winetricksInstaller_installedBadge()}</span>
             {/if}
           </span>
           <p class="verb-desc">{pickMsg(msgGroup.winetricksVerbs_description, verb.id)}</p>
@@ -119,8 +121,8 @@
   </div>
 
   <div class="catalogue">
-    <button type="button" class="ghost disclosure" onclick={toggleCatalogue}>
-      {catalogueOpen ? "▾" : "▸"}
+    <button type="button" class="ghost disclosure" aria-expanded={catalogueOpen} onclick={toggleCatalogue}>
+      <span class="chevron" class:open={catalogueOpen}><ChevronRight size="1rem" aria-hidden="true" /></span>
       {m.winetricksInstaller_browseMore()}
     </button>
 
@@ -139,7 +141,7 @@
                 <span class="catalogue-title">
                   {verb.title}
                   {#if installed.has(verb.id)}
-                    <span class="badge">✓</span>
+                    <span class="ok"><Check size="0.95rem" aria-label={m.winetricksInstaller_installedBadge()} /></span>
                   {/if}
                 </span>
                 <span class="catalogue-id">{verb.id}</span>
@@ -204,18 +206,15 @@
 
   .verb-row {
     display: flex;
+    flex-direction: row;
     align-items: flex-start;
-    gap: 0.6em;
-    padding: 0.6em 0.7em;
-    border-radius: 8px;
+    gap: 0.75rem;
+    padding: 0.7rem 0.8rem;
+    border-radius: var(--radius-item);
     background: var(--surface-raised);
     border: 1px solid var(--border);
+    color: var(--text);
     cursor: pointer;
-  }
-
-  .verb-row input {
-    margin-top: 0.2em;
-    width: auto;
   }
 
   .verb-label {
@@ -231,23 +230,14 @@
     margin: 0.2em 0 0;
   }
 
-  .badge {
-    font-size: 0.75em;
-    font-weight: 500;
-    color: var(--accent);
-    white-space: nowrap;
-  }
-
   .catalogue {
     border-top: 1px solid var(--border);
     padding-top: 0.8em;
   }
 
   .disclosure {
-    width: 100%;
-    text-align: left;
-    font-size: 0.85em;
-    color: var(--text-muted);
+    justify-content: flex-start;
+    padding-left: 0.4rem;
   }
 
   .catalogue-body {
@@ -284,7 +274,7 @@
   }
 
   .catalogue-row:hover {
-    background: var(--surface-raised);
+    background: var(--hover);
   }
 
   .catalogue-row input {
@@ -328,5 +318,23 @@
     border-radius: 8px;
     padding: 0.5em 0.7em;
     font-size: 0.85em;
+  }
+
+  .chevron {
+    display: inline-flex;
+    transition: transform 0.15s;
+  }
+
+  .chevron.open {
+    transform: rotate(90deg);
+  }
+
+  .catalogue-title .ok {
+    display: inline-flex;
+    color: var(--success);
+  }
+
+  .verb-row:hover {
+    border-color: var(--border-strong);
   }
 </style>

@@ -28,7 +28,8 @@
     }
   });
 
-  guardUnsaved(() => draft !== null && !sameSettings(draft, $graphicsConfig));
+  const changed = $derived(draft !== null && !sameSettings(draft, $graphicsConfig));
+  guardUnsaved(() => changed);
 
   async function handleSave() {
     if (!draft) return;
@@ -46,7 +47,19 @@
   }
 </script>
 
-<SettingsPanel title={m.graphicsSettings_title()} hint={m.graphicsSettings_hint()} {saving} {saved} error={backendError(error)} onSave={handleSave}>
+<SettingsPanel
+  title={m.graphicsSettings_title()}
+  hint={m.graphicsSettings_hint()}
+  {changed}
+  {saving}
+  {saved}
+  error={backendError(error)}
+  onSave={handleSave}
+  onDiscard={() => {
+    draft = null;
+    error = null;
+  }}
+>
   {#if draft}
     <GraphicsEditor
       value={draft}

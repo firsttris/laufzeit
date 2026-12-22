@@ -81,7 +81,7 @@ async function settle() {
     await document.fonts.ready;
     const inView = [...document.images].filter((img) => {
       const box = img.getBoundingClientRect();
-      return box.bottom > 0 && box.top < innerHeight && box.width > 0;
+      return box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth && box.width > 0;
     });
     await Promise.all(inView.map((img) => img.decode().catch(() => {})));
   });
@@ -124,7 +124,7 @@ await page.getByText("Skyforge Arena").waitFor();
 await shot("downloads");
 
 await nav("Overlay").click();
-await page.locator("main .save-row").waitFor();
+await page.getByText("Background opacity").waitFor();
 await shot("settings");
 
 await browser.close();

@@ -239,7 +239,7 @@
       {#if $makoAvailable === false}
         <p class="desc">
           {m.graphicsEditor_makoMissing()}
-          <a href="https://github.com/eugeniosegala/MAKO#use-mako-renderer-directly" target="_blank" rel="noreferrer">MAKO ↗</a>
+          <a href="https://github.com/eugeniosegala/MAKO#use-mako-renderer-directly" target="_blank" rel="noreferrer">MAKO</a>
         </p>
       {/if}
       <div class="field-grid">
@@ -270,7 +270,7 @@
         <InfoIcon text={m.graphicsEditor_monitorInfo()} />
       </span>
       <p class="desc">{m.graphicsEditor_monitorDescription()}</p>
-      <div class="choice" role="radiogroup" aria-label={m.graphicsEditor_monitorLabel()}>
+      <div class="choice segmented" role="radiogroup" aria-label={m.graphicsEditor_monitorLabel()}>
         {#each monitorChoices as choice (choice.value)}
           <label class:active={value.launch_monitor === choice.value}>
             <input
@@ -289,101 +289,42 @@
 
 <style>
   .setting {
-    border-radius: 10px;
-    background: var(--surface-raised);
+    border-radius: var(--radius);
+    background: var(--surface);
     border: 1px solid var(--border);
-    padding: 0.7em 0.9em;
+    padding: 1rem 1.15rem;
   }
 
   .label {
-    font-weight: 600;
-    color: var(--text);
+    font-weight: 550;
+    color: var(--text-strong);
     display: block;
   }
 
   .desc {
     color: var(--text-muted);
-    font-size: 0.82em;
-    margin: 0.25em 0 0;
-    max-width: 52ch;
-  }
-
-  .choice {
-    display: inline-flex;
-    margin-top: 0.7em;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    overflow: hidden;
-  }
-
-  .choice label {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    padding: 0.35em 0.9em;
-    font-size: 0.9em;
-    cursor: pointer;
-    color: var(--text-muted);
-  }
-
-  .choice label + label {
-    border-left: 1px solid var(--border);
-  }
-
-  .choice label.active {
-    background: var(--accent);
-    color: #fff;
-  }
-
-  .choice label:has(input:focus-visible) {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
-
-  .choice input {
-    position: absolute;
-    opacity: 0;
-    width: 1px;
-    height: 1px;
+    font-size: 0.87rem;
+    margin: 0.2rem 0 0;
+    max-width: 62ch;
   }
 
   .list {
     display: flex;
     flex-direction: column;
-    gap: 0.7em;
+    gap: 1rem;
   }
 
   @container settings-panel (min-width: 960px) {
     .list {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-items: start;
     }
   }
 
   .field-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8em, 1fr));
-    gap: 0.7em;
-  }
-
-  .field-grid input,
-  .field-grid select {
-    width: 100%;
-  }
-
-  .check {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 0.5em;
-    font-size: 0.9em;
-    color: var(--text);
-  }
-
-  .check input {
-    width: auto;
-    padding: 0;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 0.9rem;
   }
 
   .check-row {
@@ -432,8 +373,8 @@
     width: 100%;
     height: 100%;
     background:
-      radial-gradient(circle at 25% 30%, #ff9f6b, transparent 45%), radial-gradient(circle at 70% 60%, #5b8cff, transparent 50%),
-      linear-gradient(160deg, #1c2436, #0b0d13 80%);
+      radial-gradient(circle at 25% 30%, #ff9f6b, transparent 45%), radial-gradient(circle at 70% 60%, #8d7bd8, transparent 50%),
+      linear-gradient(160deg, #2b2735, #0d0d10 80%);
     transition: filter 0.15s;
   }
 
@@ -446,5 +387,9 @@
 
   .sharpness {
     padding-left: 1.6em;
+  }
+
+  .choice {
+    margin-top: 0.8rem;
   }
 </style>

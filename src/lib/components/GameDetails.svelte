@@ -404,7 +404,7 @@
     position: absolute;
     top: 0.7em;
     right: 0.7em;
-    background: rgba(15, 16, 20, 0.6);
+    background: rgba(12, 12, 15, 0.7);
     color: #fff;
     backdrop-filter: blur(8px);
   }
@@ -502,6 +502,7 @@
 
   .link-button {
     display: block;
+    min-height: 0;
     background: none;
     border: none;
     padding: 0;
@@ -509,6 +510,7 @@
   }
 
   .link-button:hover:not(:disabled) {
+    background: none;
     text-decoration: underline;
   }
 
@@ -527,7 +529,7 @@
   .category.active {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
   }
 
   .test-choice {
@@ -566,13 +568,13 @@
   }
 
   .test-symbol.issues {
-    background: #f5b43c;
+    background: var(--warning);
     color: #1d1404;
   }
 
   .test-symbol.broken {
     background: var(--danger);
-    color: #fff;
+    color: #1f0705;
   }
 
   .notes {

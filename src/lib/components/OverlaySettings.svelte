@@ -21,7 +21,8 @@
     if (!draft && $mangoHudConfig) draft = { ...$mangoHudConfig };
   });
 
-  guardUnsaved(() => draft !== null && !sameSettings(draft, $mangoHudConfig));
+  const changed = $derived(draft !== null && !sameSettings(draft, $mangoHudConfig));
+  guardUnsaved(() => changed);
 
   async function handleSave() {
     if (!draft) return;
@@ -39,7 +40,19 @@
   }
 </script>
 
-<SettingsPanel title={m.overlaySettings_title()} hint={m.overlaySettings_hint()} {saving} {saved} error={backendError(error)} onSave={handleSave}>
+<SettingsPanel
+  title={m.overlaySettings_title()}
+  hint={m.overlaySettings_hint()}
+  {changed}
+  {saving}
+  {saved}
+  error={backendError(error)}
+  onSave={handleSave}
+  onDiscard={() => {
+    draft = null;
+    error = null;
+  }}
+>
   {#if draft}
     <OverlayEditor
       value={draft}

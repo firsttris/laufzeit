@@ -1,9 +1,12 @@
 <script lang="ts">
+  import Square from "@lucide/svelte/icons/square";
+  import Play from "@lucide/svelte/icons/play";
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import * as m from "#lib/paraglide/messages.js";
   import type { Compatibility, Game } from "#lib/types.ts";
   import { killGame, launchGame, type GameRunState } from "#lib/stores/games.ts";
   import { exeIconUrl } from "#lib/stores/steamgriddb.ts";
-  import { storeName } from "#lib/stores/gameStores.ts";
   import type { GameTest } from "#lib/stores/libraryMeta.ts";
   import GameActionsMenu from "./GameActionsMenu.svelte";
   import TestDot from "./TestDot.svelte";
@@ -83,7 +86,6 @@
       <GameActionsMenu
         {item}
         {inSteam}
-        full
         label={m.gameCard_moreOptions()}
         triggerClass="icon-btn on-image menu-trigger"
         {onEdit}
@@ -93,23 +95,15 @@
         onShowNotes={game.notes ? onShowNotes : undefined}
       >
         {#snippet trigger()}
-          ⋮
+          <EllipsisVertical size="1.1rem" aria-hidden="true" />
         {/snippet}
       </GameActionsMenu>
     </div>
 
     <div class="overlay">
-      <!-- The title spans the card's full width; only the pills share their
-           row with the play button, so long names aren't cut off early. -->
       <h3 title={game.name}>{game.name}</h3>
       <div class="bottom-row">
-        <div class="pills">
-          {#if game.store}
-            <span class="runner">{storeName(game.store.store)}</span>
-          {/if}
-          <span class="runner">{game.runner_id}</span>
-          <CompatBadges {compat} />
-        </div>
+        <CompatBadges {compat} short />
 
         <button
           type="button"
@@ -121,17 +115,11 @@
           title={runState?.running ? m.gameCard_playKill() : runState?.initializing ? m.gameCard_playInitializing() : m.gameCard_playStart()}
         >
           {#if runState?.initializing}
-            <svg class="play-icon spin" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="24 20" />
-            </svg>
+            <span class="spin"><LoaderCircle size="1.25rem" aria-hidden="true" /></span>
           {:else if runState?.running}
-            <svg class="play-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <rect x="6" y="6" width="8" height="8" rx="1.5" fill="currentColor" />
-            </svg>
+            <Square size="1rem" fill="currentColor" aria-hidden="true" />
           {:else}
-            <svg class="play-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M7.2 5.3v9.4l7.6-4.7-7.6-4.7z" fill="currentColor" />
-            </svg>
+            <Play size="1.15rem" fill="currentColor" aria-hidden="true" />
           {/if}
         </button>
       </div>
@@ -145,22 +133,31 @@
   .card {
     display: flex;
     flex-direction: column;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
-  }
-
-  .card.running {
-    border-color: var(--success);
-    box-shadow: 0 0 0 1px var(--success);
   }
 
   .cover-wrap {
     position: relative;
     aspect-ratio: 2 / 3;
     overflow: hidden;
+    border-radius: var(--radius);
     background: var(--surface-raised);
+    /* The frame lies on the cover, so its corners stay clean. */
+    outline: 1px solid rgba(255, 255, 255, 0.09);
+    outline-offset: -1px;
+    transition:
+      transform 0.16s ease-out,
+      box-shadow 0.16s ease-out;
+  }
+
+  .card:hover .cover-wrap,
+  .card:focus-within .cover-wrap {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+  }
+
+  .card.running .cover-wrap {
+    outline: 2px solid var(--success);
+    outline-offset: -2px;
   }
 
   .cover {
@@ -210,15 +207,15 @@
      thousand covers makes scrolling stutter. Tints sit on a dark base
      instead, so they still read on bright cover art. */
   .status-badge.running {
-    background: linear-gradient(var(--success-bg), var(--success-bg)) rgba(15, 16, 20, 0.75);
+    background: rgba(10, 18, 14, 0.86);
     color: var(--success);
-    border: 1px solid rgba(62, 207, 142, 0.4);
+    border: 1px solid var(--success-line);
   }
 
   .status-badge.init {
-    background: linear-gradient(rgba(91, 140, 255, 0.18), rgba(91, 140, 255, 0.18)) rgba(15, 16, 20, 0.75);
-    color: var(--accent);
-    border: 1px solid rgba(91, 140, 255, 0.4);
+    background: rgba(12, 12, 15, 0.86);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.25);
   }
 
   .dot {
@@ -251,14 +248,15 @@
     z-index: 2;
     display: flex;
     flex-direction: column;
-    gap: 0.3em;
-    padding: 2.6em 0.65em 0.65em;
-    background: linear-gradient(to top, rgba(8, 9, 12, 0.95) 0%, rgba(8, 9, 12, 0.86) 35%, rgba(8, 9, 12, 0.5) 65%, rgba(8, 9, 12, 0) 100%);
+    gap: 0.35rem;
+    padding: 3.2rem 0.75rem 0.7rem;
+    background: linear-gradient(to top, rgba(6, 6, 8, 0.95) 0%, rgba(6, 6, 8, 0.8) 40%, rgba(6, 6, 8, 0.4) 70%, rgba(6, 6, 8, 0) 100%);
   }
 
   h3 {
     text-align: left;
-    font-size: 0.92em;
+    font-size: 0.98rem;
+    line-height: 1.3;
     color: #fff;
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
     display: -webkit-box;
@@ -268,39 +266,17 @@
     overflow: hidden;
   }
 
-  .pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3em;
-  }
-
-  .runner {
-    align-self: flex-start;
-    font-size: 0.72em;
-    color: #fff;
-    background: rgba(255, 255, 255, 0.14);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    padding: 0.15em 0.6em;
-    border-radius: 999px;
-  }
-
-  .menu-corner :global(.menu-trigger) {
-    font-size: 1.1em;
-    font-weight: 700;
-  }
-
   /* Icon buttons need their own dark translucent background here since
      they float directly on cover art instead of a themed surface. */
   .menu-corner :global(.icon-btn.on-image) {
-    background: rgba(15, 16, 20, 0.7);
-    border-color: rgba(255, 255, 255, 0.18);
+    background: rgba(12, 12, 15, 0.72);
+    border-color: transparent;
     color: #fff;
   }
 
   .menu-corner :global(.icon-btn.on-image:hover:not(:disabled)) {
-    background: rgba(15, 16, 20, 0.75);
-    border-color: var(--accent);
-    color: var(--accent);
+    background: rgba(12, 12, 15, 0.9);
+    color: #fff;
   }
 
   .menu-corner {
@@ -309,18 +285,9 @@
     right: 0.6em;
     z-index: 5;
     display: flex;
+    /* The star outermost: it stays when the menu is hidden. */
+    flex-direction: row-reverse;
     gap: 0.3em;
-  }
-
-  /* The star only shows on a favorite, or while the card is pointed at. */
-  .menu-corner:not(.favorite) :global(.star) {
-    opacity: 0;
-    transition: opacity 0.15s;
-  }
-
-  .card:hover .menu-corner :global(.star),
-  .card:focus-within .menu-corner :global(.star) {
-    opacity: 1;
   }
 
   /* The whole cover opens the details; the overlay's text lets clicks
@@ -344,70 +311,71 @@
     pointer-events: none;
   }
 
-  /* The badges keep their tooltips; the cut-off title has the cover's. */
-  .overlay :global(button),
-  .overlay :global(.badges) {
+  .overlay :global(:is(button, .badges)) {
     pointer-events: auto;
+  }
+
+  /* The star of a favorite always shows; the other star and the menu only on the card that's pointed
+     at, so the covers stay clear. A touch screen has no pointing: there they always show. */
+  @media (hover: hover) {
+    .menu-corner :global(:is(.star:not(.on), .menu-trigger[aria-expanded="false"])) {
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
+
+    .card:hover .menu-corner :global(button),
+    .card:focus-within .menu-corner :global(button) {
+      opacity: 1;
+    }
   }
 
   .bottom-row {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.6em;
-  }
-
-  .bottom-row .pills {
-    flex: 1;
-    min-width: 0;
+    gap: 0.6rem;
+    min-height: 2.6rem;
   }
 
   /* Play/stop control: a translucent glass circle, not a solid CTA bar,
      so the cover art still shows through underneath it. */
   .play-btn {
     flex-shrink: 0;
-    width: 2.9em;
-    height: 2.9em;
+    width: 2.6rem;
+    min-height: 2.6rem;
+    margin-left: auto;
     padding: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     border-radius: 50%;
-    background: rgba(20, 20, 24, 0.6);
-    border: 1px solid rgba(255, 255, 255, 0.4);
+    background: rgba(20, 20, 24, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.35);
     color: #fff;
-    transition:
-      background-color 0.15s,
-      border-color 0.15s;
   }
 
   .play-btn:hover:not(:disabled) {
     background: var(--accent);
     border-color: var(--accent);
+    color: var(--on-accent);
   }
 
   .play-btn.running {
-    background: rgba(239, 83, 80, 0.5);
-    border-color: rgba(239, 83, 80, 0.8);
+    background: var(--danger-fill);
+    border-color: var(--danger-fill);
   }
 
   .play-btn.running:hover:not(:disabled) {
-    background: var(--danger);
-    border-color: var(--danger);
-  }
-
-  .play-icon {
-    width: 1.5em;
-    height: 1.5em;
-  }
-
-  .play-icon.spin {
-    animation: spin 0.9s linear infinite;
+    background: var(--danger-fill-hover);
+    border-color: var(--danger-fill-hover);
+    color: #fff;
   }
 
   @keyframes spin {
     to {
       transform: rotate(360deg);
     }
+  }
+
+  .spin {
+    display: inline-flex;
+    animation: spin 0.9s linear infinite;
   }
 </style>

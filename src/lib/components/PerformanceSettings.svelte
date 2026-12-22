@@ -38,7 +38,8 @@
     }
   }
 
-  guardUnsaved(() => draft !== null && !sameSettings(draft, $performanceConfig));
+  const changed = $derived(draft !== null && !sameSettings(draft, $performanceConfig));
+  guardUnsaved(() => changed);
 
   async function handleSave() {
     if (!draft) return;
@@ -84,7 +85,19 @@
     </div>
   {/if}
 
-  <SettingsPanel title={m.performanceSettings_title()} hint={m.performanceSettings_hint()} {saving} {saved} error={backendError(error)} onSave={handleSave}>
+  <SettingsPanel
+    title={m.performanceSettings_title()}
+    hint={m.performanceSettings_hint()}
+    {changed}
+    {saving}
+    {saved}
+    error={backendError(error)}
+    onSave={handleSave}
+    onDiscard={() => {
+      draft = null;
+      error = null;
+    }}
+  >
     {#if draft}
       <PerformanceEditor
         value={draft}
@@ -101,8 +114,7 @@
   .page {
     display: flex;
     flex-direction: column;
-    gap: 1.2em;
-    max-width: var(--page-max);
+    gap: 1.2rem;
   }
 
   .warning-banner {
@@ -110,10 +122,10 @@
     justify-content: space-between;
     align-items: center;
     gap: 1.2em;
-    padding: 0.9em 1.1em;
+    padding: 1rem 1.2rem;
     border-radius: var(--radius);
-    background: var(--danger-bg);
-    border: 1px solid var(--danger);
+    background: var(--warning-bg);
+    border: 1px solid var(--warning-line);
   }
 
   .warning-banner strong {

@@ -21,6 +21,17 @@ export function isTopLayer(id: symbol): boolean {
   return stack[stack.length - 1] === id;
 }
 
+/**
+ * Whether Escape is meant for a dropdown's open list, which only closes that
+ * list: the page draws it (see `select` in app.css), so its keys reach the
+ * page's own handlers too.
+ */
+export function closesPicker(event: { key: string; target: EventTarget | null }): boolean {
+  if (event.key !== "Escape") return false;
+  const select = (event.target as Partial<Element> | null)?.closest?.("select");
+  return select?.matches(":open") ?? false;
+}
+
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 

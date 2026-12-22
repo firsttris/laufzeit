@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Plus from "@lucide/svelte/icons/plus";
   import * as m from "#lib/paraglide/messages.js";
   import RunnerSelect from "#lib/components/RunnerSelect.svelte";
   import PrefixSelect from "#lib/components/PrefixSelect.svelte";
@@ -119,8 +120,15 @@
             <option value="" disabled selected>{m.gameForm_prefixChoose()}</option>
           {/snippet}
           {#snippet beside()}
-            <button type="button" class="icon-button" title={m.installDialog_newPrefixTitle()} disabled={creatingPrefix || busy} onclick={createNewPrefix}>
-              {creatingPrefix ? "…" : "+"}
+            <button
+              type="button"
+              class="icon-btn"
+              title={m.installDialog_newPrefixTitle()}
+              aria-label={m.installDialog_newPrefixTitle()}
+              disabled={creatingPrefix || busy}
+              onclick={createNewPrefix}
+            >
+              <Plus size="1.1rem" aria-hidden="true" />
             </button>
           {/snippet}
         </PrefixSelect>
@@ -211,14 +219,6 @@
     gap: 0.5em;
   }
 
-  .icon-button {
-    flex-shrink: 0;
-    width: 2.2em;
-    padding: 0;
-    font-size: 1.1em;
-    line-height: 1;
-  }
-
   .candidates {
     display: flex;
     flex-direction: column;
@@ -227,9 +227,15 @@
 
   .candidate {
     display: flex;
-    align-items: baseline;
-    gap: 0.5em;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-item);
+    background: var(--surface-raised);
     font-size: 0.9em;
+    cursor: pointer;
   }
 
   .candidate-name {
