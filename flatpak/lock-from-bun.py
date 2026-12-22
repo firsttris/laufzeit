@@ -45,7 +45,7 @@ def main() -> int:
         if found is None:
             errors.append(f"{key}: not in bun.lock")
             continue
-        spec, _registry, _meta, integrity = found[:4]
+        spec, _registry, meta, integrity = found[:4]
         name, _, version = spec.rpartition("@")
         if version != entry.get("version"):
             # A package bun didn't install here (an optional one for another platform, like
@@ -58,6 +58,13 @@ def main() -> int:
             exact = by_spec.get(f"{package}@{entry.get('version')}")
             if exact:
                 version, integrity = entry["version"], exact[3]
+            else:
+                # What it needs comes from bun.lock too: npm's newer version can want others.
+                for field in ("dependencies", "peerDependencies"):
+                    if field in meta:
+                        entry[field] = meta[field]
+                    else:
+                        entry.pop(field, None)
             entry["version"] = version
         basename = name.split("/")[-1]
         entry["resolved"] = f"{REGISTRY}/{name}/-/{basename}-{version}.tgz"
