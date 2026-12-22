@@ -872,5 +872,15 @@
   "quick_fps": "FPS-Anzeige (MangoHud)",
   "quick_gamemode": "GameMode",
   "quick_gamescope": "Gamescope",
-  "quick_more": "Alle Einstellungen"
+  "quick_more": "Alle Einstellungen",
+  "nav_bigPicture": "Big Picture",
+  "nav_bigPictureTitle": "Großansicht für Controller und Fernseher",
+  "bigPicture_exit": "Desktop-Ansicht",
+  "bigPicture_favorites": "Favoriten",
+  "bigPicture_all": "Alle installierten Spiele",
+  "bigPicture_notInstalled": "Noch nicht installiert",
+  "bigPicture_open": "Öffnen",
+  "bigPicture_back": "Zurück",
+  "bigPicture_jump": "Nächste Reihe",
+  "bigPicture_emptyHint": "Füg in der Desktop-Ansicht ein Spiel hinzu oder verbinde einen Store."
 }

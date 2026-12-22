@@ -110,6 +110,19 @@ for the newest version on start and once a day; switch that off in the same wind
   buttons switch between the pages in the sidebar. Laufzeit only listens while its window has the
   focus, so it leaves a running game alone. Text needs a keyboard.
 
+### Big Picture
+
+**Big Picture** at the bottom of the sidebar turns Laufzeit into a view for the couch: it fills the
+screen, with large covers in rows (*Continue playing*, your favorites, everything installed, and what
+your stores still have for you) and the picture of the chosen game behind them. **A** opens a game's
+page with everything on it, **B** goes back, and the shoulder buttons jump from row to row. *Desktop
+view* at the top leads back.
+
+It's the same library, not a second one. In the **Steam Deck's Game Mode**, and in any other Gamescope
+session, Laufzeit starts in this view by itself: add Laufzeit to Steam as a non-Steam game to have it
+there. To type something, such as in the search of the desktop view, open Steam's keyboard with
+**Steam + X**.
+
 ### Downloads
 
 **Downloads** in the sidebar lists the store installs that are running, with their speed and the

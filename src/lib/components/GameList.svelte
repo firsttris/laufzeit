@@ -57,6 +57,7 @@
   } from "#lib/libraryView.ts";
   import { isNumberIn, isOneOf, isStringList, loadSetting, saveSetting } from "#lib/persisted.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
+  import BigPicture from "./BigPicture.svelte";
   import GameCard from "./GameCard.svelte";
   import GameListRow from "./GameListRow.svelte";
   import StoreGameCard from "./StoreGameCard.svelte";
@@ -75,6 +76,7 @@
     onInstallStoreGame,
     onShowPrefix,
     openKey = $bindable(null),
+    onExitBig,
     header,
   }: {
     onEdit: (game: Game, tab?: GameFormTab) => void;
@@ -84,6 +86,8 @@
     onShowPrefix?: (path: string) => void;
     // The key of the game whose page is open, instead of the list.
     openKey?: string | null;
+    // Shows the games for a controller (BigPicture.svelte); called to leave that.
+    onExitBig?: () => void;
     header: Snippet;
   } = $props();
 
@@ -215,6 +219,7 @@
 
   // A library that failed to load must not look like an empty one.
   let loadError = $state<unknown>(null);
+  let loaded = $state(false);
 
   // In the Flatpak, the native build's library, for the empty library's hint
   // on moving it over (see `native_library`).
@@ -225,7 +230,9 @@
       .then((path) => (nativeLibrary = path))
       .catch(() => {});
     initGameEvents();
-    refreshGames().catch((e) => (loadError = e));
+    refreshGames()
+      .catch((e) => (loadError = e))
+      .finally(() => (loaded = true));
     // Only marks which games are in Steam; without it, none are.
     refreshSteamGames().catch(() => {});
     // A store that can't be read leaves just the library's own games.
@@ -425,6 +432,12 @@
   </section>
 {/snippet}
 
+{#if onExitBig}
+  <div hidden={openEntry !== null}>
+    <BigPicture {entries} loading={!loaded} error={loadError} active={openEntry === null} onOpen={openGame} onExit={onExitBig} />
+  </div>
+{/if}
+
 {#if openEntry}
   {#key openEntry.key}
     <GamePage
@@ -442,7 +455,7 @@
 {/if}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div bind:this={list} hidden={openEntry !== null} onkeydown={(event) => list && handleGridKey(event, list)}>
+<div bind:this={list} hidden={openEntry !== null || onExitBig !== undefined} onkeydown={(event) => list && handleGridKey(event, list)}>
   {@render header()}
   {#if hasAnything}
     <div class="toolbar">

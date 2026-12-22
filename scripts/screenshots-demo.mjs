@@ -427,6 +427,8 @@ export function installDemo(data) {
           callbacks.get(handler)?.({ event: args.event, id: handler, payload: args.payload });
         }
         return null;
+      case "starts_in_big_picture":
+        return new URLSearchParams(location.search).has("big");
       case "plugin:app|version":
         return data.version;
       case "get_game_cover":

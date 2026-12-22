@@ -80,7 +80,11 @@
 
   // The keyboard goes on from here: what opened the page is hidden now.
   let page: HTMLElement;
-  onMount(() => page.focus({ preventScroll: true }));
+  // With a controller (BigPicture.svelte), straight at the button to play.
+  onMount(() => {
+    const play = document.documentElement.classList.contains("big-picture") ? page.querySelector<HTMLElement>("button.main") : null;
+    (play ?? page).focus({ preventScroll: true });
+  });
 
   let key = $derived(entry.key);
   let game = $derived(entry.kind === "game" ? entry.game : null);

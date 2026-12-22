@@ -66,6 +66,11 @@ html {
   font-size: 15px;
 }
 
+/* Read from the couch, or on a handheld: everything grows with the screen. */
+html.big-picture {
+  font-size: clamp(18px, 2.2vh, 44px);
+}
+
 html,
 body {
   height: 100%;

@@ -465,6 +465,8 @@ pub fn run() {
             set_ui_locale,
             open_log,
             open_release_notes,
+            commands::big_picture::starts_in_big_picture,
+            commands::big_picture::set_fullscreen,
             commands::updates::check_for_update,
             commands::updates::open_update_page,
             commands::updates::install_update,
