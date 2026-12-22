@@ -78,6 +78,8 @@
       audio.pause();
       return;
     }
+    // Over before the picture: playing it now would begin again at the start
+    if (audio.ended) return;
     const position = audio.paused ? sync.start(video.currentTime, audio.currentTime, now()) : sync.correct(video.currentTime, audio.currentTime, now());
     if (position !== null) audio.currentTime = position;
     if (audio.paused) audio.play().catch(() => {});
