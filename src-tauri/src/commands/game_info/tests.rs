@@ -79,6 +79,11 @@ fn reads_the_details_and_only_steams_own_pictures() {
         "release_date": { "coming_soon": false, "date": "18 Apr, 2011" },
         "metacritic": { "score": 95, "url": "x" },
         "header_image": "https://shared.akamai.steamstatic.com/header.jpg",
+        "movies": [
+            { "name": "Old", "thumbnail": "https://shared.akamai.steamstatic.com/o.jpg", "webm": {} },
+            { "name": " Launch ", "thumbnail": "https://shared.akamai.steamstatic.com/t.jpg",
+              "dash_av1": "https://video.akamai.steamstatic.com/1/dash_av1.mpd?t=1" },
+        ],
         "screenshots": [shot("evil.example"), shot("shared.fastly.steamstatic.com")],
     }}});
     let info = parse_details(&answer, 620).unwrap();
@@ -89,6 +94,8 @@ fn reads_the_details_and_only_steams_own_pictures() {
     assert_eq!(info.release_date.as_deref(), Some("18 Apr, 2011"));
     assert_eq!(info.metacritic, Some(95));
     assert_eq!(info.screenshots.len(), 1);
+    assert_eq!(info.trailers.len(), 1);
+    assert_eq!(info.trailers[0].name, "Launch");
     assert_eq!(info.heroes.len(), 3);
     assert!(info
         .heroes

@@ -48,6 +48,8 @@
   import FavoriteStar from "./FavoriteStar.svelte";
   import GamePageActions from "./GamePageActions.svelte";
   import GameFallbackIcon from "./GameFallbackIcon.svelte";
+  import Play from "@lucide/svelte/icons/play";
+  import TrailerPlayer from "./TrailerPlayer.svelte";
   import StoreInstallError from "./StoreInstallError.svelte";
 
   let {
@@ -139,6 +141,10 @@
     ),
   );
   let picture = $derived(screenshots[shot]);
+  // A trailer only starts when it's picked: nothing plays by itself.
+  let trailers = $derived(info?.trailers ?? []);
+  let playing = $state<string | null>(null);
+  let trailer = $derived(trailers.find(({ manifest }) => manifest === playing));
 
   // GOG gives a plain date; Steam has written it out already.
   let released = $derived.by(() => {
@@ -320,23 +326,46 @@
         <p class="summary">{info.summary}</p>
       {/if}
 
-      {#if picture}
+      {#if picture || trailers.length > 0}
         <section class="gallery" aria-label={m.details_screenshots()}>
-          <img
-            class="picture"
-            src={picture.full}
-            onerror={() => brokenShots.push(picture.full)}
-            alt={m.details_screenshotOf({ n: shot + 1, count: screenshots.length })}
-          >
-          {#if screenshots.length > 1}
+          {#if trailer}
+            {#key trailer.manifest}
+              <TrailerPlayer {trailer} />
+            {/key}
+          {:else if picture}
+            <img
+              class="picture"
+              src={picture.full}
+              onerror={() => brokenShots.push(picture.full)}
+              alt={m.details_screenshotOf({ n: shot + 1, count: screenshots.length })}
+            >
+          {/if}
+          {#if screenshots.length + trailers.length > 1}
             <div class="strip">
+              {#each trailers as { name, thumb, manifest } (manifest)}
+                <button
+                  type="button"
+                  class="video"
+                  class:active={manifest === playing}
+                  aria-pressed={manifest === playing}
+                  aria-label={m.trailer_open({ name })}
+                  title={name}
+                  onclick={() => (playing = manifest)}
+                >
+                  <img class="fill-box" src={thumb} alt="" loading="lazy">
+                  <span class="play"><Play size="1.1rem" fill="currentColor" aria-hidden="true" /></span>
+                </button>
+              {/each}
               {#each screenshots as { thumb, full }, i (full)}
                 <button
                   type="button"
-                  class:active={i === shot}
-                  aria-pressed={i === shot}
+                  class:active={!trailer && i === shot}
+                  aria-pressed={!trailer && i === shot}
                   aria-label={m.details_screenshotOf({ n: i + 1, count: screenshots.length })}
-                  onclick={() => (chosen = full)}
+                  onclick={() => {
+                    chosen = full;
+                    playing = null;
+                  }}
                 >
                   <img class="fill-box" src={thumb} alt="" loading="lazy">
                 </button>
@@ -795,6 +824,23 @@
   .strip button:hover,
   .strip button.active {
     opacity: 1;
+  }
+
+  .video {
+    position: relative;
+  }
+
+  .play {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 2rem;
+    height: 2rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: rgba(12, 12, 15, 0.75);
+    color: #fff;
   }
 
   .strip button.active {

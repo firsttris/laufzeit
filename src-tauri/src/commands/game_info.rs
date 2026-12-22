@@ -35,6 +35,7 @@ const MISSING_MAX_AGE_SECS: u64 = 3 * 24 * 60 * 60;
 /// The page shows what's there meanwhile; a slow answer isn't worth more.
 const TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_SCREENSHOTS: usize = 12;
+const MAX_TRAILERS: usize = 4;
 
 /// One picture of a game, small for the strip and large for the page.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -42,6 +43,16 @@ const MAX_SCREENSHOTS: usize = 12;
 pub struct Screenshot {
     pub thumb: String,
     pub full: String,
+}
+
+/// One of a game's trailers.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct Trailer {
+    pub name: String,
+    pub thumb: String,
+    /// Its DASH manifest, for AV1 video (see `commands::trailer`).
+    pub manifest: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -79,6 +90,7 @@ pub struct GameInfo {
     /// Wide pictures for the top of the page, best first. The first one is
     /// missing for some games, so the page tries them in turn.
     pub heroes: Vec<String>,
+    pub trailers: Vec<Trailer>,
     pub screenshots: Vec<Screenshot>,
 }
 
@@ -213,9 +225,9 @@ fn matching_app(answer: &Value, name: &str) -> Option<u32> {
         .map(|(id, _)| *id)
 }
 
-/// Only pictures from the stores' own servers: the window loads no others
+/// Only pictures and videos from the stores' own servers: the window loads no others
 /// (`csp` in tauri.conf.json).
-fn image_url(value: &Value) -> Option<String> {
+fn store_url(value: &Value) -> Option<String> {
     let url = reqwest::Url::parse(value.as_str()?).ok()?;
     let host = url.host_str()?;
     (url.scheme() == "https"
@@ -248,18 +260,31 @@ fn parse_details(answer: &Value, app_id: u32) -> Option<GameInfo> {
         .flatten()
         .filter_map(|shot| {
             Some(Screenshot {
-                thumb: image_url(&shot["path_thumbnail"])?,
-                full: image_url(&shot["path_full"])?,
+                thumb: store_url(&shot["path_thumbnail"])?,
+                full: store_url(&shot["path_full"])?,
             })
         })
         .take(MAX_SCREENSHOTS)
+        .collect();
+    let trailers = data["movies"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|movie| {
+            Some(Trailer {
+                name: movie["name"].as_str().unwrap_or_default().trim().into(),
+                thumb: store_url(&movie["thumbnail"])?,
+                manifest: store_url(&movie["dash_av1"])?,
+            })
+        })
+        .take(MAX_TRAILERS)
         .collect();
     let hero = format!(
         "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{app_id}/library_hero.jpg"
     );
     let heroes = std::iter::once(hero)
         .chain(screenshots.first().map(|shot| shot.full.clone()))
-        .chain(image_url(&data["header_image"]))
+        .chain(store_url(&data["header_image"]))
         .collect();
     let summary = data["short_description"].as_str().unwrap_or_default();
     Some(GameInfo {
@@ -279,6 +304,7 @@ fn parse_details(answer: &Value, app_id: u32) -> Option<GameInfo> {
             .as_u64()
             .and_then(|score| score.try_into().ok()),
         heroes,
+        trailers,
         screenshots,
     })
 }
@@ -289,7 +315,7 @@ fn parse_gog(answer: &Value) -> Option<GameInfo> {
     more["product"]["title"].as_str()?;
     let picture = |link: &Value, format: &str| {
         let url = link["href"].as_str()?.replace("{formatter}", format);
-        image_url(&Value::String(url))
+        store_url(&Value::String(url))
     };
     let screenshots: Vec<Screenshot> = more["screenshots"]
         .as_array()
@@ -330,6 +356,7 @@ fn parse_gog(answer: &Value) -> Option<GameInfo> {
             .map(String::from),
         metacritic: None,
         heroes,
+        trailers: Vec::new(),
         screenshots,
     })
 }
@@ -366,6 +393,7 @@ fn parse_epic(file: &Value) -> Option<GameInfo> {
         release_date: None,
         metacritic: None,
         heroes: Vec::new(),
+        trailers: Vec::new(),
         screenshots: Vec::new(),
     })
 }

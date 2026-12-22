@@ -192,6 +192,7 @@ const gameInfo = {
     release_date: "14 Nov, 2025",
     metacritic: 88,
     heroes: ["/demo/artwork/scene-starfall-0.svg"],
+    trailers: [{ name: "Launch trailer", thumb: "/demo/artwork/scene-starfall-6.svg", manifest: "/demo/none.mpd" }],
     screenshots: pictures.map((url) => ({ thumb: url, full: url })),
   },
 };

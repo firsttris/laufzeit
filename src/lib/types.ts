@@ -68,6 +68,7 @@ export type { TestResult } from "./bindings/TestResult";
 export type { TestStatus } from "./bindings/TestStatus";
 export type { UmuMatch } from "./bindings/UmuMatch";
 export type { UmuMatchSource } from "./bindings/UmuMatchSource";
+export type { Trailer } from "./bindings/Trailer";
 export type { UmuStatus } from "./bindings/UmuStatus";
 export type { VkBasaltSettings } from "./bindings/VkBasaltSettings";
 export type { WinetricksVerbMeta } from "./bindings/WinetricksVerbMeta";

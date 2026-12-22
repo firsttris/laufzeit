@@ -50,6 +50,8 @@ base64 = "0.23"
 # Digests as lowercase hex (sha2 0.11 output has no LowerHex); already in the tree.
 hex = "0.4"
 sha2 = "0.11"
+# The sound of Steam's trailers, which the window can't decode (commands/trailer.rs).
+symphonia = { version = "0.6", default-features = false, features = ["aac", "isomp4"] }
 libc = "0.2"
 clap = { version = "4", features = ["derive"] }
 # D-Bus: `laufzeit game stop` in a Flatpak (game_control.rs), the portals and

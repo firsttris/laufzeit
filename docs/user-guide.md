@@ -58,6 +58,9 @@ its play time, runner, prefix (with **Show in prefixes**, see [The prefixes page
 and program, its categories and notes, and how well it runs. **Library** at the top, `Esc` or the
 mouse's back button lead back to where you were in the library.
 
+For a game on Steam, the first pictures below the description are its trailers. A click plays one,
+with sound; nothing plays by itself.
+
 The description and the pictures come from Steam's store, or, for a game Steam doesn't have, from GOG
 or Epic if you have it there. For this, opening the page asks Steam (and GOG for a GOG game) about
 the game by its number or name. Laufzeit sends nothing else with it, and the answer is kept for 30 days. A game that
