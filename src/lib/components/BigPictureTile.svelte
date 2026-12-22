@@ -27,6 +27,9 @@
     };
   });
 
+  // A cover that doesn't load leaves the name.
+  let broken = $state<string | null>(null);
+
   let runState = $derived(entry.kind === "game" ? $gameRunState[entry.game.id] : undefined);
   let progress = $derived($storeInstalls[entry.key]);
 </script>
@@ -39,8 +42,8 @@
   onclick={onOpen}
   onfocus={onFocus}
 >
-  {#if coverSrc}
-    <img src={coverSrc} alt="" loading="lazy" decoding="async">
+  {#if coverSrc && coverSrc !== broken}
+    <img src={coverSrc} alt="" loading="lazy" decoding="async" onerror={() => (broken = coverSrc)}>
   {:else}
     <span class="name">{entry.name}</span>
   {/if}
