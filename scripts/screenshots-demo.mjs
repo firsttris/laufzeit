@@ -167,6 +167,35 @@ const compatibility = {
   "gog:2093": compat("platinum", null),
 };
 
+// What a store would say about the first game, for its page.
+const about = (kind, text) => ({ kind, text });
+const pictures = [1, 2, 3, 4, 5].map((n) => `/demo/artwork/scene-starfall-${n}.svg`);
+const gameInfo = {
+  "Starfall Odyssey": {
+    source: "Steam",
+    page_url: "https://store.steampowered.com/app/480",
+    summary:
+      "Cross a dying galaxy with a crew of misfits. Every star you visit is about to fall, and what you save from it decides which worlds are left at the end.",
+    about: [
+      about("heading", "One ship, a hundred skies"),
+      about("paragraph", "Chart your own course through a hand-drawn galaxy. Trade, explore and make friends, or run from the ones you didn't make."),
+      about("heading", "Features"),
+      about("item", "A story that remembers whom you left behind"),
+      about("item", "Real-time battles you can pause at any moment"),
+      about("item", "Over 40 star systems, each with its own weather and music"),
+      about("item", "Full controller support"),
+      about("paragraph", "Play it in one long night or a little every evening: the galaxy waits."),
+    ],
+    developers: ["Paper Comet"],
+    publishers: ["Paper Comet"],
+    genres: ["Adventure", "RPG", "Indie"],
+    release_date: "14 Nov, 2025",
+    metacritic: 88,
+    heroes: ["/demo/artwork/scene-starfall-0.svg"],
+    screenshots: pictures.map((url) => ({ thumb: url, full: url })),
+  },
+};
+
 const runner = (id, kind) => ({ id, name: id, path: `${DATA}/runners/${id}`, kind });
 const runners = [
   runner("GE-Proton9-27", "proton"),
@@ -233,6 +262,7 @@ export function demoData(version) {
     storeGames,
     library,
     compatibility,
+    gameInfo,
     runners,
     releases,
     answers: {
@@ -388,6 +418,8 @@ export function installDemo(data) {
         return null;
       case "get_compatibility":
         return Object.fromEntries((args.keys ?? []).filter((k) => k in data.compatibility).map((k) => [k, data.compatibility[k]]));
+      case "get_game_info":
+        return data.gameInfo[args.name] ?? null;
       case "list_runner_releases":
         return data.releases[args.source] ?? [];
       case "get_store_install_defaults":
@@ -431,6 +463,37 @@ function lines(title, width) {
     else out.push(word);
   }
   return out;
+}
+
+/** A 1920×1080 landscape for a game's page: its cover's colors, hills and sun, without a title. */
+export function sceneSvg({ name, colors: [dark, light] }, n) {
+  let seed = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7 + n * 977);
+  const rand = () => {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const stars = Array.from({ length: 90 }, () => {
+    const [x, y, r] = [rand() * 1920, rand() * 620, 0.8 + rand() * 2];
+    return `<circle cx="${x.toFixed()}" cy="${y.toFixed()}" r="${r.toFixed(1)}" fill="#fff" opacity="${(0.3 + rand() * 0.6).toFixed(2)}"/>`;
+  }).join("");
+  const sunX = 300 + rand() * 1300;
+  const sunY = 420 + rand() * 180;
+  const hills = [0, 1, 2, 3]
+    .map((i) => {
+      const y = 640 + i * 110;
+      const points = [0, 1, 2, 3, 4].map((k) => y - 40 - rand() * (190 - i * 30) + (k % 2) * 90);
+      const curve = points.map((py, k) => `S${k * 480 + 120} ${py.toFixed()} ${k * 480 + 240} ${(py + 20).toFixed()}`).join(" ");
+      return `<path d="M-240 ${y} ${curve} V1080 H-240 Z" fill="${dark}" opacity="${0.45 + i * 0.18}"/>`;
+    })
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark}"/><stop offset="0.75" stop-color="${light}"/></linearGradient>
+<radialGradient id="sun"><stop offset="0" stop-color="#fff" stop-opacity="0.9"/><stop offset="1" stop-color="${light}" stop-opacity="0"/></radialGradient></defs>
+<rect width="1920" height="1080" fill="url(#sky)"/>${stars}
+<circle cx="${sunX.toFixed()}" cy="${sunY.toFixed()}" r="360" fill="url(#sun)"/>
+<circle cx="${sunX.toFixed()}" cy="${sunY.toFixed()}" r="${(70 + rand() * 60).toFixed()}" fill="#fff" opacity="0.9"/>
+${hills}
+</svg>`;
 }
 
 /**

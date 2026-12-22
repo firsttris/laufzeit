@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { chromium } from "@playwright/test";
-import { COVERS, coverSvg, demoData, installDemo } from "./screenshots-demo.mjs";
+import { COVERS, coverSvg, demoData, installDemo, sceneSvg } from "./screenshots-demo.mjs";
 
 const OUT = process.argv[2] ?? "docs";
 const BUILD = "build";
@@ -27,6 +27,12 @@ const TYPES = {
 const server = createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
   const cover = path.match(/^\/demo\/artwork\/(.+)\.svg$/);
+  const scene = path.match(/^\/demo\/artwork\/scene-(.+)-(\d+)\.svg$/);
+  if (scene) {
+    res.writeHead(200, { "content-type": TYPES[".svg"] });
+    res.end(sceneSvg(COVERS[scene[1]], Number(scene[2])));
+    return;
+  }
   if (cover) {
     const known = COVERS[cover[1]];
     res.writeHead(known ? 200 : 404, { "content-type": TYPES[".svg"] });
@@ -102,9 +108,9 @@ await page.getByRole("heading", { name: "Library" }).waitFor();
 await page.locator(".cover-hit").first().waitFor();
 await shot("library");
 
-// The details panel of the first game.
+// The page of the first game.
 await page.getByRole("button", { name: "Show details of Starfall Odyssey" }).first().click();
-await page.getByRole("dialog", { name: "Starfall Odyssey" }).waitFor();
+await page.getByRole("heading", { name: "About the game" }).waitFor();
 await shot("game");
 await page.keyboard.press("Escape");
 

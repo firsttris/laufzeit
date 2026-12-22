@@ -86,18 +86,18 @@
         box-shadow:
           0 0 0 1px rgb(255 255 255/0.12),
           0 30px 80px rgb(0 0 0/0.55),
-          0 0 60px rgb(91 140 255/0.18);
+          0 0 60px rgb(255 122 47/0.12);
       }
       .a {
         width: var(--sw);
         top: var(--st);
         left: 0;
       }
-      /* The details panel of screenshot-game.png: its right 420 px, the upper 640 */
+      /* The game's page of screenshot-game.png, without the sidebar */
       .b {
         position: absolute;
         width: var(--bw);
-        aspect-ratio: 420/640;
+        aspect-ratio: 1044/720;
         top: var(--bt);
         right: var(--br);
         overflow: hidden;
@@ -105,12 +105,12 @@
         box-shadow:
           0 0 0 1px rgb(255 255 255/0.12),
           0 30px 80px rgb(0 0 0/0.55),
-          0 0 60px rgb(91 140 255/0.18);
+          0 0 60px rgb(255 122 47/0.12);
       }
       .b img {
         position: static;
-        width: calc(100% * 1280 / 420);
-        margin-left: calc(-100% * 860 / 420);
+        width: calc(100% * 1280 / 1044);
+        margin-left: calc(-100% * 236 / 1044);
         border-radius: 0;
         box-shadow: none;
       }

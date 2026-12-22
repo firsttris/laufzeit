@@ -15,6 +15,7 @@ export type { DirectXLayerStatus } from "./bindings/DirectXLayerStatus";
 export type { Game } from "./bindings/Game";
 export type { GameActivity } from "./bindings/GameActivity";
 export type { GameExitedPayload } from "./bindings/GameExitedPayload";
+export type { GameInfo } from "./bindings/GameInfo";
 export type { GameInitializingPayload } from "./bindings/GameInitializingPayload";
 export type { GameInput } from "./bindings/GameInput";
 export type { GameLaunchErrorPayload } from "./bindings/GameLaunchErrorPayload";

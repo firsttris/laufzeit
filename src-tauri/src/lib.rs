@@ -31,6 +31,7 @@ use commands::backup::{
 };
 use commands::compatibility::get_compatibility;
 use commands::flatpak_extensions::missing_flatpak_extensions;
+use commands::game_info::get_game_info;
 use commands::games::{
     add_game, create_desktop_shortcut, create_menu_shortcut, ensure_install_desktop_entry,
     kill_game, launch_game, launch_game_headless, list_active_games, list_games, remove_game,
@@ -474,7 +475,8 @@ pub fn run() {
             delete_category,
             set_in_category,
             set_test_status,
-            get_compatibility
+            get_compatibility,
+            get_game_info
         ])
         .run(context)
         .expect("error while running tauri application");

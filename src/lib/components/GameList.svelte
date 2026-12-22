@@ -5,8 +5,9 @@
   import List from "@lucide/svelte/icons/list";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import Search from "@lucide/svelte/icons/search";
+  import { closesPicker } from "#lib/layers.ts";
   import * as m from "#lib/paraglide/messages.js";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, tick, type Snippet } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import {
@@ -61,7 +62,7 @@
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import NotesDialog from "./NotesDialog.svelte";
   import LibraryChips from "./LibraryChips.svelte";
-  import GameDetails from "./GameDetails.svelte";
+  import GamePage from "./GamePage.svelte";
   import type { Game, StoreGame, StoreKind } from "#lib/types.ts";
   import type { GameFormTab } from "./GameForm.svelte";
 
@@ -71,17 +72,20 @@
     onAddNew,
     onInstallStoreGame,
     onShowPrefix,
+    openKey = $bindable(null),
+    header,
   }: {
     onEdit: (game: Game, tab?: GameFormTab) => void;
     onEditArtwork: (game: Game) => void;
     onAddNew?: () => void;
     onInstallStoreGame: (game: StoreGame) => void;
     onShowPrefix?: (path: string) => void;
+    // The key of the game whose page is open, instead of the list.
+    openKey?: string | null;
+    header: Snippet;
   } = $props();
 
   let showingNotes = $state<Game | null>(null);
-  // The key of the game whose details are open.
-  let detailsKey = $state<string | null>(null);
 
   const VIEW_MODE_KEY = "library-view-mode";
 
@@ -134,7 +138,31 @@
   let counts = $derived(collectionCounts(entries, $libraryMeta, source));
   let perSource = $derived(sourceCounts(entries, $libraryMeta));
   let continuePlaying = $derived(!query.trim() && collection === "all" && source === "all" ? recentlyPlayed(entries, $libraryMeta, 8) : []);
-  let detailsEntry = $derived(entries.find((entry) => entry.key === detailsKey) ?? null);
+  let openEntry = $derived(entries.find((entry) => entry.key === openKey) ?? null);
+
+  // The list stays in the page while a game's is open, so going back is
+  // instant and ends where it started: same place, same focus.
+  let list = $state<HTMLElement>();
+  let cameFrom: { scrollTop: number; opener: Element | null } | null = null;
+
+  function openGame(key: string) {
+    const scroller = list?.closest("main");
+    cameFrom = { scrollTop: scroller?.scrollTop ?? 0, opener: document.activeElement };
+    openKey = key;
+    tick().then(() => {
+      if (scroller) scroller.scrollTop = 0;
+    });
+  }
+
+  // However it closed: the back button, the sidebar, or the game is gone.
+  $effect(() => {
+    if (openEntry || !cameFrom) return;
+    const { scrollTop, opener } = cameFrom;
+    cameFrom = null;
+    const scroller = list?.closest("main");
+    if (scroller) scroller.scrollTop = scrollTop;
+    if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+  });
 
   $effect(() => {
     try {
@@ -158,6 +186,15 @@
   function handleKeydown(event: KeyboardEvent) {
     const target = event.target as HTMLElement | null;
     const typing = target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']") != null;
+    if (openEntry) {
+      const back = (event.key === "Escape" && !closesPicker(event)) || (event.key === "ArrowLeft" && event.altKey);
+      // Later, so a menu or dialog on top can take the key first.
+      if (back && !typing)
+        setTimeout(() => {
+          if (!event.defaultPrevented) openKey = null;
+        });
+      return;
+    }
     if (event.key === "/" && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       searchInput?.focus();
@@ -264,7 +301,13 @@
   }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window
+  onkeydown={handleKeydown}
+  onmouseup={(event) => {
+    // The mouse's back button.
+    if (event.button === 3 && openEntry) openKey = null;
+  }}
+/>
 
 {#snippet entryView(entry: Entry, asRow: boolean)}
   {@const favorite = $libraryMeta.favorites.includes(entry.key)}
@@ -284,7 +327,7 @@
       favorite,
       compat,
       onToggleFavorite: () => setFavorite(entry.key, !favorite),
-      onOpenDetails: () => (detailsKey = entry.key),
+      onOpenDetails: () => openGame(entry.key),
       test: testOf($libraryMeta, entry.key, game),
     }}
     {#if asRow}
@@ -304,7 +347,7 @@
       favorite,
       compat,
       onToggleFavorite: () => setFavorite(entry.key, !favorite),
-      onOpenDetails: () => (detailsKey = entry.key),
+      onOpenDetails: () => openGame(entry.key),
     }}
     {#if asRow}
       <StoreGameRow {...props} />
@@ -346,133 +389,150 @@
   </section>
 {/snippet}
 
-{#if hasAnything}
-  <div class="toolbar">
-    <div class="search">
-      <Search size="1.05rem" aria-hidden="true" />
-      <input
-        bind:this={searchInput}
-        type="search"
-        placeholder={m.gameList_toolbar_searchShortcut()}
-        bind:value={query}
-        aria-label={m.gameList_toolbar_searchLabel()}
-      >
-    </div>
+{#if openEntry}
+  {#key openEntry.key}
+    <GamePage
+      entry={openEntry}
+      onBack={() => (openKey = null)}
+      {onEdit}
+      {onEditArtwork}
+      {onInstallStoreGame}
+      {onShowPrefix}
+      onRemove={handleRemove}
+      onExportToSteam={(game) => runSteamAction(game, "export")}
+      onRemoveFromSteam={(game) => runSteamAction(game, "remove")}
+    />
+  {/key}
+{/if}
 
-    {#if storesInLibrary.length > 0 || source !== "all"}
-      <select bind:value={source} aria-label={m.gameList_sources_label()}>
-        {#each sourceOptions as option (option)}
-          <option value={option}>
-            {option === "all" ? m.gameList_sources_all() : option === "local" ? m.gameList_sources_local() : storeName(option)}
-            ({perSource[option] ?? 0})
-          </option>
-        {/each}
-      </select>
-    {/if}
-
-    <select bind:value={sortBy} aria-label={m.gameList_toolbar_sortLabel()}>
-      <option value="name-asc">{m.gameList_toolbar_sortNameAsc()}</option>
-      <option value="name-desc">{m.gameList_toolbar_sortNameDesc()}</option>
-      <option value="last-played">{m.gameList_toolbar_sortLastPlayed()}</option>
-      <option value="recently-added">{m.gameList_toolbar_sortRecentlyAdded()}</option>
-      <option value="playtime">{m.gameList_toolbar_sortPlaytime()}</option>
-      <option value="runner">{m.gameList_toolbar_sortRunner()}</option>
-    </select>
-
-    <div class="toolbar-end">
-      {#if viewMode === "grid"}
+<div bind:this={list} hidden={openEntry !== null}>
+  {@render header()}
+  {#if hasAnything}
+    <div class="toolbar">
+      <div class="search">
+        <Search size="1.05rem" aria-hidden="true" />
         <input
-          type="range"
-          class="size"
-          min="130"
-          max="260"
-          step="10"
-          bind:value={cardSize}
-          aria-label={m.gameList_toolbar_cardSize()}
-          title={m.gameList_toolbar_cardSize()}
+          bind:this={searchInput}
+          type="search"
+          placeholder={m.gameList_toolbar_searchShortcut()}
+          bind:value={query}
+          aria-label={m.gameList_toolbar_searchLabel()}
         >
+      </div>
+
+      {#if storesInLibrary.length > 0 || source !== "all"}
+        <select bind:value={source} aria-label={m.gameList_sources_label()}>
+          {#each sourceOptions as option (option)}
+            <option value={option}>
+              {option === "all" ? m.gameList_sources_all() : option === "local" ? m.gameList_sources_local() : storeName(option)}
+              ({perSource[option] ?? 0})
+            </option>
+          {/each}
+        </select>
       {/if}
 
-      <div class="segmented" role="group" aria-label={m.gameList_toolbar_viewToggleLabel()}>
-        <button
-          type="button"
-          class:active={viewMode === "grid"}
-          aria-pressed={viewMode === "grid"}
-          onclick={() => (viewMode = "grid")}
-          aria-label={m.gameList_toolbar_gridView()}
-          title={m.gameList_toolbar_gridView()}
-        >
-          <LayoutGrid size="1.1rem" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          class:active={viewMode === "list"}
-          aria-pressed={viewMode === "list"}
-          onclick={() => (viewMode = "list")}
-          aria-label={m.gameList_toolbar_listView()}
-          title={m.gameList_toolbar_listView()}
-        >
-          <List size="1.1rem" aria-hidden="true" />
-        </button>
+      <select bind:value={sortBy} aria-label={m.gameList_toolbar_sortLabel()}>
+        <option value="name-asc">{m.gameList_toolbar_sortNameAsc()}</option>
+        <option value="name-desc">{m.gameList_toolbar_sortNameDesc()}</option>
+        <option value="last-played">{m.gameList_toolbar_sortLastPlayed()}</option>
+        <option value="recently-added">{m.gameList_toolbar_sortRecentlyAdded()}</option>
+        <option value="playtime">{m.gameList_toolbar_sortPlaytime()}</option>
+        <option value="runner">{m.gameList_toolbar_sortRunner()}</option>
+      </select>
+
+      <div class="toolbar-end">
+        {#if viewMode === "grid"}
+          <input
+            type="range"
+            class="size"
+            min="130"
+            max="260"
+            step="10"
+            bind:value={cardSize}
+            aria-label={m.gameList_toolbar_cardSize()}
+            title={m.gameList_toolbar_cardSize()}
+          >
+        {/if}
+
+        <div class="segmented" role="group" aria-label={m.gameList_toolbar_viewToggleLabel()}>
+          <button
+            type="button"
+            class:active={viewMode === "grid"}
+            aria-pressed={viewMode === "grid"}
+            onclick={() => (viewMode = "grid")}
+            aria-label={m.gameList_toolbar_gridView()}
+            title={m.gameList_toolbar_gridView()}
+          >
+            <LayoutGrid size="1.1rem" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class:active={viewMode === "list"}
+            aria-pressed={viewMode === "list"}
+            onclick={() => (viewMode = "list")}
+            aria-label={m.gameList_toolbar_listView()}
+            title={m.gameList_toolbar_listView()}
+          >
+            <List size="1.1rem" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </div>
-  </div>
 
-  <LibraryChips bind:collection {counts} categories={$libraryMeta.categories} />
-{/if}
+    <LibraryChips bind:collection {counts} categories={$libraryMeta.categories} />
+  {/if}
 
-{#if loadError && !hasAnything}
-  <p class="load-error">{m.gameList_loadFailed({ error: backendError(loadError) })}</p>
-{:else if !hasAnything}
-  <div class="empty-state">
-    <span class="empty-icon"><Gamepad2 size="1.5rem" aria-hidden="true" /></span>
-    <h3>{m.gameList_emptyLibrary_title()}</h3>
-    <p>{m.gameList_emptyLibrary_hint()}</p>
-    {#if nativeLibrary}
-      <p class="native-library">{m.gameList_emptyLibrary_nativeFound({ path: nativeLibrary })}</p>
-    {/if}
-    {#if onAddNew}
-      <button type="button" class="primary" onclick={onAddNew}>{m.library_addGame()}</button>
-    {/if}
-  </div>
-{:else if shown.installed.length === 0 && shown.available.length === 0}
-  {#if query.trim()}
+  {#if loadError && !hasAnything}
+    <p class="load-error">{m.gameList_loadFailed({ error: backendError(loadError) })}</p>
+  {:else if !hasAnything}
     <div class="empty-state">
-      <span class="empty-icon"><Search size="1.5rem" aria-hidden="true" /></span>
-      <h3>{m.gameList_emptySearch_title()}</h3>
-      <p>{m.gameList_emptySearch_hint({ query })}</p>
+      <span class="empty-icon"><Gamepad2 size="1.5rem" aria-hidden="true" /></span>
+      <h3>{m.gameList_emptyLibrary_title()}</h3>
+      <p>{m.gameList_emptyLibrary_hint()}</p>
+      {#if nativeLibrary}
+        <p class="native-library">{m.gameList_emptyLibrary_nativeFound({ path: nativeLibrary })}</p>
+      {/if}
+      {#if onAddNew}
+        <button type="button" class="primary" onclick={onAddNew}>{m.library_addGame()}</button>
+      {/if}
     </div>
+  {:else if shown.installed.length === 0 && shown.available.length === 0}
+    {#if query.trim()}
+      <div class="empty-state">
+        <span class="empty-icon"><Search size="1.5rem" aria-hidden="true" /></span>
+        <h3>{m.gameList_emptySearch_title()}</h3>
+        <p>{m.gameList_emptySearch_hint({ query })}</p>
+      </div>
+    {:else}
+      <div class="empty-state">
+        <span class="empty-icon"><FolderOpen size="1.5rem" aria-hidden="true" /></span>
+        <h3>{m.gameList_emptyCollection_title()}</h3>
+        <p>{m.gameList_emptyCollection_hint()}</p>
+      </div>
+    {/if}
   {:else}
-    <div class="empty-state">
-      <span class="empty-icon"><FolderOpen size="1.5rem" aria-hidden="true" /></span>
-      <h3>{m.gameList_emptyCollection_title()}</h3>
-      <p>{m.gameList_emptyCollection_hint()}</p>
-    </div>
+    {#if continuePlaying.length > 0}
+      <section class="section">
+        <h2 class="section-title">{m.gameList_section_continue()}</h2>
+        <div class="strip" style:--card-min="{cardSize}px">
+          {#each continuePlaying as entry (entry.key)}
+            {@render entryView(entry, false)}
+          {/each}
+        </div>
+      </section>
+    {/if}
+    {#if shown.installed.length > 0}
+      {@render section("installed", m.gameList_section_installed(), shown.installed)}
+    {/if}
+    {#if shown.available.length > 0}
+      {@render section("available", m.gameList_section_available(), shown.available)}
+    {/if}
   {/if}
-{:else}
-  {#if continuePlaying.length > 0}
-    <section class="section">
-      <h2 class="section-title">{m.gameList_section_continue()}</h2>
-      <div class="strip" style:--card-min="{cardSize}px">
-        {#each continuePlaying as entry (entry.key)}
-          {@render entryView(entry, false)}
-        {/each}
-      </div>
-    </section>
-  {/if}
-  {#if shown.installed.length > 0}
-    {@render section("installed", m.gameList_section_installed(), shown.installed)}
-  {/if}
-  {#if shown.available.length > 0}
-    {@render section("available", m.gameList_section_available(), shown.available)}
-  {/if}
-{/if}
+</div>
 
 {#if steamNotice}
   <div class="notice {steamNotice.kind}" role="status">{steamNotice.text}</div>
 {/if}
-
-<GameDetails entry={detailsEntry} onClose={() => (detailsKey = null)} {onEdit} {onEditArtwork} {onInstallStoreGame} {onShowPrefix} />
 
 <NotesDialog
   game={showingNotes}

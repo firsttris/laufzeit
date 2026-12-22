@@ -93,6 +93,8 @@
     void view;
     mainEl.scrollTop = 0;
   });
+  // The game whose page is open in the library.
+  let openGameKey = $state<string | null>(null);
   let editing = $state<Game | "new" | null>(null);
   let editingTab = $state<GameFormTab | undefined>(undefined);
   let pickingArtworkFor = $state<Game | null>(null);
@@ -111,9 +113,11 @@
   }
 
   function show(next: View) {
+    if (next === view && next === "library") openGameKey = null;
     if (next === view && next !== "prefixes") return;
     leave(() => {
       prefixFocus = null;
+      openGameKey = null;
       view = next;
     });
   }
@@ -198,30 +202,6 @@
 
   <main bind:this={mainEl}>
     {#if view === "library"}
-      <div class="page-header">
-        <div>
-          <h1>{m.library_heading()}</h1>
-          {#if $games.length > 0 || availableCount > 0}
-            <p class="subtitle">
-              {m.library_gameCount({ count: $games.length })}
-              {#if availableCount > 0}
-                · {m.library_storeAvailableCount({ count: availableCount })}
-              {/if}
-            </p>
-          {/if}
-        </div>
-        <button
-          type="button"
-          class="primary"
-          onclick={() => {
-            editingTab = undefined;
-            editing = "new";
-          }}
-        >
-          <Plus size="1.1em" aria-hidden="true" />
-          {m.library_addGame()}
-        </button>
-      </div>
       <GameList
         onEdit={(game, tab) => {
           editingTab = tab;
@@ -237,7 +217,35 @@
           prefixFocus = path;
           view = "prefixes";
         }}
-      />
+        bind:openKey={openGameKey}
+      >
+        {#snippet header()}
+          <div class="page-header">
+            <div>
+              <h1>{m.library_heading()}</h1>
+              {#if $games.length > 0 || availableCount > 0}
+                <p class="subtitle">
+                  {m.library_gameCount({ count: $games.length })}
+                  {#if availableCount > 0}
+                    · {m.library_storeAvailableCount({ count: availableCount })}
+                  {/if}
+                </p>
+              {/if}
+            </div>
+            <button
+              type="button"
+              class="primary"
+              onclick={() => {
+                editingTab = undefined;
+                editing = "new";
+              }}
+            >
+              <Plus size="1.1em" aria-hidden="true" />
+              {m.library_addGame()}
+            </button>
+          </div>
+        {/snippet}
+      </GameList>
     {:else if view === "prefixes"}
       <PrefixManager
         focusPath={prefixFocus}

@@ -1,0 +1,574 @@
+//! What a game is about, for its page: description, pictures, developer,
+//! genres and so on. Steam's store tells the most and is asked first; for a
+//! game it doesn't have, the store it was bought from is: GOG by its public
+//! address, Epic by the metadata Legendary keeps of the library. None of
+//! this needs a key.
+//!
+//! The Steam app id comes from the game's UMU id where there is one.
+//! Otherwise the store is searched for the name, and only a game of exactly
+//! that name counts: no description is better than another game's.
+//!
+//! Answers are cached under the cache dir (`game-info/`), so a page opens
+//! at once the next time and offline too.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use tauri::{AppHandle, Manager};
+
+use crate::commands::library::now_secs;
+use crate::commands::stores::epic_metadata_file;
+use crate::error::AppError;
+use crate::locale::Locale;
+use crate::models::StoreKind;
+
+const SEARCH_URL: &str = "https://store.steampowered.com/api/storesearch/";
+const DETAILS_URL: &str = "https://store.steampowered.com/api/appdetails";
+const GOG_URL: &str = "https://api.gog.com/v2/games/";
+const CACHE_MAX_AGE_SECS: u64 = 30 * 24 * 60 * 60;
+/// A game no store told about is looked for again after a few days.
+const MISSING_MAX_AGE_SECS: u64 = 3 * 24 * 60 * 60;
+/// The page shows what's there meanwhile; a slow answer isn't worth more.
+const TIMEOUT: Duration = Duration::from_secs(20);
+const MAX_SCREENSHOTS: usize = 12;
+
+/// One picture of a game, small for the strip and large for the page.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct Screenshot {
+    pub thumb: String,
+    pub full: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum TextKind {
+    Heading,
+    Paragraph,
+    Item,
+}
+
+/// A piece of the long description, as plain text.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct TextBlock {
+    pub kind: TextKind,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct GameInfo {
+    /// The store this is from, as it's called.
+    pub source: String,
+    /// The game's page there.
+    pub page_url: Option<String>,
+    pub summary: String,
+    pub about: Vec<TextBlock>,
+    pub developers: Vec<String>,
+    pub publishers: Vec<String>,
+    pub genres: Vec<String>,
+    /// As Steam writes it, in the page's language.
+    pub release_date: Option<String>,
+    pub metacritic: Option<u32>,
+    /// Wide pictures for the top of the page, best first. The first one is
+    /// missing for some games, so the page tries them in turn.
+    pub heroes: Vec<String>,
+    pub screenshots: Vec<Screenshot>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Cached {
+    info: Option<GameInfo>,
+    fetched_at: u64,
+}
+
+/// Which game to tell about.
+struct Wanted {
+    name: String,
+    steam_app_id: Option<u32>,
+    /// The store it's from and what it's called there.
+    store: Option<(StoreKind, String)>,
+}
+
+fn fresh(cached: &Cached, now: u64) -> bool {
+    let max_age = if cached.info.is_some() {
+        CACHE_MAX_AGE_SECS
+    } else {
+        MISSING_MAX_AGE_SECS
+    };
+    now.saturating_sub(cached.fetched_at) < max_age
+}
+
+fn cache_file(dir: &Path, game: &Wanted, locale: Locale) -> PathBuf {
+    let store = game.store.as_ref();
+    let store = store.map(|(kind, app)| format!("{kind:?}:{app}"));
+    let wanted = format!(
+        "{}|{:?}|{}",
+        plain_name(&game.name),
+        game.steam_app_id,
+        store.unwrap_or_default()
+    );
+    let game = hex::encode(&Sha256::digest(wanted.as_bytes())[..12]);
+    dir.join(format!("{game}-{}.json", steam_language(locale)))
+}
+
+fn read_cache(path: &Path) -> Option<Cached> {
+    serde_json::from_slice(&fs::read(path).ok()?).ok()
+}
+
+fn write_cache(path: &Path, cached: &Cached) {
+    if let Some(dir) = path.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    if let Ok(json) = serde_json::to_vec(cached) {
+        let _ = fs::write(path, json);
+    }
+}
+
+fn steam_language(locale: Locale) -> &'static str {
+    match locale {
+        Locale::De => "german",
+        Locale::En => "english",
+    }
+}
+
+/// A name without case, signs and spaces: "NieR:Automata™" is
+/// "nierautomata", however a store writes it.
+fn plain_name(name: &str) -> String {
+    name.replace('&', " and ")
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// Endings a store adds to the same game's name.
+const EDITIONS: [&str; 11] = [
+    "gameoftheyearedition",
+    "gotyedition",
+    "goty",
+    "definitiveedition",
+    "enhancededition",
+    "completeedition",
+    "deluxeedition",
+    "standardedition",
+    "ultimateedition",
+    "directorscut",
+    "remastered",
+];
+
+fn without_edition(plain: &str) -> &str {
+    EDITIONS
+        .iter()
+        .find_map(|edition| plain.strip_suffix(edition))
+        .filter(|rest| !rest.is_empty())
+        .unwrap_or(plain)
+}
+
+/// What to search for: the store finds nothing for a name with signs or an
+/// edition it doesn't write the same way.
+fn search_term(name: &str) -> String {
+    let words: Vec<&str> = name
+        .split(|c: char| !c.is_alphanumeric() && c != '\'')
+        .filter(|word| !word.is_empty())
+        .collect();
+    // The fewest words that still are the name without its edition.
+    let plain = plain_name(&words.concat());
+    let bare = without_edition(&plain);
+    (1..=words.len())
+        .map(|count| &words[..count])
+        .find(|words| plain_name(&words.concat()) == bare)
+        .unwrap_or(&words)
+        .join(" ")
+}
+
+/// The app in a store search's answer that is this game: of the same name,
+/// or else of the same name but for the edition.
+fn matching_app(answer: &Value, name: &str) -> Option<u32> {
+    let wanted = plain_name(name);
+    if wanted.is_empty() {
+        return None;
+    }
+    let apps: Vec<(u32, String)> = answer["items"]
+        .as_array()?
+        .iter()
+        .filter(|item| item["type"] == "app")
+        .filter_map(|item| {
+            let id = item["id"].as_u64()?.try_into().ok()?;
+            Some((id, plain_name(item["name"].as_str()?)))
+        })
+        .collect();
+    apps.iter()
+        .find(|(_, found)| *found == wanted)
+        .or_else(|| {
+            apps.iter()
+                .find(|(_, found)| without_edition(found) == without_edition(&wanted))
+        })
+        .map(|(id, _)| *id)
+}
+
+/// Only pictures from the stores' own servers: the window loads no others
+/// (`csp` in tauri.conf.json).
+fn image_url(value: &Value) -> Option<String> {
+    let url = reqwest::Url::parse(value.as_str()?).ok()?;
+    let host = url.host_str()?;
+    (url.scheme() == "https"
+        && (host.ends_with(".steamstatic.com") || host == "images.gog-statics.com"))
+        .then(|| url.to_string())
+}
+
+fn texts(value: &Value, field: Option<&str>) -> Vec<String> {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| field.map_or(entry, |field| &entry[field]).as_str())
+        .map(|text| decode_entities(text).trim().to_string())
+        .filter(|text| !text.is_empty())
+        .collect()
+}
+
+/// What `appdetails` says about an app; `None` for one that isn't in the
+/// store (any more) or isn't a game.
+fn parse_details(answer: &Value, app_id: u32) -> Option<GameInfo> {
+    let app = &answer[app_id.to_string()];
+    if app["success"] != true {
+        return None;
+    }
+    let data = &app["data"];
+    let screenshots: Vec<Screenshot> = data["screenshots"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|shot| {
+            Some(Screenshot {
+                thumb: image_url(&shot["path_thumbnail"])?,
+                full: image_url(&shot["path_full"])?,
+            })
+        })
+        .take(MAX_SCREENSHOTS)
+        .collect();
+    let hero = format!(
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{app_id}/library_hero.jpg"
+    );
+    let heroes = std::iter::once(hero)
+        .chain(screenshots.first().map(|shot| shot.full.clone()))
+        .chain(image_url(&data["header_image"]))
+        .collect();
+    let summary = data["short_description"].as_str().unwrap_or_default();
+    Some(GameInfo {
+        source: "Steam".into(),
+        page_url: Some(format!("https://store.steampowered.com/app/{app_id}")),
+        summary: decode_entities(summary).trim().to_string(),
+        about: text_blocks(data["about_the_game"].as_str().unwrap_or_default()),
+        developers: texts(&data["developers"], None),
+        publishers: texts(&data["publishers"], None),
+        genres: texts(&data["genres"], Some("description")),
+        release_date: data["release_date"]["date"]
+            .as_str()
+            .map(str::trim)
+            .filter(|date| !date.is_empty())
+            .map(String::from),
+        metacritic: data["metacritic"]["score"]
+            .as_u64()
+            .and_then(|score| score.try_into().ok()),
+        heroes,
+        screenshots,
+    })
+}
+
+/// What GOG says about a game it sells or sold.
+fn parse_gog(answer: &Value) -> Option<GameInfo> {
+    let more = &answer["_embedded"];
+    more["product"]["title"].as_str()?;
+    let picture = |link: &Value, format: &str| {
+        let url = link["href"].as_str()?.replace("{formatter}", format);
+        image_url(&Value::String(url))
+    };
+    let screenshots: Vec<Screenshot> = more["screenshots"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|shot| {
+            let link = &shot["_links"]["self"];
+            Some(Screenshot {
+                thumb: picture(link, "product_card_screenshot_748")?,
+                full: picture(link, "1600")?,
+            })
+        })
+        .take(MAX_SCREENSHOTS)
+        .collect();
+    let links = &answer["_links"];
+    let heroes = [&links["galaxyBackgroundImage"], &links["backgroundImage"]]
+        .into_iter()
+        .filter_map(|link| picture(link, ""))
+        .chain(screenshots.first().map(|shot| shot.full.clone()))
+        .collect();
+    Some(GameInfo {
+        source: "GOG".into(),
+        page_url: links["store"]["href"]
+            .as_str()
+            .filter(|url| url.starts_with("https://www.gog.com/"))
+            .map(String::from),
+        summary: String::new(),
+        about: text_blocks(answer["description"].as_str().unwrap_or_default()),
+        developers: texts(&more["developers"], Some("name")),
+        publishers: texts(&more["publishers"], Some("name")),
+        genres: texts(&more["tags"], Some("name"))
+            .into_iter()
+            .take(4)
+            .collect(),
+        release_date: more["product"]["globalReleaseDate"]
+            .as_str()
+            .and_then(|date| date.get(..10))
+            .map(String::from),
+        metacritic: None,
+        heroes,
+        screenshots,
+    })
+}
+
+/// What Legendary knows about an Epic game; many have only a few words.
+fn parse_epic(file: &Value) -> Option<GameInfo> {
+    let data = &file["metadata"];
+    let title = data["title"].as_str().unwrap_or_default();
+    // Some publishers put just the name, or nothing, as the description.
+    let about: Vec<TextBlock> = ["longDescription", "description"]
+        .iter()
+        .filter_map(|field| data[*field].as_str())
+        .map(text_blocks)
+        .find(|blocks| {
+            blocks
+                .iter()
+                .any(|block| plain_name(&block.text) != plain_name(title))
+        })
+        .unwrap_or_default();
+    let developer = data["developer"].as_str().map(str::trim);
+    let developers: Vec<String> = developer
+        .filter(|name| !name.is_empty())
+        .map(String::from)
+        .into_iter()
+        .collect();
+    (!about.is_empty() || !developers.is_empty()).then(|| GameInfo {
+        source: "Epic Games".into(),
+        page_url: None,
+        summary: String::new(),
+        about,
+        developers,
+        publishers: Vec::new(),
+        genres: Vec::new(),
+        release_date: None,
+        metacritic: None,
+        heroes: Vec::new(),
+        screenshots: Vec::new(),
+    })
+}
+
+/// The characters HTML writes as `&…;`, as far as descriptions use them.
+fn decode_entities(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('&') {
+        out.push_str(&rest[..start]);
+        rest = &rest[start..];
+        let decoded = rest.find(';').filter(|end| *end <= 10).and_then(|end| {
+            let name = &rest[1..end];
+            let c = match name {
+                "amp" => '&',
+                "lt" => '<',
+                "gt" => '>',
+                "quot" => '"',
+                "apos" => '\'',
+                "nbsp" => ' ',
+                "reg" => '®',
+                "trade" => '™',
+                "copy" => '©',
+                "ndash" => '–',
+                "mdash" => '—',
+                "hellip" => '…',
+                "bull" => '•',
+                _ => {
+                    let number = name.strip_prefix('#')?;
+                    let code = match number.strip_prefix(['x', 'X']) {
+                        Some(hex) => u32::from_str_radix(hex, 16).ok()?,
+                        None => number.parse().ok()?,
+                    };
+                    char::from_u32(code)?
+                }
+            };
+            Some((c, end + 1))
+        });
+        let (c, length) = decoded.unwrap_or(('&', 1));
+        out.push(c);
+        rest = &rest[length..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The store's HTML as plain text in pieces. The window never gets to see
+/// the HTML itself: it comes from whoever sells the game.
+fn text_blocks(html: &str) -> Vec<TextBlock> {
+    let mut blocks = Vec::new();
+    let mut kind = TextKind::Paragraph;
+    let mut text = String::new();
+    let mut end_block = |kind: TextKind, text: &mut String| {
+        let decoded = decode_entities(text);
+        let line = decoded.split_whitespace().collect::<Vec<_>>().join(" ");
+        text.clear();
+        if !line.is_empty() {
+            blocks.push(TextBlock { kind, text: line });
+        }
+    };
+    let mut rest = html;
+    while let Some(start) = rest.find('<') {
+        text.push_str(&rest[..start]);
+        let Some(length) = rest[start..].find('>') else {
+            // A `<` that is no tag.
+            text.push_str(&rest[start..]);
+            rest = "";
+            break;
+        };
+        let tag = &rest[start + 1..start + length];
+        rest = &rest[start + length + 1..];
+        let closing = tag.starts_with('/');
+        let name = tag
+            .trim_start_matches('/')
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let next = match name.as_str() {
+            "h1" | "h2" | "h3" | "h4" => Some(TextKind::Heading),
+            "li" => Some(TextKind::Item),
+            "br" => Some(kind),
+            "p" | "div" | "ul" | "ol" | "table" | "tr" | "video" | "img" => {
+                Some(TextKind::Paragraph)
+            }
+            // Bold, italic, links and the like are just text.
+            _ => None,
+        };
+        if let Some(next) = next {
+            end_block(kind, &mut text);
+            kind = if closing { TextKind::Paragraph } else { next };
+        }
+    }
+    text.push_str(rest);
+    end_block(kind, &mut text);
+    blocks
+}
+
+async fn get_json(url: &str, query: &[(&str, &str)]) -> Result<Value, reqwest::Error> {
+    let url = reqwest::Url::parse_with_params(url, query).expect("a fixed address");
+    crate::http::client()
+        .get(url)
+        .timeout(TIMEOUT)
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await
+}
+
+/// `Ok(None)`: Steam answered, and doesn't have the game.
+async fn from_steam(game: &Wanted, locale: Locale) -> Result<Option<GameInfo>, reqwest::Error> {
+    let app_id = match game.steam_app_id {
+        Some(id) => Some(id),
+        None => {
+            // The English names, as the other stores have them.
+            let term = search_term(&game.name);
+            let query = [("term", term.as_str()), ("l", "english"), ("cc", "US")];
+            matching_app(&get_json(SEARCH_URL, &query).await?, &game.name)
+        }
+    };
+    let Some(app_id) = app_id else {
+        return Ok(None);
+    };
+    let id = app_id.to_string();
+    let query = [("appids", id.as_str()), ("l", steam_language(locale))];
+    Ok(parse_details(&get_json(DETAILS_URL, &query).await?, app_id))
+}
+
+async fn from_gog(id: &str, locale: Locale) -> Result<Option<GameInfo>, reqwest::Error> {
+    // Its ids are numbers; nothing else belongs in the address.
+    if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
+        return Ok(None);
+    }
+    let language = match locale {
+        Locale::De => "de-DE",
+        Locale::En => "en-US",
+    };
+    match get_json(&format!("{GOG_URL}{id}"), &[("locale", language)]).await {
+        Ok(answer) => Ok(parse_gog(&answer)),
+        Err(e) if e.status() == Some(reqwest::StatusCode::NOT_FOUND) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// A game's description and pictures, or `None` if no store has it or can
+/// be reached: its page then goes without.
+#[tauri::command]
+pub async fn get_game_info(
+    app: AppHandle,
+    name: String,
+    steam_app_id: Option<u32>,
+    store: Option<StoreKind>,
+    app_name: Option<String>,
+    locale: String,
+) -> Result<Option<GameInfo>, AppError> {
+    let locale = Locale::from_code(&locale);
+    let game = Wanted {
+        name,
+        steam_app_id,
+        store: store.zip(app_name),
+    };
+    let dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| format!("Could not resolve cache directory: {e}"))?
+        .join("game-info");
+    let path = cache_file(&dir, &game, locale);
+    let cached = read_cache(&path);
+    let now = now_secs();
+    if let Some(cached) = cached.as_ref().filter(|cached| fresh(cached, now)) {
+        return Ok(cached.info.clone());
+    }
+
+    let steam = from_steam(&game, locale).await;
+    // Only an answer from every store asked is worth keeping: with Steam
+    // out of reach, the next look should try it again.
+    let mut answered = steam.is_ok();
+    let mut info = steam.ok().flatten();
+    if info.is_none() {
+        info = match &game.store {
+            Some((StoreKind::Gog, id)) => {
+                let gog = from_gog(id, locale).await;
+                answered &= gog.is_ok();
+                gog.ok().flatten()
+            }
+            Some((StoreKind::Epic, id)) => epic_metadata_file(&app, id)
+                .and_then(|file| serde_json::from_slice(&fs::read(file).ok()?).ok())
+                .and_then(|file: Value| parse_epic(&file)),
+            _ => None,
+        };
+    }
+    if answered {
+        let cached = Cached {
+            info,
+            fetched_at: now,
+        };
+        write_cache(&path, &cached);
+        return Ok(cached.info);
+    }
+    // An old description is as good as a new one.
+    Ok(cached.and_then(|cached| cached.info).or(info))
+}
+
+#[cfg(test)]
+mod tests;
