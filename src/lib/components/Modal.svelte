@@ -120,7 +120,8 @@
     background: var(--surface);
     border: 1px solid var(--border-strong);
     border-radius: 14px;
-    width: min(520px, 100%);
+    /* In rem, to grow with the text in Big Picture. */
+    width: min(34.7rem, 100%);
     /* As tall as the window allows; only the body scrolls, so the title
        and close button stay in view however long the content is. */
     max-height: 100%;
@@ -130,7 +131,7 @@
   }
 
   .panel.wide {
-    width: min(860px, 100%);
+    width: min(57.4rem, 100%);
   }
 
   header {

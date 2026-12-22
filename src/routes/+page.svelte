@@ -235,7 +235,10 @@
     // Gamescope fills the screen with it already.
     startsInBigPicture()
       .then((starts) => {
-        if (starts && !restoredBackup) big = true;
+        if (!starts || restoredBackup) return;
+        // It shows the library, whatever was opened until the answer.
+        view = "library";
+        big = true;
       })
       .catch(() => {});
   });

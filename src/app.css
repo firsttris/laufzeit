@@ -780,8 +780,8 @@ details[open] > summary::before {
 /* A checkbox that switches something at once, as in SettingToggle.svelte. */
 input[type="checkbox"].as-switch {
   position: relative;
-  width: 42px;
-  height: 24px;
+  width: 2.8rem;
+  height: 1.6rem;
   flex-shrink: 0;
   border: none;
   border-radius: 999px;
@@ -791,10 +791,10 @@ input[type="checkbox"].as-switch {
 input[type="checkbox"].as-switch::before,
 input[type="checkbox"].as-switch:checked::before {
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.2rem;
+  height: 1.2rem;
   border: none;
   border-radius: 50%;
   background: #fff;
@@ -809,7 +809,7 @@ input[type="checkbox"].as-switch:checked {
 
 input[type="checkbox"].as-switch:checked::before {
   background: var(--on-accent);
-  transform: translateX(18px);
+  transform: translateX(1.2rem);
 }
 
 .lucide {

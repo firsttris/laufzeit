@@ -55,16 +55,18 @@
   const infos = new Map<string, Promise<GameInfo | null>>();
   let info = $state<{ key: string; info: GameInfo | null } | null>(null);
   let key = $derived(chosen?.key ?? null);
+  // Known a while after the start; what was found without it may be nothing.
+  let steamAppId = $derived(key ? ($compatibility[key]?.steam_app_id ?? null) : null);
   $effect(() => {
     if (!key || !active) return;
     const asked = key;
+    const steamId = steamAppId;
     let stale = false;
     const timer = setTimeout(() => {
       if (!chosen) return;
-      const cacheKey = `${asked} ${getLocale()}`;
+      const cacheKey = `${asked} ${steamId} ${getLocale()}`;
       const from = chosen.kind === "store" ? chosen.storeGame : chosen.game.store;
-      const answer =
-        infos.get(cacheKey) ?? getGameInfo(chosen.name, $compatibility[asked]?.steam_app_id ?? null, from?.store ?? null, from?.app_name ?? null, getLocale());
+      const answer = infos.get(cacheKey) ?? getGameInfo(chosen.name, steamId, from?.store ?? null, from?.app_name ?? null, getLocale());
       infos.set(cacheKey, answer);
       answer
         .then((found) => {
@@ -92,14 +94,30 @@
   });
   let clock = $derived(now.toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" }));
 
-  // The first game has the focus from the start, so the first press moves on.
+  // A game always has the focus, so every press does something: the first one
+  // from the start; the one after it when the game that had it is gone.
   let root: HTMLElement;
-  let started = false;
+  let place: { key: string; shelf: ShelfId; index: number } | null = null;
+
+  function tileAtPlace(): HTMLElement | undefined {
+    if (!place) return;
+    const { key, shelf, index } = place;
+    // An installed game moves to another row, and the focus with it.
+    const now =
+      shelves.find(({ id, entries }) => id === shelf && entries.some((entry) => entry.key === key)) ??
+      shelves.find(({ entries }) => entries.some((entry) => entry.key === key));
+    const tiles = root.querySelectorAll<HTMLElement>(`[data-shelf="${now?.id ?? shelf}"] .cover-hit`);
+    return tiles[now ? now.entries.findIndex((entry) => entry.key === key) : Math.min(index, tiles.length - 1)];
+  }
+
   $effect(() => {
-    if (started || shelves.length === 0 || !active) return;
-    started = true;
+    if (shelves.length === 0 || !active) return;
     tick().then(() => {
-      if (!hasLayer()) root.querySelector<HTMLElement>("[data-start]")?.focus({ preventScroll: true });
+      const focused = document.activeElement;
+      if (hasLayer() || (focused && focused !== document.body && focused.getClientRects().length > 0)) return;
+      const tile = tileAtPlace();
+      (tile ?? root.querySelector<HTMLElement>("[data-start]"))?.focus({ preventScroll: true });
+      tile?.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
   });
 </script>
@@ -147,7 +165,15 @@
           <h2>{TITLES[shelf.id]()} <span class="count">{shelf.entries.length}</span></h2>
           <div class={shelf.id === "all" || shelf.id === "available" ? "grid" : "row"}>
             {#each shelf.entries as entry, i (entry.key)}
-              <BigPictureTile {entry} start={row === 0 && i === 0} onOpen={() => onOpen(entry.key)} onFocus={() => (chosenKey = entry.key)} />
+              <BigPictureTile
+                {entry}
+                start={row === 0 && i === 0}
+                onOpen={() => onOpen(entry.key)}
+                onFocus={() => {
+                  chosenKey = entry.key;
+                  place = { key: entry.key, shelf: shelf.id, index: i };
+                }}
+              />
             {/each}
           </div>
         </section>

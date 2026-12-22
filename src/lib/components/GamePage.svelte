@@ -80,9 +80,9 @@
 
   // The keyboard goes on from here: what opened the page is hidden now.
   let page: HTMLElement;
-  // With a controller (BigPicture.svelte), straight at the button to play.
+  // With a controller (BigPicture.svelte), straight at the button to play or install.
   onMount(() => {
-    const play = document.documentElement.classList.contains("big-picture") ? page.querySelector<HTMLElement>("button.main") : null;
+    const play = document.documentElement.classList.contains("big-picture") ? page.querySelector<HTMLElement>("button.main, button.install") : null;
     (play ?? page).focus({ preventScroll: true });
   });
 

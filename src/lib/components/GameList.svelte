@@ -201,8 +201,8 @@
         document.exitFullscreen().catch(() => {});
         return;
       }
-      // Moving a trailer's position isn't typing.
-      const writing = typing && !target?.matches("input[type='range']");
+      // Moving a trailer's position or changing a quick setting isn't typing.
+      const writing = typing && !target?.matches("input[type='range'], input[type='checkbox'], select");
       const back = (event.key === "Escape" && !closesPicker(event)) || (event.key === "ArrowLeft" && event.altKey);
       // Later, so a menu or dialog on top can take the key first.
       if (back && !writing)
