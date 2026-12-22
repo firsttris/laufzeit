@@ -32,6 +32,8 @@ def main() -> int:
     lock_path = root / "package-lock.json"
     lock = json.loads(lock_path.read_text(encoding="utf-8"))
     bun = read_bun_lock(root / "bun.lock")
+    # By name and version: one package can be there in several versions.
+    by_spec = {found[0]: found for found in bun.values()}
     errors = []
     for key, entry in lock["packages"].items():
         if not key or entry.get("link"):
@@ -52,6 +54,10 @@ def main() -> int:
             if (root / key).exists():
                 errors.append(f"{key}: {entry.get('version')} in package-lock.json, {version} in bun.lock")
                 continue
+            # npm can also have put another of bun.lock's versions here than bun did.
+            exact = by_spec.get(f"{package}@{entry.get('version')}")
+            if exact:
+                version, integrity = entry["version"], exact[3]
             entry["version"] = version
         basename = name.split("/")[-1]
         entry["resolved"] = f"{REGISTRY}/{name}/-/{basename}-{version}.tgz"

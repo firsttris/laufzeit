@@ -1,8 +1,9 @@
 name: Release
 
 # A tag vX.Y.Z (the button in bump.yml) publishes that version: checks, Rust tests and the Tauri
-# bundles (AppImage, deb, rpm), the Flatpak bundle (flatpak.yml), then the shared GitHub release
-# from firsttris/workflows, which checks the tag against package.json and attaches the bundles.
+# bundles (packages.yml: AppImage, deb, rpm), the Flatpak bundle (flatpak.yml), their signatures for
+# the update button (docs/development.md#releases), then the shared GitHub release from
+# firsttris/workflows, which checks the tag against package.json and attaches the bundles.
 # bump.yml keeps package.json, src-tauri/tauri.conf.json and src-tauri/Cargo.toml on the same
 # version. Run by hand on main: only the build, nothing is released. When main's CI already passed
 # for the code (a release commit from bump.yml changes only versions), the checks and tests are
@@ -27,92 +28,13 @@ jobs:
       contents: read
 
   build:
-    name: Build release bundles
     needs: tested
-    # The oldest Ubuntu LTS with GTK 4.14, which the Chromium (CEF) runtime needs (glibc 2.39);
-    # Renovate leaves this runner alone (.github/renovate.json5).
-    runs-on: ubuntu-24.04
-    env:
-      # Where the Rust build downloads Chromium (CEF) to; the cache step below keeps it
-      CEF_PATH: ${{ github.workspace }}/.cef
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: package.json
-
-      - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      # GTK 4 (4.14 or newer), which the Chromium (CEF) runtime builds against. Chromium itself is
-      # downloaded by the Rust build, about 1 GB, into CEF_PATH and kept in the Actions cache.
-      # The packages come from the Actions cache: the Ubuntu mirror is sometimes very slow (this
-      # step once took 12 minutes)
-      - name: Install Linux system dependencies for Tauri
-        uses: firsttris/workflows/actions/apt-install@v1
-        with:
-          packages: |
-            libgtk-4-dev
-            librsvg2-dev
-            patchelf
-
-      - name: Cache Chromium (CEF)
-        uses: actions/cache@v6
-        with:
-          path: .cef
-          key: cef-linux-${{ hashFiles('src-tauri/Cargo.lock') }}
-          restore-keys: cef-linux-
-
-      # The patched Tauri CLI (patches/README.md), built once per CLI version and patch set.
-      # Remove it with the patches.
-      - name: Patched Tauri CLI cache key
-        id: tauri-cli
-        run: echo "key=patched-tauri-cli-$ImageOS-$(jq -r '.devDependencies["@tauri-apps/cli"]' package.json)-${{ hashFiles('patches/*.patch') }}" >> "$GITHUB_OUTPUT"
-
-      - name: Cache patched Tauri CLI
-        uses: actions/cache@v6
-        with:
-          path: src-tauri/target/patched-cli
-          key: ${{ steps.tauri-cli.outputs.key }}
-
-      - name: Install frontend dependencies
-        run: bun install --frozen-lockfile
-
-      # Already run by main's CI when tested is true
-      - name: Frontend type and Svelte checks
-        if: needs.tested.outputs.tested != 'true'
-        run: bun run check
-
-      - name: Frontend tests
-        if: needs.tested.outputs.tested != 'true'
-        run: bun run test
-
-      - name: Rust tests
-        if: needs.tested.outputs.tested != 'true'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
-
-      - name: Build Tauri release bundles
-        run: bun run tauri build
-
-      - name: Upload release artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-bundles
-          path: |
-            src-tauri/target/release/bundle/**/*.AppImage
-            src-tauri/target/release/bundle/**/*.AppImage.tar.gz
-            src-tauri/target/release/bundle/**/*.deb
-            src-tauri/target/release/bundle/**/*.rpm
-            src-tauri/target/release/bundle/**/*.sig
+    uses: ./.github/workflows/packages.yml
+    with:
+      artifact-name: release-bundles
+      run-tests: ${{ needs.tested.outputs.tested != 'true' }}
+    permissions:
+      contents: read
 
   flatpak:
     needs: tested
@@ -123,22 +45,77 @@ jobs:
     permissions:
       contents: read
 
-  # One artifact for the release: the Tauri bundles and the .flatpak.
+  # Signs the packages and puts everything of the release into one artifact. A job of its own, so
+  # that the private key is never in one with the build and all the code that runs there.
   assets:
+    name: Sign
     needs: [build, flatpak]
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
-      - name: Merge release artifacts
-        uses: actions/upload-artifact/merge@v7
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
-          name: release-assets
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install the Tauri CLI
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Download the packages
+        uses: actions/download-artifact@v8
+        with:
           pattern: release-*
+          merge-multiple: true
+          path: downloaded
+
+      # A missing key fails the release: without signatures nobody's Laufzeit would find the
+      # update. Once it's set, "Re-run failed jobs" goes on from here without building again.
+      - name: Sign the packages
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            echo "::error::The secret TAURI_SIGNING_PRIVATE_KEY is missing. Set it (docs/development.md, Releases) and re-run the failed jobs."
+            exit 1
+          fi
+          mkdir release
+          find downloaded -type f -exec mv -t release {} +
+          for package in release/*.AppImage release/*.deb release/*.rpm; do
+            node_modules/.bin/tauri signer sign --app-version "${GITHUB_REF_NAME#v}" "$package" > /dev/null
+          done
+
+      - name: Update manifest and checksums
+        run: bun scripts/release-manifest.ts release "${GITHUB_REF_NAME#v}"
+
+      # Proves which commit and workflow a file was built from: gh attestation verify <file> -R firsttris/laufzeit
+      - name: Attest where the packages come from
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: release/*
+
+      - name: Upload the release's files
+        uses: actions/upload-artifact@v7
+        with:
+          # Not release-*: "Re-run all jobs" would download it again together with the new packages
+          name: signed-release
+          path: release/*
 
   release:
     needs: assets
     if: startsWith(github.ref, 'refs/tags/v')
     uses: firsttris/workflows/.github/workflows/github-release.yml@v1
     with:
-      release-artifact: release-assets
+      release-artifact: signed-release
     permissions:
       contents: write

@@ -38,6 +38,34 @@ pub enum AppError {
     PrefixInUse {
         game_name: String,
     },
+    /// updates::fetch_manifest — GitHub couldn't be reached, or the newest
+    /// release has no update information.
+    UpdateCheckFailed {
+        error: String,
+    },
+    /// updates::install_update — this Laufzeit can't replace itself (e.g. a
+    /// Flatpak), or there's nothing newer anymore.
+    UpdateNotInstallable,
+    /// updates::install_update — an update is already being installed.
+    UpdateRunning,
+    /// updates::verify — the download isn't signed with Laufzeit's key as
+    /// the version it's offered as. Nothing was installed.
+    UpdateSignatureInvalid {
+        error: String,
+    },
+    /// updates::appimage_paths — the AppImage's folder can't be written to.
+    UpdateFolderNotWritable {
+        path: String,
+        error: String,
+    },
+    /// updates::package_result — the password prompt was dismissed.
+    UpdateNotAuthorized,
+    /// updates::package_result — the package manager refused the package.
+    UpdateInstallFailed {
+        error: String,
+    },
+    /// updates::restart_after_update — games or store installs still run.
+    UpdateRestartWaits,
     /// steam::stop_steam — the `steam` binary isn't on PATH, so Laufzeit
     /// can't ask a running Steam to quit for the shortcuts change.
     SteamCommandNotFound,

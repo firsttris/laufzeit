@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CircleArrowUp from "@lucide/svelte/icons/circle-arrow-up";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
   import Archive from "@lucide/svelte/icons/archive";
@@ -35,6 +36,7 @@
   import { followGamepads } from "#lib/gamepad.ts";
   import { hasUnsaved } from "#lib/unsaved.ts";
   import Modal from "#lib/components/Modal.svelte";
+  import UpdateDialog from "#lib/components/UpdateDialog.svelte";
   import { backendError, getLocale, setLocale, type Locale } from "#lib/i18n/index.svelte.ts";
   import {
     games,
@@ -47,7 +49,8 @@
   } from "#lib/stores/games.ts";
   import { listenForConfigChanges } from "#lib/stores/library.ts";
   import { notInstalled, storeGames, storeInstallErrors, storeInstalls } from "#lib/stores/gameStores.ts";
-  import { appVersion, openReleaseNotes, refreshAppVersion } from "#lib/stores/system.ts";
+  import { appVersion, refreshAppVersion } from "#lib/stores/system.ts";
+  import { update, watchForUpdates } from "#lib/stores/updates.ts";
   import type { Game, StoreGame } from "#lib/types.ts";
 
   type View = "library" | "prefixes" | "runners" | "performance" | "graphics" | "overlay" | "proton" | "stores" | "downloads" | "steamgriddb" | "backup";
@@ -184,6 +187,9 @@
   }
 
   onMount(() => followGamepads(turnPage));
+
+  let updatesOpen = $state(false);
+  onMount(watchForUpdates);
 </script>
 
 <div class="shell">
@@ -218,7 +224,13 @@
       {/each}
     </div>
     {#if $appVersion}
-      <button type="button" class="version" title={m.nav_versionTitle()} onclick={() => openReleaseNotes().catch(() => {})}>v{$appVersion}</button>
+      {#if $update.kind === "available" || $update.kind === "ready"}
+        <button type="button" class="update" onclick={() => (updatesOpen = true)}>
+          <CircleArrowUp size="1.1rem" aria-hidden="true" />
+          {$update.kind === "ready" ? m.updates_restart() : m.nav_updateAvailable({ version: $update.version })}
+        </button>
+      {/if}
+      <button type="button" class="version" title={m.updates_versionTitle()} onclick={() => (updatesOpen = true)}>v{$appVersion}</button>
     {/if}
   </nav>
 
@@ -326,6 +338,8 @@
     <InstallDialog exePath={installingExePath} onClose={() => (installingExePath = null)} onBusyChange={(busy) => (installerRunning = busy)} />
   {/if}
 </Modal>
+
+<UpdateDialog open={updatesOpen} onClose={() => (updatesOpen = false)} />
 
 {#if $actionError}
   <div class="action-error" role="alert">
@@ -449,6 +463,17 @@
   .lang-switch {
     align-self: stretch;
     margin: 0.8rem 0.2rem 0.3rem;
+  }
+
+  .update {
+    justify-content: flex-start;
+    gap: 0.6rem;
+    margin: 0.4rem 0.2rem 0.5rem;
+    padding: 0 0.7rem;
+  }
+
+  .update :global(svg) {
+    color: var(--brand);
   }
 
   .version {

@@ -361,6 +361,7 @@ pub fn run() {
                 if let Ok(dir) = commands::graphics_layers::cache_dir(&handle) {
                     remove_leftovers(&dir);
                 }
+                commands::updates::remove_cut_off_updates(&handle);
                 commands::games::relink_legacy_shortcuts(&handle, &games);
                 commands::steam::relink_legacy_shortcuts(&games);
             });
@@ -464,6 +465,10 @@ pub fn run() {
             set_ui_locale,
             open_log,
             open_release_notes,
+            commands::updates::check_for_update,
+            commands::updates::open_update_page,
+            commands::updates::install_update,
+            commands::updates::restart_after_update,
             list_store_accounts,
             open_store_login,
             login_store_in_app,

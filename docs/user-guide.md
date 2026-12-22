@@ -76,6 +76,22 @@ How well it runs:
 The ProtonDB rating also shows on the cards, and both in the list view, so you can see before installing a store game whether
 it's likely to run. Play time is counted for every launch, also from Steam.
 
+### Updating Laufzeit
+
+When there is a new version, a button for it appears at the bottom of the sidebar. It shows what's new
+and, with *Update now*, downloads and installs it; *Restart Laufzeit* then starts the new version. The
+version number below it opens the same window at any time, to look for an update by hand.
+
+- The **AppImage** is replaced where it lies, under its old name, so shortcuts keep working. Its
+  folder must be writable.
+- The **`.deb`** and **`.rpm`** are installed by your package manager, which asks for your password.
+- On an **image-based system** such as Fedora Silverblue, Kinoite or Bazzite, an installed `.rpm` can't
+  update itself; use the AppImage or the Flatpak there.
+- The **Flatpak** can't update itself: the button leads to the release, with the new bundle.
+
+Every update is signed, and Laufzeit installs nothing whose signature doesn't match. It asks GitHub
+for the newest version on start and once a day; switch that off in the same window.
+
 ### Keyboard and gamepad
 
 - **Keyboard**: `/` goes to the search, the arrow keys move from cover to cover, Enter opens a game's

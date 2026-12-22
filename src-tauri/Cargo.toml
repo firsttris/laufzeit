@@ -52,6 +52,10 @@ hex = "0.4"
 sha2 = "0.11"
 # The sound of Steam's trailers, which the window can't decode (commands/trailer.rs).
 symphonia = { version = "0.6", default-features = false, features = ["aac", "isomp4"] }
+# Updates (commands/updates.rs): their signature, and which version is newer. semver is already in
+# the tree.
+minisign-verify = "0.3"
+semver = "1"
 libc = "0.2"
 clap = { version = "4", features = ["derive"] }
 # D-Bus: `laufzeit game stop` in a Flatpak (game_control.rs), the portals and

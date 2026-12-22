@@ -71,6 +71,8 @@ export type { UmuMatch } from "./bindings/UmuMatch";
 export type { UmuMatchSource } from "./bindings/UmuMatchSource";
 export type { Trailer } from "./bindings/Trailer";
 export type { UmuStatus } from "./bindings/UmuStatus";
+export type { AvailableUpdate } from "./bindings/AvailableUpdate";
+export type { UpdateProgress } from "./bindings/UpdateProgress";
 export type { VkBasaltSettings } from "./bindings/VkBasaltSettings";
 export type { WinetricksVerbMeta } from "./bindings/WinetricksVerbMeta";
 

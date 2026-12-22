@@ -547,18 +547,21 @@ fn percent_decode(segment: &str) -> Option<String> {
 }
 
 /// Removes what downloads that were cut off (a crash, a power cut) left in
-/// `dir`: archives and half unpacked folders of a gigabyte each. Only from a
-/// day on, since another Laufzeit may be downloading right now.
+/// `dir`: archives, half unpacked folders of a gigabyte each and updates of
+/// Laufzeit (`updates::download_name`). Only from a day on, since another
+/// Laufzeit may be downloading right now.
 pub fn remove_leftovers(dir: &Path) {
     const MIN_AGE: Duration = Duration::from_secs(24 * 60 * 60);
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        let ours = [".download-", ".extract-"].iter().any(|prefix| {
-            name.strip_prefix(prefix)
-                .and_then(|rest| rest.get(..36))
-                .is_some_and(|id| uuid::Uuid::parse_str(id).is_ok())
-        });
+        let ours = [".download-", ".extract-", ".laufzeit-update-"]
+            .iter()
+            .any(|prefix| {
+                name.strip_prefix(prefix)
+                    .and_then(|rest| rest.get(..36))
+                    .is_some_and(|id| uuid::Uuid::parse_str(id).is_ok())
+            });
         let old = entry
             .metadata()
             .and_then(|metadata| metadata.modified())
