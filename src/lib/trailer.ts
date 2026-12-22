@@ -83,6 +83,21 @@ export function wantedSegment(position: number, segmentDuration: number, count: 
   return null;
 }
 
+/**
+ * The loaded pieces the browser still has: it only keeps so much of a long
+ * trailer, and drops what's far from the playing position to make room.
+ */
+export function stillBuffered(loaded: Set<number>, buffered: TimeRanges, segmentDuration: number, duration: number): Set<number> {
+  const has = (time: number) => Array.from({ length: buffered.length }, (_, i) => i).some((i) => buffered.start(i) <= time && time < buffered.end(i));
+  return new Set(
+    [...loaded].filter((i) => {
+      const start = i * segmentDuration;
+      // By its middle: its ends may be a frame off.
+      return has((start + Math.min(start + segmentDuration, duration)) / 2);
+    }),
+  );
+}
+
 async function load(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
   const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`${response.status} ${url}`);
@@ -111,19 +126,23 @@ export async function streamVideo(video: HTMLVideoElement, manifest: TrailerMani
   const start = await load(init, signal);
   await settled(() => buffer.appendBuffer(start));
 
-  const loaded = new Set<number>();
+  let loaded = new Set<number>();
   let busy = false;
   const fill = async () => {
+    loaded = stillBuffered(loaded, video.buffered, manifest.segmentDuration, manifest.duration);
     if (busy) return;
     busy = true;
     try {
       while (!signal.aborted) {
         const next = wantedSegment(video.currentTime, manifest.segmentDuration, segments.length, loaded);
-        if (next === null) break;
+        if (next === null) {
+          // With the last piece there it can end, whatever was skipped before it.
+          if (loaded.has(segments.length - 1) && source.readyState === "open") source.endOfStream();
+          break;
+        }
         const data = await load(segments[next], signal);
         await settled(() => buffer.appendBuffer(data));
         loaded.add(next);
-        if (loaded.size === segments.length && source.readyState === "open") source.endOfStream();
       }
     } catch (e) {
       if (!signal.aborted) onError(e);

@@ -19,7 +19,7 @@ use crate::error::AppError;
 /// Ten minutes in Steam's pieces of three seconds; the whole sound is kept
 /// in memory, and no trailer is longer.
 const MAX_SEGMENTS: usize = 200;
-const MAX_SEGMENT_BYTES: u64 = 4 * 1024 * 1024;
+const MAX_SEGMENT_BYTES: usize = 4 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Only Steam's own servers: the addresses come from the window.
@@ -33,20 +33,23 @@ fn is_steam_video(url: &str) -> bool {
 }
 
 async fn fetch(url: String) -> Result<Vec<u8>, String> {
-    let response = crate::http::client()
+    let error = |e: reqwest::Error| format!("Could not load the trailer's sound: {e}");
+    let mut response = crate::http::client()
         .get(&url)
         .timeout(TIMEOUT)
         .send()
         .await
         .and_then(reqwest::Response::error_for_status)
-        .map_err(|e| format!("Could not load the trailer's sound: {e}"))?;
-    if response.content_length().unwrap_or(0) > MAX_SEGMENT_BYTES {
-        return Err("The trailer's sound is too large".into());
+        .map_err(error)?;
+    // Counted as it comes: an answer needn't say how long it is.
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(error)? {
+        if bytes.len() + chunk.len() > MAX_SEGMENT_BYTES {
+            return Err("The trailer's sound is too large".into());
+        }
+        bytes.extend_from_slice(&chunk);
     }
-    let bytes = response.bytes().await;
-    bytes
-        .map(|bytes| bytes.to_vec())
-        .map_err(|e| format!("Could not load the trailer's sound: {e}"))
+    Ok(bytes)
 }
 
 /// An MP4 file's sound as 16-bit WAV.

@@ -23,7 +23,9 @@ fn decodes_every_fragment_to_wav() {
 
     // The tone itself: 440 times up through zero in that second.
     let left: Vec<i16> = wav[44..]
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|frame| i16::from_le_bytes([frame[0], frame[1]]))
         .collect();
     let rises = left.windows(2).filter(|w| w[0] < 0 && w[1] >= 0).count();
@@ -49,4 +51,29 @@ fn only_steams_servers_are_asked() {
     ] {
         assert!(!is_steam_video(url), "{url}");
     }
+}
+
+/// A server on this machine that answers one request with these bytes.
+fn answer_once(answer: Vec<u8>) -> String {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/a.m4s", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let _ = stream.read(&mut [0; 4096]);
+        // The client may hang up once it has enough.
+        let _ = stream.write_all(&answer);
+    });
+    url
+}
+
+#[test]
+fn a_piece_that_doesnt_say_how_large_it_is_is_limited_too() {
+    let piece = |length: usize| {
+        let mut answer = b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n".to_vec();
+        answer.resize(answer.len() + length, 0);
+        tauri::async_runtime::block_on(fetch(answer_once(answer)))
+    };
+    assert_eq!(piece(1000).unwrap().len(), 1000);
+    assert!(piece(MAX_SEGMENT_BYTES + 1).is_err());
 }

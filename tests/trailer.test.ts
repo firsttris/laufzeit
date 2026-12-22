@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseManifest, wantedSegment } from "#lib/trailer.ts";
+import { parseManifest, stillBuffered, wantedSegment } from "#lib/trailer.ts";
 
 const template = `<SegmentTemplate timescale="1000000" duration="3000000" initialization="d/init-stream$RepresentationID$.m4s" media="d/chunk-stream$RepresentationID$-$Number%05d$.m4s" startNumber="1">
 </SegmentTemplate>`;
@@ -49,4 +49,13 @@ test("loads from where the video is, a stretch ahead, and nothing twice", () => 
   expect(wantedSegment(0, 3, 27, new Set([0, 1, 2, 3, 4, 5, 6, 7, 8]))).toBeNull();
   expect(wantedSegment(60, 3, 27, new Set([0, 1]))).toBe(20);
   expect(wantedSegment(81, 3, 27, new Set([26]))).toBeNull();
+});
+
+test("forgets the pieces the browser dropped to make room", () => {
+  const ranges = (...list: [number, number][]) => ({ length: list.length, start: (i: number) => list[i][0], end: (i: number) => list[i][1] });
+  const loaded = new Set([0, 1, 2, 9]);
+  // 28 seconds in pieces of 3: the last one is only a second long.
+  expect([...stillBuffered(loaded, ranges([3.02, 9], [27, 27.98]), 3, 28)]).toEqual([1, 2, 9]);
+  expect([...stillBuffered(loaded, ranges([0, 28]), 3, 28)]).toEqual([0, 1, 2, 9]);
+  expect([...stillBuffered(loaded, ranges(), 3, 28)]).toEqual([]);
 });

@@ -27,6 +27,8 @@
   let muted = $state(false);
   let silent = $state(false);
   let failed = $state(false);
+  // It plays once it can, unless it was paused before that.
+  let wanted = true;
 
   $effect(() => {
     const { manifest: url } = trailer;
@@ -44,15 +46,14 @@
       const sound = manifest.audio
         ? invoke<ArrayBuffer>("get_trailer_sound", { segments: [manifest.audio.init, ...manifest.audio.segments] }).catch(() => null)
         : null;
-      const streaming = streamVideo(video, manifest, stop.signal, fail);
+      streamVideo(video, manifest, stop.signal, fail).catch(fail);
       const wav = await sound;
       if (stop.signal.aborted) return;
       if (wav) {
         soundUrl = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
         audio.src = soundUrl;
       } else silent = true;
-      // Play before all of the first stretch is there.
-      await Promise.race([streaming, video.play()]);
+      if (wanted) play();
     }
     start().catch(fail);
 
@@ -75,8 +76,14 @@
     else if (audio.paused) audio.play().catch(() => {});
   }
 
+  /** Pausing before the first picture is there ends this with an error that is none. */
+  function play() {
+    video.play().catch(() => {});
+  }
+
   function toggle() {
-    if (video.paused) video.play().catch(() => {});
+    wanted = video.paused;
+    if (wanted) play();
     else video.pause();
   }
 
@@ -110,6 +117,7 @@
     }}
     onplaying={() => {
       waiting = false;
+      failed = false;
       follow();
     }}
     onseeked={follow}
@@ -119,7 +127,7 @@
     }}
   ></video>
 
-  {#if failed}
+  {#if failed && waiting}
     <p class="message" role="alert">{m.trailer_failed()}</p>
   {:else if waiting && (!paused || time === 0)}
     <span class="message spin"><LoaderCircle size="2.4rem" aria-hidden="true" /></span>
