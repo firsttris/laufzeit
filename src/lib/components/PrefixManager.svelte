@@ -2,12 +2,17 @@
   The prefixes page. Built for an agent's prefix per game, a couple of
   hundred of them: each row is named after the games in it, the folder the
   prefixes share is said once above them instead of in every path, and a
-  search, filters and a sort narrow it down. Adding one is behind a button,
-  with the explanation of what a prefix is, as it only matters then.
+  search, filters and a sort narrow it down. Every row is one line high with
+  its columns below each other, to be skimmed; what can be done with a prefix
+  shows on the row that's pointed at. Adding one is a dialog, so the list
+  stays where it is; it explains what a prefix is, as it only matters then.
 -->
 <script lang="ts">
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
+  import Package from "@lucide/svelte/icons/package";
   import Plus from "@lucide/svelte/icons/plus";
+  import Wrench from "@lucide/svelte/icons/wrench";
+  import FolderOpen from "@lucide/svelte/icons/folder-open";
   import * as m from "#lib/paraglide/messages.js";
   import Message from "#lib/components/Message.svelte";
   import Menu from "#lib/components/Menu.svelte";
@@ -18,6 +23,7 @@
   import { prefixes, prefixStates, refreshPrefixes, refreshPrefixStates, addPrefix, deletePrefix } from "#lib/stores/prefixes.ts";
   import { games, refreshGames } from "#lib/stores/games.ts";
   import { showLog } from "#lib/logViewer.ts";
+  import GameNames from "#lib/components/GameNames.svelte";
   import Modal from "#lib/components/Modal.svelte";
   import WinetricksInstaller from "#lib/components/WinetricksInstaller.svelte";
   import WineToolsLauncher from "#lib/components/WineToolsLauncher.svelte";
@@ -49,8 +55,6 @@
   } = $props();
 
   const SORTS = ["name", "path", "games"] as const;
-  // How many of a prefix's games its row names before "and N more".
-  const NAMES_SHOWN = 3;
 
   let path = $state("");
   let adding = $state(false);
@@ -84,10 +88,8 @@
   let groups = $derived(groupByRoot(shown));
   // A heading per shared folder; not for a list of unrelated paths only.
   let showRoots = $derived(groups.length > 1 || (groups.length === 1 && groups[0]!.root !== ""));
-  // The empty page opens on the form, without the button to toggle it:
-  // there's nothing else to do there.
+  // The empty page has the form right on it: there's nothing else to do there.
   let empty = $derived(loaded && !loadError && $prefixes.length === 0);
-  let formOpen = $derived(adding || empty);
 
   // The filters besides "all", the rarer ones only when there's one.
   let filters = $derived(
@@ -176,11 +178,18 @@
     return entry.games.length ? namesLabel(entry.games.map((g) => g.name)) : entry.rest;
   }
 
+  const runnersOf = (entry: PrefixEntry) => [...new Set(entry.games.map((g) => g.runner_id))].join(", ");
+
   async function pickFolder() {
     const selected = await open({ directory: true });
     if (typeof selected === "string") {
       path = selected;
     }
+  }
+
+  function openForm() {
+    error = null;
+    adding = true;
   }
 
   async function handleSubmit(event: Event) {
@@ -231,7 +240,7 @@
 <header class="page-header">
   <h1>{m.library_prefixesHeading()}</h1>
   {#if !empty}
-    <button type="button" class="primary" aria-expanded={formOpen} onclick={() => (adding = !adding)}>
+    <button type="button" class="primary" onclick={openForm}>
       <Plus size="1.1em" aria-hidden="true" />
       {m.prefixManager_addToggle()}
     </button>
@@ -239,9 +248,9 @@
 </header>
 
 <section class="prefixes">
-  <!-- Nothing to search, sort or toggle on the empty page: the form is open. -->
+  <!-- Nothing to search or sort on the empty page. -->
   {#if !empty}
-    <div class="toolbar">
+    <div class="list-toolbar">
       <input type="search" bind:value={query} placeholder={m.prefixManager_searchPlaceholder()} aria-label={m.prefixManager_searchPlaceholder()}>
       <select bind:value={sort} aria-label={m.prefixManager_sortLabel()}>
         <option value="name">{m.prefixManager_sortName()}</option>
@@ -271,35 +280,22 @@
     </div>
   {/if}
 
-  {#if formOpen}
-    <form class="panel" onsubmit={handleSubmit}>
-      <p class="explainer">
-        <Message message={m.prefixManager_explainer} parts={{ drive }} />
-      </p>
-      <p class="hint">{m.prefixManager_hint()}</p>
-      <label>
-        {m.prefixManager_pathLabel()}
-        <div class="row">
-          <input placeholder={m.prefixManager_pathPlaceholder()} bind:value={path}>
-          <button type="button" onclick={pickFolder}>{m.prefixManager_chooseFolder()}</button>
-        </div>
-      </label>
-      {#if error}
-        <p class="error">{backendError(error)}</p>
-      {/if}
-      <div class="form-actions">
-        {#if $prefixes.length > 0}
-          <button type="button" class="ghost" onclick={() => (adding = false)}>{m.common_cancel()}</button>
-        {/if}
-        <button type="submit" class="primary" disabled={busy || !path}>
-          {busy ? m.prefixManager_adding() : m.prefixManager_addPrefix()}
-        </button>
-      </div>
-    </form>
+  {#if empty}
+    <div class="card-box">
+      {@render form()}
+    </div>
   {/if}
 
   {#if loadError}
     <p class="error">{backendError(loadError)}</p>
+  {:else if !loaded && $prefixes.length === 0}
+    <div class="row-list" aria-busy="true">
+      <ul class="rows">
+        {#each Array(6).keys() as n (n)}
+          <li class="waiting"></li>
+        {/each}
+      </ul>
+    </div>
   {:else if $prefixes.length > 0}
     <div class="chips" role="group" aria-label={m.prefixManager_filterLabel()}>
       {@render chip("all", m.prefixManager_filterAll())}
@@ -313,15 +309,15 @@
       {/if}
     </div>
 
-    <div class="list" bind:this={listEl}>
+    <div class="row-list" bind:this={listEl}>
       {#each groups as group (group.root)}
         {#if showRoots}
-          <h2 class="root" title={group.root}>
+          <h2 class="row-heading" title={group.root}>
             <span class="root-path">{group.root || m.prefixManager_elsewhere()}</span>
             <span class="count">{group.entries.length}</span>
           </h2>
         {/if}
-        <ul>
+        <ul class="rows">
           {#each group.entries as entry (entry.path)}
             {@render row(entry)}
           {/each}
@@ -333,6 +329,33 @@
   {/if}
 </section>
 
+{#snippet form()}
+  <form onsubmit={handleSubmit}>
+    <p class="explainer">
+      <Message message={m.prefixManager_explainer} parts={{ drive }} />
+    </p>
+    <p class="hint">{m.prefixManager_hint()}</p>
+    <label>
+      {m.prefixManager_pathLabel()}
+      <div class="row">
+        <input placeholder={m.prefixManager_pathPlaceholder()} bind:value={path}>
+        <button type="button" onclick={pickFolder}>{m.prefixManager_chooseFolder()}</button>
+      </div>
+    </label>
+    {#if error}
+      <p class="error">{backendError(error)}</p>
+    {/if}
+    <div class="form-actions">
+      {#if !empty}
+        <button type="button" class="ghost" onclick={() => (adding = false)}>{m.common_cancel()}</button>
+      {/if}
+      <button type="submit" class="primary" disabled={busy || !path}>
+        {busy ? m.prefixManager_adding() : m.prefixManager_addPrefix()}
+      </button>
+    </div>
+  </form>
+{/snippet}
+
 {#snippet chip(value: PrefixFilter, label: string)}
   <button type="button" class="chip" class:active={filter === value} aria-pressed={filter === value} onclick={() => (filter = value)}>
     {label}
@@ -341,52 +364,34 @@
 {/snippet}
 
 {#snippet row(entry: PrefixEntry)}
-  {@const more = entry.games.length - NAMES_SHOWN}
   <!-- Focusable from code only, for reveal(). -->
   <li data-path={entry.path} tabindex="-1" class:highlighted={highlighted === entry.path}>
-    <div class="prefix-info">
-      <div class="names">
-        {#each entry.games.slice(0, NAMES_SHOWN) as game, i (game.id)}
-          {#if i > 0}
-            <span class="sep">,</span>
-          {/if}
-          {#if onEditGame}
-            <button type="button" class="game-link" title={m.prefixManager_editGame()} onclick={() => onEditGame(game)}>{game.name}</button>
-          {:else}
-            <span class="game-name">{game.name}</span>
-          {/if}
-        {:else}
-          <span class="unused">{m.prefixManager_unused()}</span>
-        {/each}
-        {#if more > 0}
-          <span class="more" title={entry.games.map((g) => g.name).join(", ")}>
-            {m.prefixManager_moreGames({ count: more })}
-          </span>
-        {/if}
-        {#if entry.state === "not_set_up"}
-          <span class="badge" title={m.prefixManager_notSetUpTitle()}>
-            {m.prefixManager_filterNotSetUp()}
-          </span>
-        {:else if entry.state === "missing"}
-          <span class="badge bad" title={m.prefixManager_missingTitle()}>
-            {m.prefixManager_filterMissing()}
-          </span>
-        {:else if entry.state === "unreadable"}
-          <span class="badge bad" title={m.prefixManager_unreadableTitle()}>
-            {m.prefixManager_filterUnreadable()}
-          </span>
-        {:else if entry.state === "timed_out"}
-          <span class="badge" title={m.prefixManager_timedOutTitle()}>
-            {m.prefixManager_timedOut()}
-          </span>
-        {/if}
-      </div>
-      <span class="path" title={entry.path}>{entry.rest}</span>
+    <div class="main"><GameNames games={entry.games} {onEditGame} /></div>
+    <span class="path" title={entry.path}>{entry.rest}</span>
+    <span class="runner" title={runnersOf(entry)}>{runnersOf(entry)}</span>
+    <div class="state">
+      {#if entry.state === "not_set_up"}
+        <span class="badge" title={m.prefixManager_notSetUpTitle()}>
+          {m.prefixManager_filterNotSetUp()}
+        </span>
+      {:else if entry.state === "missing"}
+        <span class="badge bad" title={m.prefixManager_missingTitle()}>
+          {m.prefixManager_filterMissing()}
+        </span>
+      {:else if entry.state === "unreadable"}
+        <span class="badge bad" title={m.prefixManager_unreadableTitle()}>
+          {m.prefixManager_filterUnreadable()}
+        </span>
+      {:else if entry.state === "timed_out"}
+        <span class="badge" title={m.prefixManager_timedOutTitle()}>
+          {m.prefixManager_timedOut()}
+        </span>
+      {/if}
     </div>
-    <div class="actions">
+    <div class="row-actions">
       <button
         type="button"
-        class="ghost small"
+        class="ghost small direct"
         title={m.prefixManager_installDeps()}
         disabled={entry.state === "missing"}
         onclick={() => (winetricksFor = entry)}
@@ -395,7 +400,7 @@
       </button>
       <button
         type="button"
-        class="ghost small"
+        class="ghost small direct"
         title={m.prefixManager_openWineTools()}
         disabled={entry.state === "missing"}
         onclick={() => (wineToolsFor = entry)}
@@ -413,9 +418,34 @@
             disabled={entry.state === "missing"}
             onclick={() => {
               close();
+              winetricksFor = entry;
+            }}
+          >
+            <Package size="1rem" aria-hidden="true" />
+            {m.prefixManager_installDeps()}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={entry.state === "missing"}
+            onclick={() => {
+              close();
+              wineToolsFor = entry;
+            }}
+          >
+            <Wrench size="1rem" aria-hidden="true" />
+            {m.prefixManager_openWineTools()}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={entry.state === "missing"}
+            onclick={() => {
+              close();
               revealItemsInDir(entry.path).catch(() => {});
             }}
           >
+            <FolderOpen size="1rem" aria-hidden="true" />
             {m.prefixManager_showFolder()}
           </button>
           <div role="separator"></div>
@@ -435,6 +465,8 @@
     </div>
   </li>
 {/snippet}
+
+<Modal open={adding && !empty} title={m.prefixManager_addToggle()} onClose={() => (adding = false)}> {@render form()} </Modal>
 
 <Modal open={deleting !== null} title={m.prefixManager_removeTitle()} onClose={() => (deleting = null)}>
   {#if deleting}
@@ -485,21 +517,6 @@
     gap: 1rem;
   }
 
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 0.6em;
-  }
-
-  .toolbar input[type="search"] {
-    flex: 1;
-    max-width: 26rem;
-  }
-
-  .toolbar select {
-    width: auto;
-  }
-
   .notice {
     display: flex;
     flex-direction: column;
@@ -510,11 +527,7 @@
     border-radius: var(--radius);
   }
 
-  .panel {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 1.2em;
+  form {
     display: flex;
     flex-direction: column;
     gap: 1em;
@@ -554,137 +567,79 @@
     color: var(--danger);
   }
 
-  .shown-count {
-    margin-left: auto;
-    color: var(--text-muted);
-    font-size: 0.82em;
-  }
-
-  .list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4em;
-  }
-
-  .root {
-    display: flex;
-    align-items: baseline;
-    gap: 0.6em;
-    margin-top: 0.9rem;
-    font-size: 0.87rem;
-    font-weight: 500;
-    letter-spacing: 0;
-    color: var(--text-muted);
-  }
-
-  .root:first-child {
-    margin-top: 0;
-  }
-
   .root-path {
     font-family: var(--mono);
     word-break: break-all;
   }
 
-  .root .count {
-    font-weight: 400;
-    opacity: 0.75;
-  }
-
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(36rem, 100%), 1fr));
-    gap: 0.5rem 0.7rem;
-  }
-
+  /* The same columns in every row and every list, so they're below each other. */
   li {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-    min-width: 0;
-    padding: 0.6rem 0.6rem 0.6rem 1.1rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    transition: border-color 0.3s;
-  }
-
-  li:hover {
-    border-color: var(--border-strong);
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.5fr) minmax(0, 0.7fr) 9.5rem 18.5rem;
   }
 
   li.highlighted {
-    border-color: var(--accent);
-  }
-  .prefix-info {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
+    background: var(--active);
+    box-shadow: inset 3px 0 var(--accent);
   }
 
-  .names {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 0.3em;
-  }
-
-  .sep {
-    margin-left: -0.3em;
-    color: var(--text-muted);
-  }
-
-  .game-link,
-  .game-name {
-    font-weight: 550;
-    color: var(--text-strong);
-  }
-
-  .game-link {
-    display: inline;
-    min-height: 0;
-    background: none;
-    border: none;
-    padding: 0;
-    font-size: inherit;
-    line-height: inherit;
-    text-align: left;
-  }
-
-  .game-link:hover:not(:disabled) {
-    background: none;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
-  .unused {
-    color: var(--text-muted);
-    font-style: italic;
-  }
-
-  .more {
-    color: var(--text-muted);
-    font-size: 0.9em;
+  .path,
+  .runner {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .path {
     color: var(--text-muted);
     font-family: var(--mono);
     font-size: 0.82em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
-  .actions {
-    display: flex;
-    align-items: center;
-    gap: 0.2em;
-    flex-shrink: 0;
+  .runner {
+    color: var(--text-muted);
+    font-size: 0.87rem;
+  }
+
+  /* Too narrow for all: first the words go, then the runner, then the path goes below the name. */
+  @container row-list (max-width: 68rem) {
+    li {
+      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.1fr) minmax(0, 0.8fr) 9.5rem auto;
+    }
+
+    .direct {
+      display: none;
+    }
+  }
+
+  @container row-list (max-width: 44rem) {
+    li {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 0 0.8rem;
+      height: 3.6rem;
+      align-content: center;
+    }
+
+    .runner {
+      display: none;
+    }
+
+    .path {
+      grid-row: 2;
+    }
+
+    .state,
+    .row-actions {
+      grid-row: 1 / span 2;
+    }
+
+    .state {
+      grid-column: 2;
+    }
+
+    .row-actions {
+      grid-column: 3;
+    }
   }
 
   .empty {

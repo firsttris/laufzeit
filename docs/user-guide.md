@@ -315,15 +315,16 @@ full path.
   shows how many prefixes it matches, and the rarer ones only appear when there are any.
 - **Sort** by game, by path or by the number of games using each prefix. The folder headings
   follow the sort too.
-- Each row has **Dependencies** (winetricks, see below) and **Wine tools** buttons. Its **⋮** menu
-  has **Show folder**, which opens the folder in your file manager, and **Remove**.
+- Each row's **⋮** menu has **Install dependencies** (winetricks, see below), **Wine tools**,
+  **Show folder**, which opens the folder in your file manager, and **Remove**. In a wide window the
+  first two also show on the row you point at.
 
 **Show in prefixes** on a game's page opens this page at the game's prefix. If the prefix was
 removed from the list, the page says so and offers to **Add it again**.
 
 ### Adding a prefix
 
-Click **Add prefix** at the top, choose a folder and click **Add prefix** below it:
+Click **Add prefix** at the top, choose a folder and confirm:
 
 - **A new or empty folder** becomes a new prefix. Nothing is written until the first game or tool
   runs in it.
@@ -373,12 +374,13 @@ disk, and games that use it keep working. A prefix whose game is running can't b
 
 ## Runners
 
-The **Runners** page lists the runners Laufzeit found in its runners folder, each with the number of
-games using it.
+The **Runners** page lists the runners Laufzeit found in its runners folder, Proton and Wine apart,
+each with the games using it. A search finds a runner by its name or a game's, and filters show only
+the ones in use or unused.
 
 ### Downloading runners
 
-**Download runner** shows the recent releases of each source with date and size:
+**Download**, beside **Installed**, shows the recent releases of each source with date and size:
 
 - **Proton-GE** (GloriousEggroll), the most widely used Proton build for non-Steam games
 - **Proton-CachyOS**, the plain x86_64 build
@@ -388,7 +390,7 @@ games using it.
 Every download is checked against the checksum file published with the release before it's
 unpacked.
 
-A runner can be deleted once no game uses it. A runner that is a symlink to another folder only
+**Delete**, in a runner's **⋮** menu, works once no game uses it. A runner that is a symlink to another folder only
 loses the link.
 
 ### umu-launcher

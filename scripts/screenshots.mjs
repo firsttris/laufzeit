@@ -169,11 +169,10 @@ await nav("Runners").click();
 await page.getByText("GE-Proton10-4").first().waitFor();
 await shot("runners");
 
-// The runner downloads, over the runners page.
-await page.getByRole("button", { name: "Download runner" }).click();
+// The runner downloads, beside the installed ones.
+await page.getByRole("button", { name: "Download", exact: true }).click();
 await page.getByText("GE-Proton10-6").waitFor();
 await shot("runner-downloads");
-await page.keyboard.press("Escape");
 
 // The store installs in progress (the library page above picked them up).
 await nav("Downloads").click();

@@ -20,6 +20,19 @@
   import type { StoreAccount, StoreKind } from "#lib/types.ts";
 
   let loading = $state(true);
+  // Until the accounts are known, a card per store that's only as big as it
+  // will be, so nothing jumps when they come.
+  const placeholders: StoreAccount[] = (["epic", "gog", "amazon"] as const).map((store) => ({
+    store,
+    connected: false,
+    account_name: null,
+    game_count: 0,
+    tool_name: store,
+    tool_version: "",
+    tool_source_url: "",
+    tool_needs_python: false,
+  }));
+  let waiting = $derived(loading && $storeAccounts.length === 0);
   let loadError = $state<unknown>(null);
   // Per store: what it's busy with, its last error, the login in progress.
   let busy = $state<Partial<Record<StoreKind, "login" | "login-app" | "connect" | "sync" | "disconnect">>>({});
@@ -89,14 +102,12 @@
 
 {#if loadError}
   <p class="error">{backendError(loadError)}</p>
-{:else if loading}
-  <p class="muted">{m.stores_loading()}</p>
 {/if}
 
-<div class="stores">
-  {#each $storeAccounts as account (account.store)}
+<div class="stores" aria-busy={waiting}>
+  {#each waiting ? placeholders : $storeAccounts as account (account.store)}
     {@const store = account.store}
-    <section class="store">
+    <section class="store" class:waiting inert={waiting}>
       <div class="head">
         <div class="identity">
           <div class="logo" aria-hidden="true">{logos[store]}</div>
@@ -213,6 +224,14 @@
     border: 1px solid var(--border);
   }
 
+  .waiting {
+    animation: wait 1.2s ease-in-out infinite alternate;
+  }
+
+  .waiting > * {
+    visibility: hidden;
+  }
+
   .head {
     display: flex;
     justify-content: space-between;
@@ -308,8 +327,7 @@
     flex-shrink: 0;
   }
 
-  .tool,
-  .muted {
+  .tool {
     font-size: 0.82rem;
     color: var(--text-dim);
   }

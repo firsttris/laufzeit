@@ -58,6 +58,13 @@
 </section>
 
 <style>
+  /* Two lines, also for an intro that needs one: the settings start equally far down on every page. */
+  .subtitle {
+    min-height: 3em;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
   .panel {
     display: flex;
     flex-direction: column;

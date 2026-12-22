@@ -101,6 +101,7 @@
         {/each}
       </select>
     </label>
+    <p class="hint">{m.protonSettings_switchesHint()}</p>
     {#if draft}
       <ProtonEditor
         {options}

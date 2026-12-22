@@ -56,7 +56,7 @@ root, and your desktop session couldn't use it afterwards, so Laufzeit refuses t
 
 ## 2. Get a runner
 
-Open **Runners** in the sidebar and click **Download runner**. Pick a source and a version:
+Open **Runners** in the sidebar and switch to **Download**. Pick a source and a version:
 
 | Source | Kind | Good for |
 | --- | --- | --- |
@@ -73,8 +73,8 @@ symlink a build there, for example from Steam's `compatibilitytools.d`. See
 
 ## 3. Create a prefix
 
-Open **Prefixes**, choose an empty folder (or type a path that doesn't exist yet) and click
-**Add prefix**. The folder is set up the first time a game starts in it.
+Open **Prefixes**, click **Add prefix** and choose an empty folder (or type a path that doesn't
+exist yet). The folder is set up the first time a game starts in it.
 
 You can also add a prefix that already exists, for example one from Lutris, Bottles, PortProton,
 Heroic, or a game's `compatdata/<appid>` folder from Steam. Laufzeit uses it as it is; for Steam's

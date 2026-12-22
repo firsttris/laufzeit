@@ -43,6 +43,10 @@
   // Proton version. Harmless, but shown so they can be cleared.
   const unknown = $derived(Object.keys(values).filter((name) => !options.some((o) => o.env === name || o.aliases.includes(name))));
 
+  // Only where the runner has FSR 4 at all (Valve's Proton doesn't), or to
+  // take back one that was chosen here.
+  const showFsr4Model = $derived(options.some((o) => o.config === "fsr4") || (options.length > 0 && fsr4Model !== (inheritedFsr4Model ? null : "auto")));
+
   // Looks under every name the runner accepts for this switch, so a value
   // saved under an alias (or under a name an older runner preferred) shows up.
   function lookup(map: Record<string, boolean> | undefined, option: ProtonOption) {
@@ -105,7 +109,7 @@
         {@render tristate(option)}
       </div>
     {/each}
-    {#if options.length > 0}
+    {#if showFsr4Model}
       <div class="row" class:overridden={inheritedFsr4Model ? fsr4Model !== null : fsr4Model !== "auto"}>
         <div>
           <span class="label">{m.protonEditor_fsr4ModelLabel()}</span>
