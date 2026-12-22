@@ -21,6 +21,11 @@ export function isTopLayer(id: symbol): boolean {
   return stack[stack.length - 1] === id;
 }
 
+/** Whether a dialog is open over the page. */
+export function hasLayer(): boolean {
+  return stack.length > 0;
+}
+
 /**
  * Whether Escape is meant for a dropdown's open list, which only closes that
  * list: the page draws it (see `select` in app.css), so its keys reach the

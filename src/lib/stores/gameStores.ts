@@ -152,8 +152,13 @@ export async function installStoreGame(store: StoreKind, appName: string, option
     return null;
   } finally {
     setProgress(key, null);
-    await Promise.allSettled([refreshGames(), refreshStoreGames(), refreshPrefixes()]);
+    await refreshInstalled();
   }
+}
+
+/** The library's game first, then the store's: between the two answers the game is never in neither. */
+async function refreshInstalled(): Promise<void> {
+  await Promise.allSettled([refreshGames().finally(() => refreshStoreGames()), refreshPrefixes()]);
 }
 
 function isCancelled(error: unknown): boolean {
@@ -167,7 +172,8 @@ export async function cancelStoreInstall(store: StoreKind, appName: string): Pro
 /** Deletes a store game's files and removes it from the library. */
 export async function uninstallStoreGame(id: string): Promise<void> {
   await invoke("uninstall_store_game", { id });
-  await Promise.allSettled([refreshGames(), refreshStoreGames()]);
+  // The other way round than after an install, for the same reason.
+  await Promise.allSettled([refreshStoreGames().finally(() => refreshGames())]);
 }
 
 let eventsStarted = false;
@@ -192,7 +198,7 @@ export function initStoreEvents(): Promise<UnlistenFn[]> | null {
   const finished = listen<StoreInstallFinishedPayload>("store-install-finished", (event) => {
     const { store, app_name } = event.payload;
     setProgress(storeGameKey(store, app_name), null);
-    Promise.allSettled([refreshGames(), refreshStoreGames(), refreshPrefixes()]);
+    refreshInstalled();
   });
   Promise.all([listener, finished])
     .then(() => invoke<StoreInstallProgressPayload[]>("list_store_installs"))

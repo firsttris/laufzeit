@@ -5,7 +5,7 @@
   import List from "@lucide/svelte/icons/list";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import Search from "@lucide/svelte/icons/search";
-  import { closesPicker } from "#lib/layers.ts";
+  import { closesPicker, hasLayer } from "#lib/layers.ts";
   import * as m from "#lib/paraglide/messages.js";
   import { onDestroy, onMount, tick, type Snippet } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
@@ -156,7 +156,10 @@
 
   // However it closed: the back button, the sidebar, or the game is gone.
   $effect(() => {
-    if (openEntry || !cameFrom) return;
+    if (openEntry) return;
+    // Or its page would open by itself once the game is back.
+    openKey = null;
+    if (!cameFrom) return;
     const { scrollTop, opener } = cameFrom;
     cameFrom = null;
     const scroller = list?.closest("main");
@@ -187,9 +190,16 @@
     const target = event.target as HTMLElement | null;
     const typing = target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']") != null;
     if (openEntry) {
+      if (hasLayer()) return;
+      if (event.key === "Escape" && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+        return;
+      }
+      // Moving a trailer's position isn't typing.
+      const writing = typing && !target?.matches("input[type='range']");
       const back = (event.key === "Escape" && !closesPicker(event)) || (event.key === "ArrowLeft" && event.altKey);
       // Later, so a menu or dialog on top can take the key first.
-      if (back && !typing)
+      if (back && !writing)
         setTimeout(() => {
           if (!event.defaultPrevented) openKey = null;
         });
@@ -305,7 +315,7 @@
   onkeydown={handleKeydown}
   onmouseup={(event) => {
     // The mouse's back button.
-    if (event.button === 3 && openEntry) openKey = null;
+    if (event.button === 3 && openEntry && !hasLayer()) openKey = null;
   }}
 />
 

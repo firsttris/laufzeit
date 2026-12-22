@@ -6,6 +6,7 @@
   games still to install.
 -->
 <script lang="ts">
+  import { onMount } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
   import CircleAlert from "@lucide/svelte/icons/circle-alert";
@@ -74,6 +75,10 @@
     onExportToSteam: (game: Game) => void;
     onRemoveFromSteam: (game: Game) => void;
   } = $props();
+
+  // The keyboard goes on from here: what opened the page is hidden now.
+  let page: HTMLElement;
+  onMount(() => page.focus({ preventScroll: true }));
 
   let key = $derived(entry.key);
   let game = $derived(entry.kind === "game" ? entry.game : null);
@@ -208,7 +213,7 @@
     });
   }
 </script>
-<article class="page" aria-label={entry.name}>
+<article bind:this={page} class="page" aria-label={entry.name} tabindex="-1">
   <div class="hero" class:blurred={!heroSrc}>
     {#if heroSrc}
       {#key heroSrc}
@@ -278,7 +283,7 @@
         </div>
         <span class="star"><FavoriteStar {favorite} onToggle={() => attempt(() => setFavorite(key, !favorite))} /></span>
         <dl class="stats">
-          {#if game}
+          {#if game || activity?.last_played || activity?.playtime_secs}
             <div>
               <dt>{m.details_playtime()}</dt>
               <dd>{formatPlaytime(activity?.playtime_secs ?? 0) ?? m.details_noPlaytime()}</dd>
@@ -287,7 +292,8 @@
               <dt>{m.details_lastPlayed()}</dt>
               <dd>{date(activity?.last_played)}</dd>
             </div>
-          {:else}
+          {/if}
+          {#if !game}
             <div>
               <dt>{m.details_size()}</dt>
               <dd>
@@ -340,7 +346,7 @@
               alt={m.details_screenshotOf({ n: shot + 1, count: screenshots.length })}
             >
           {/if}
-          {#if screenshots.length + trailers.length > 1}
+          {#if trailers.length > 0 || screenshots.length > 1}
             <div class="strip">
               {#each trailers as { name, thumb, manifest } (manifest)}
                 <button
@@ -554,6 +560,7 @@
   .page {
     margin: -1.9rem -2.2rem 0;
     container: game-page / inline-size;
+    outline: none;
   }
 
   .hero {
