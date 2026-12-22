@@ -777,3 +777,47 @@ fn a_dll_the_picked_version_lacks_leaves_no_dangling_link() {
     relink_if_needed(&src, &dst).unwrap();
     assert!(dst.exists());
 }
+
+/// A game gets Laufzeit's own environment under the variables set for it, so
+/// a `DXVK_CONFIG` from the desktop session mustn't be replaced by the frame
+/// limit alone. Runs itself again with those variables, as setting them here
+/// would change the environment every test thread shares.
+#[test]
+fn the_frame_limit_keeps_the_sessions_dxvk_config() {
+    const CHILD: &str = "LAUFZEIT_TEST_SESSION_DXVK";
+    let pair = |key: &str, value: &str| (key.to_string(), value.to_string());
+    if std::env::var_os(CHILD).is_none() {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "commands::games::tests::the_frame_limit_keeps_the_sessions_dxvk_config",
+            ])
+            .env(CHILD, "1")
+            .env("DXVK_CONFIG", "dxgi.syncInterval = 0")
+            .env_remove("DXVK_FRAME_RATE")
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success(), "{text}");
+        assert!(text.contains("1 passed"), "{text}");
+        return;
+    }
+
+    let mut env = vec![pair("DXVK_FRAME_RATE", "58")];
+    keep_dxvk_frame_rate(&mut env);
+    assert_eq!(
+        env.last().unwrap(),
+        &pair(
+            "DXVK_CONFIG",
+            "dxvk.maxFrameRate = 58;dxgi.syncInterval = 0"
+        )
+    );
+
+    // One the game explicitly sets to nothing still clears it.
+    let mut env = vec![pair("DXVK_CONFIG", ""), pair("DXVK_FRAME_RATE", "58")];
+    keep_dxvk_frame_rate(&mut env);
+    assert_eq!(
+        env.last().unwrap(),
+        &pair("DXVK_CONFIG", "dxvk.maxFrameRate = 58")
+    );
+}
