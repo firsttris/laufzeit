@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { githubConfig, refreshGitHubConfig, saveGitHubConfig } from "#lib/stores/github.ts";
   import type { GitHubConfig } from "#lib/types.ts";
+  import { guardUnsaved } from "#lib/unsaved.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
   let { open = false }: { open?: boolean } = $props();
@@ -25,6 +26,8 @@
       initialized = true;
     }
   });
+
+  guardUnsaved(() => initialized && (config.token?.trim() ?? "") !== ($githubConfig?.token ?? ""));
 
   async function handleSave() {
     saving = true;

@@ -18,6 +18,24 @@ where
     Ok(serde_json::from_value(value).unwrap_or_default())
 }
 
+/// The same for a map with such names as its keys or in its values: an entry
+/// this version doesn't know is left out.
+pub(crate) fn known_entries<'de, D, K, V>(deserializer: D) -> Result<BTreeMap<K, V>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    K: serde::de::DeserializeOwned + Ord,
+    V: serde::de::DeserializeOwned,
+{
+    let entries = BTreeMap::<String, serde_json::Value>::deserialize(deserializer)?;
+    Ok(entries
+        .into_iter()
+        .filter_map(|(key, value)| {
+            let key = serde_json::from_value(serde_json::Value::String(key)).ok()?;
+            Some((key, serde_json::from_value(value).ok()?))
+        })
+        .collect())
+}
+
 /// The kind of compatibility layer a runner provides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -105,7 +123,7 @@ pub struct Game {
     /// Chosen SteamGridDB images for Steam's other artwork slots, by kind:
     /// the source URL, cached at `artwork/{id}{suffix}.{ext}` (see
     /// `ArtworkKind::cache_suffix`). Only used by the Steam export.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known_entries")]
     pub artwork: BTreeMap<ArtworkKind, String>,
     /// The game's UMU id (e.g. `umu-1091500`), passed to umu as `GAMEID` so
     /// umu-protonfixes applies this game's own fixes, and Proton its
@@ -128,7 +146,7 @@ pub struct Game {
     /// then asks the store's tool for the command line (online games need
     /// the account's tokens on it), and removing it uninstalls its files.
     /// `None` for a game added by hand.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known_or_default")]
     pub store: Option<StoreLink>,
 }
 
@@ -808,7 +826,7 @@ pub struct StoresConfig {
     /// for its next one (each game gets a folder of its own inside it).
     /// Missing until a store's first install, which suggests
     /// `~/Games/<store>`.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known_entries")]
     pub install_dirs: BTreeMap<StoreKind, PathBuf>,
 }
 

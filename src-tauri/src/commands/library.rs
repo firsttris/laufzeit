@@ -37,7 +37,7 @@ pub struct LibraryConfig {
     pub activity: BTreeMap<String, GameActivity>,
     /// What testing a game found, by the user or an agent (`laufzeit library
     /// test-status`). Untested games have no entry.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::models::known_entries")]
     pub tested: BTreeMap<String, TestResult>,
 }
 

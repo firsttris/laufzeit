@@ -3,7 +3,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
@@ -100,11 +100,40 @@ pub(crate) fn config_file_path(app: &AppHandle) -> Result<PathBuf, String> {
 ///
 /// It's between processes only: a process that holds it already gets the
 /// same lock again instead of waiting for itself. Within the process,
-/// `ConfigState` orders the changes. Always taken before `ConfigState` is
+/// `begin_change` orders the changes. Always taken before `ConfigState` is
 /// locked, never while holding that.
 pub fn lock_config(app: &AppHandle) -> Result<Arc<fs::File>, String> {
-    static HELD: Mutex<Weak<fs::File>> = Mutex::new(Weak::new());
     lock_shared(&HELD, &config_file_path(app)?.with_extension("json.lock"))
+}
+
+static HELD: Mutex<Weak<fs::File>> = Mutex::new(Weak::new());
+
+/// The right to change the config, from reading it to saving it: no other
+/// change happens meanwhile, neither in this process nor in another one.
+pub struct ConfigChange<'a> {
+    _in_process: MutexGuard<'a, ()>,
+    _between_processes: Arc<fs::File>,
+}
+
+/// Waits for the other changes to be through. Unlike `ConfigState`, holding
+/// this doesn't keep anyone from reading the config, so a restore can hold it
+/// for as long as it takes. Taken before `ConfigState` is locked, and not
+/// again by whoever holds it.
+pub fn begin_change(app: &AppHandle) -> Result<ConfigChange<'static>, String> {
+    static CHANGING: Mutex<()> = Mutex::new(());
+    let path = config_file_path(app)?.with_extension("json.lock");
+    begin_change_at(&CHANGING, &HELD, &path)
+}
+
+fn begin_change_at<'a>(
+    changing: &'a Mutex<()>,
+    held: &Mutex<Weak<fs::File>>,
+    path: &Path,
+) -> Result<ConfigChange<'a>, String> {
+    Ok(ConfigChange {
+        _in_process: changing.locked(),
+        _between_processes: lock_shared(held, path)?,
+    })
 }
 
 fn lock_shared(held: &Mutex<Weak<fs::File>>, path: &Path) -> Result<Arc<fs::File>, String> {
@@ -139,6 +168,7 @@ pub fn load_config(app: &AppHandle) -> Result<AppConfig, String> {
         return AppConfig::default_for(app);
     }
     let invalid = |e: &dyn std::fmt::Display| format!("{} is invalid: {e}", path.display());
+    close_to_others(&path);
     let raw =
         fs::read_to_string(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
     let mut value: Value = serde_json::from_str(&raw).map_err(|e| invalid(&e))?;
@@ -294,6 +324,16 @@ pub(crate) fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<(
     fs::rename(&tmp, path)
 }
 
+/// Takes others' access away from a config an older Laufzeit wrote, or a
+/// hand edit left readable: it may not be saved again for a long time.
+/// Best-effort: some file systems have no modes.
+fn close_to_others(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    if fs::metadata(path).is_ok_and(|m| m.permissions().mode() & 0o077 != 0) {
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+    }
+}
+
 /// How many `config.json.before-<version>` files are kept.
 const KEPT_COPIES: usize = 3;
 
@@ -337,7 +377,7 @@ pub fn edit_config<T>(
     app: &AppHandle,
     change: impl FnOnce(&mut AppConfig) -> Result<T, AppError>,
 ) -> Result<T, AppError> {
-    let _lock = lock_config(app)?;
+    let _change = begin_change(app)?;
     let state = app.state::<ConfigState>();
     let mut current = state.locked();
     let changed_elsewhere = app
@@ -364,7 +404,7 @@ pub fn update_config<T>(
     app: &AppHandle,
     change: impl FnOnce(&mut AppConfig) -> Result<T, String>,
 ) -> Result<T, String> {
-    let _lock = lock_config(app)?;
+    let _change = begin_change(app)?;
     let state = app.state::<ConfigState>();
     let mut current = state.locked();
     let mut config = load_config(app)?;

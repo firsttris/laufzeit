@@ -144,6 +144,37 @@ fn a_process_holding_the_config_lock_gets_it_again() {
 }
 
 #[test]
+fn a_change_waits_for_the_one_before_it_in_the_same_process() {
+    static CHANGING: Mutex<()> = Mutex::new(());
+    static HELD: Mutex<Weak<fs::File>> = Mutex::new(Weak::new());
+    let dir = TestDir::new("config-change");
+    let path = dir.join("config.json.lock");
+    // A restore, say, that takes a while.
+    let first = begin_change_at(&CHANGING, &HELD, &path).unwrap();
+    let (started, second) = std::sync::mpsc::channel();
+    let waiting = std::thread::spawn(move || {
+        let _second = begin_change_at(&CHANGING, &HELD, &path).unwrap();
+        started.send(()).unwrap();
+    });
+    assert!(second.recv_timeout(Duration::from_millis(100)).is_err());
+    drop(first);
+    second.recv_timeout(Duration::from_secs(10)).unwrap();
+    waiting.join().unwrap();
+}
+
+#[test]
+fn a_config_others_could_read_is_closed_before_it_is_saved_again() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = TestDir::new("config-close");
+    let path = dir.join("config.json");
+    fs::write(&path, "{}").unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+    close_to_others(&path);
+    let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600);
+}
+
+#[test]
 fn the_config_is_only_readable_by_its_owner() {
     use std::os::unix::fs::PermissionsExt;
     let dir = TestDir::new("config-mode");
@@ -206,4 +237,33 @@ fn values_a_newer_version_added_dont_make_the_config_unreadable() {
     assert_eq!(config.graphics.gamescope.width, Some(1280));
     assert_eq!(config.graphics.mako.multiplier, 3);
     assert_eq!(config.graphics.mako.mode, crate::models::MakoMode::Balanced);
+}
+
+#[test]
+fn a_store_status_or_artwork_kind_a_newer_version_added_doesnt_either() {
+    let game = |id: u8, store: &str| {
+        json!({
+            "id": format!("00000000-0000-0000-0000-00000000000{id}"),
+            "name": "G", "exe_path": "/g.exe", "prefix_path": "/p", "runner_id": "r",
+            "artwork": { "hero": "/h.png", "banner": "/b.png" },
+            "store": { "store": store, "app_name": "app" }
+        })
+    };
+    let result = |status: &str| {
+        json!({
+            "status": status, "tested_at": 1, "runner_id": "r", "exe_path": "/g.exe"
+        })
+    };
+    let config: AppConfig = serde_json::from_value(json!({
+        "runners_dir": "/r",
+        "games": [game(1, "epic"), game(2, "itch")],
+        "stores": { "install_dirs": { "gog": "/gog", "itch": "/itch" } },
+        "library": { "tested": { "a": result("works"), "b": result("playable") } }
+    }))
+    .unwrap();
+    // What this version knows stays, the rest counts as not set.
+    assert!(config.games[0].store.is_some() && config.games[1].store.is_none());
+    assert_eq!(config.games[0].artwork.len(), 1);
+    assert_eq!(config.stores.install_dirs.len(), 1);
+    assert_eq!(config.library.tested.keys().collect::<Vec<_>>(), ["a"]);
 }

@@ -25,7 +25,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::commands::library::now_secs;
 use crate::config::{
-    config_file_path, edit_config, load_config, lock_config, save_config, to_disk_json, AppConfig,
+    begin_change, config_file_path, edit_config, load_config, save_config, to_disk_json, AppConfig,
     ConfigState,
 };
 use crate::error::AppError;
@@ -609,37 +609,76 @@ pub(crate) fn clean_leftovers(locations: &Locations, now: SystemTime) {
                     .is_ok_and(|age| age > LEFTOVER_AGE)
             })
     };
+    let staging = |tag: &str| locations.data_dir.join(format!("restore-{tag}.partial"));
     for dir in [&locations.data_dir, &locations.backups_dir] {
-        for path in fs::read_dir(dir)
+        let mut paths: Vec<PathBuf> = fs::read_dir(dir)
             .into_iter()
             .flatten()
             .flatten()
             .map(|e| e.path())
-        {
+            .collect();
+        // The folders moved aside first: the staging folder tells how far
+        // their restore got.
+        paths.sort_by_key(|path| path.extension().is_none_or(|e| e != "old"));
+        for path in paths {
             let name = path
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            let moved_aside = name.ends_with(".old").then(|| {
-                FOLDERS
-                    .iter()
-                    .find(|folder| name.starts_with(&format!("{folder}.")))
+            let moved_aside = FOLDERS.iter().find_map(|folder| {
+                let tag = name.strip_prefix(folder)?.strip_prefix('.')?;
+                Some((*folder, tag.strip_suffix(".old")?))
             });
-            let moved_aside = moved_aside.flatten();
             let leftover = name.ends_with(".partial") || moved_aside.is_some();
             if !leftover || !old_enough(&path) {
                 continue;
             }
+            // Still needed for one that isn't old enough yet.
+            let needed = FOLDERS.iter().any(|folder| {
+                let tag = name
+                    .strip_prefix("restore-")
+                    .and_then(|n| n.strip_suffix(".partial"));
+                tag.is_some_and(|tag| {
+                    locations
+                        .data_dir
+                        .join(format!("{folder}.{tag}.old"))
+                        .exists()
+                })
+            });
+            if needed {
+                continue;
+            }
             // Cut off between moving a folder aside and putting the new one
             // in: the old one is all there is.
-            if let Some(target) = moved_aside.map(|folder| locations.data_dir.join(folder)) {
+            if let Some((folder, tag)) = moved_aside {
+                let target = locations.data_dir.join(folder);
                 if !target.exists() && fs::rename(&path, &target).is_ok() {
+                    continue;
+                }
+                // Not put in, yet there is one: made since, for a new cover
+                // or icon. It gets the old files it doesn't have.
+                if staging(tag).join(folder).exists() && !move_missing(&path, &target) {
                     continue;
                 }
             }
             let _ = fs::remove_dir_all(&path).or_else(|_| fs::remove_file(&path));
         }
     }
+}
+
+/// Moves the files in `from` that `to` doesn't have there; whether all of
+/// them could be.
+fn move_missing(from: &Path, to: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(from) else {
+        return false;
+    };
+    entries.fold(true, |all, entry| {
+        let moved = entry.is_ok_and(|entry| {
+            let target = to.join(entry.file_name());
+            target.exists() || fs::rename(entry.path(), target).is_ok()
+        });
+        all && moved
+    })
 }
 
 fn app_version(app: &AppHandle) -> String {
@@ -737,7 +776,9 @@ pub fn restore(app: &AppHandle, path: &Path) -> Result<BackupInfo, String> {
     let staging = Staging(locations.data_dir.join(format!("restore-{tag}.partial")));
     unpack_folders(path, &staging.0, MAX_UNPACKED_BYTES)?;
 
-    let _lock = lock_config(app)?;
+    // A change made in the window meanwhile waits, and is made to the
+    // restored config.
+    let _change = begin_change(app)?;
     let state = app.state::<ConfigState>();
     // What's on disk now is what the undo must bring back. The state isn't
     // locked while that's written: with a lot of artwork or a slow disk it

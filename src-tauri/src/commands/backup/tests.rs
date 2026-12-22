@@ -469,3 +469,23 @@ fn a_folder_moved_aside_by_a_cut_off_restore_comes_back() {
     clean_leftovers(&at, SystemTime::now() + Duration::from_secs(2 * 60 * 60));
     assert!(artwork.join("cover.png").exists());
 }
+
+#[test]
+fn a_cut_off_restore_doesnt_cost_the_artwork_when_new_covers_came_since() {
+    let dir = TestDir::new("backup-aside-recreated");
+    let at = locations(&dir);
+    // As `restore` leaves it when it's cut off right after moving the
+    // folders aside: the unpacked ones are still in the staging folder.
+    let artwork = at.data_dir.join("artwork");
+    let staging = at.data_dir.join("restore-t.partial");
+    fs::create_dir_all(staging.join("artwork")).unwrap();
+    fs::rename(&artwork, at.data_dir.join("artwork.t.old")).unwrap();
+    // The next start fetches a cover before the leftovers are old enough.
+    fs::create_dir_all(&artwork).unwrap();
+    fs::write(artwork.join("new.png"), b"new").unwrap();
+
+    clean_leftovers(&at, SystemTime::now() + Duration::from_secs(2 * 60 * 60));
+    assert!(artwork.join("cover.png").exists());
+    assert!(artwork.join("new.png").exists());
+    assert!(!at.data_dir.join("artwork.t.old").exists() && !staging.exists());
+}
