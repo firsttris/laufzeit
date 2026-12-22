@@ -9,11 +9,15 @@
   import Maximize from "@lucide/svelte/icons/maximize";
   import Pause from "@lucide/svelte/icons/pause";
   import Play from "@lucide/svelte/icons/play";
+  import Volume1 from "@lucide/svelte/icons/volume-1";
   import Volume2 from "@lucide/svelte/icons/volume-2";
   import VolumeX from "@lucide/svelte/icons/volume-x";
   import * as m from "#lib/paraglide/messages.js";
+  import { isNumberIn, loadSetting, saveSetting } from "#lib/persisted.ts";
   import { parseManifest, SoundSync, streamVideo } from "#lib/trailer.ts";
   import type { Trailer } from "#lib/types.ts";
+
+  const VOLUME_KEY = "laufzeit:trailer-volume";
 
   let { trailer }: { trailer: Trailer } = $props();
 
@@ -26,7 +30,10 @@
   let time = $state(0);
   let duration = $state(0);
   let muted = $state(false);
+  // Trailers are mixed loud, so not all the way up at first.
+  let volume = $state(loadSetting(VOLUME_KEY, 0.7, isNumberIn(0, 1)));
   let silent = $state(false);
+  const quiet = $derived(muted || silent || volume === 0);
   let failed = $state(false);
   // It plays once it can, unless it was paused before that.
   let wanted = true;
@@ -67,6 +74,7 @@
 
   $effect(() => {
     audio.muted = muted;
+    audio.volume = volume;
   });
 
   const now = () => performance.now() / 1000;
@@ -100,6 +108,18 @@
     wanted = video.paused;
     if (wanted) play();
     else video.pause();
+  }
+
+  function setVolume(to: number) {
+    volume = to;
+    muted = false;
+    saveSetting(VOLUME_KEY, to);
+  }
+
+  /** Off and on again; turned down to nothing, on is as loud as at first. */
+  function toggleSound() {
+    if (volume === 0) setVolume(0.7);
+    else muted = !muted;
   }
 
   function fullscreen() {
@@ -169,21 +189,38 @@
       }}
     >
     <span class="clock">{clock(time)} / {clock(duration)}</span>
-    <button
-      type="button"
-      class="icon-btn ghost-icon"
-      disabled={silent}
-      aria-pressed={muted || silent}
-      aria-label={m.trailer_mute()}
-      title={silent ? m.trailer_silent() : m.trailer_mute()}
-      onclick={() => (muted = !muted)}
-    >
-      {#if muted || silent}
-        <VolumeX size="1.15rem" aria-hidden="true" />
-      {:else}
-        <Volume2 size="1.15rem" aria-hidden="true" />
+    <div class="sound">
+      <button
+        type="button"
+        class="icon-btn ghost-icon"
+        disabled={silent}
+        aria-pressed={quiet}
+        aria-label={m.trailer_mute()}
+        title={silent ? m.trailer_silent() : m.trailer_mute()}
+        onclick={toggleSound}
+      >
+        {#if quiet}
+          <VolumeX size="1.15rem" aria-hidden="true" />
+        {:else if volume < 0.5}
+          <Volume1 size="1.15rem" aria-hidden="true" />
+        {:else}
+          <Volume2 size="1.15rem" aria-hidden="true" />
+        {/if}
+      </button>
+      {#if !silent}
+        <input
+          class="volume"
+          type="range"
+          min="0"
+          max="1"
+          step="0.05"
+          value={muted ? 0 : volume}
+          aria-label={m.trailer_volume()}
+          aria-valuetext="{Math.round((muted ? 0 : volume) * 100)} %"
+          oninput={(e) => setVolume(e.currentTarget.valueAsNumber)}
+        >
       {/if}
-    </button>
+    </div>
     <button type="button" class="icon-btn ghost-icon" aria-label={m.trailer_fullscreen()} title={m.trailer_fullscreen()} onclick={fullscreen}>
       <Maximize size="1.1rem" aria-hidden="true" />
     </button>
@@ -249,6 +286,37 @@
   .controls input {
     flex: 1;
     min-width: 0;
+  }
+
+  .sound {
+    display: flex;
+    align-items: center;
+  }
+
+  .controls .volume {
+    flex: none;
+    width: 5.5rem;
+    margin-right: 0.4rem;
+  }
+
+  /* Out of the way until the speaker is pointed at or reached by keyboard. A touch screen has no
+     pointing: there it always shows. */
+  @media (hover: hover) {
+    .controls .volume {
+      width: 0;
+      margin-right: 0;
+      opacity: 0;
+      transition:
+        width 0.15s,
+        margin 0.15s,
+        opacity 0.15s;
+    }
+
+    .sound:is(:hover, :focus-within) .volume {
+      width: 5.5rem;
+      margin-right: 0.4rem;
+      opacity: 1;
+    }
   }
 
   .clock {

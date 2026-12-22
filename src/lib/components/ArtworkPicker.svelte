@@ -1,5 +1,8 @@
 <script lang="ts">
-  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import Check from "@lucide/svelte/icons/check";
+  import Image from "@lucide/svelte/icons/image";
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import Search from "@lucide/svelte/icons/search";
   import * as m from "#lib/paraglide/messages.js";
   import { onMount, untrack } from "svelte";
   import type { ArtworkKind, Game, SteamGridDbGameMatch, SteamGridDbGrid } from "#lib/types.ts";
@@ -18,7 +21,7 @@
   import { prettifyExeName } from "#lib/gameName.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
-  let { game, onDone }: { game: Game; onDone: () => void } = $props();
+  let { game }: { game: Game } = $props();
 
   type Kind = "cover" | "icon" | ArtworkKind;
 
@@ -30,7 +33,12 @@
     logo: m.artworkPicker_kindLogo(),
   });
 
-  // Only Steam shows these; Laufzeit itself uses the cover and icon.
+  // Laufzeit itself shows the cover and the icon, only Steam the others.
+  const groups: { label: string; kinds: Kind[] }[] = $derived([
+    { label: m.artworkPicker_groupLaufzeit(), kinds: ["cover", "icon"] },
+    { label: m.artworkPicker_groupSteam(), kinds: ["wide", "hero", "logo"] },
+  ]);
+
   const steamOnlyHints: Partial<Record<Kind, string>> = $derived({
     wide: m.artworkPicker_hintWide(),
     hero: m.artworkPicker_hintHero(),
@@ -56,16 +64,20 @@
   let assetOptions = $state<SteamGridDbGrid[]>([]);
   let loading = $state(false);
   let error = $state<unknown>(null);
-  let picking = $state(false);
+  let picking = $state<string | null>(null);
   let removing = $state(false);
 
-  const currentUrl = $derived(kind === "cover" ? game.cover_url : kind === "icon" ? game.steamgriddb_icon_url : (game.artwork[kind] ?? null));
+  const urlOf = (k: Kind) => (k === "cover" ? game.cover_url : k === "icon" ? game.steamgriddb_icon_url : (game.artwork[k] ?? null));
+  const currentUrl = $derived(urlOf(kind));
 
   onMount(async () => {
     if (stage === "assets" && selectedGame) {
       await loadAssets(selectedGame.id);
     } else {
       await handleSearch();
+      // The game itself is nearly always the one that's called the same
+      const same = matches.find((match) => match.name.toLowerCase() === query.trim().toLowerCase());
+      if (same && stage === "search") await selectMatch(same);
     }
   });
 
@@ -126,7 +138,7 @@
 
   async function pickAsset(asset: SteamGridDbGrid) {
     if (!selectedGame) return;
-    picking = true;
+    picking = asset.url;
     error = null;
     try {
       if (kind === "cover") {
@@ -136,10 +148,10 @@
       } else {
         await setGameArtwork(game.id, kind, selectedGame.id, asset.url);
       }
-      onDone();
     } catch (e) {
       error = e;
-      picking = false;
+    } finally {
+      picking = null;
     }
   }
 
@@ -154,9 +166,9 @@
       } else {
         await removeGameArtwork(game.id, kind);
       }
-      onDone();
     } catch (e) {
       error = e;
+    } finally {
       removing = false;
     }
   }
@@ -168,239 +180,402 @@
     selectedGame = null;
     assetOptions = [];
     error = null;
+    // A game chosen earlier opened right on its pictures, without a search
+    if (matches.length === 0) handleSearch();
   }
 </script>
 
 <div class="picker">
-  <div class="segmented" role="tablist">
-    {#each Object.keys(kindLabels) as k (k)}
-      <button type="button" role="tab" aria-selected={kind === k} class:active={kind === k} onclick={() => switchKind(k as Kind)}>
-        {kindLabels[k as Kind]}
-      </button>
-    {/each}
-  </div>
-
-  {#if steamOnlyHints[kind]}
-    <p class="hint">{steamOnlyHints[kind]}</p>
-  {/if}
-
-  {#if currentUrl}
-    <div class="current">
-      <span class="tune-title">{m.artworkPicker_currentSelection()}</span>
-      <div class="current-row">
-        <img class="current-asset shape-{kind}" src={currentUrl} alt="">
-        <button type="button" class="ghost" disabled={removing} onclick={handleRemove}>
-          {removing ? m.artworkPicker_removing() : m.common_remove()}
-        </button>
-      </div>
-    </div>
-  {/if}
-
-  {#if stage === "search"}
-    <div class="search-row">
-      <input type="text" placeholder={m.artworkPicker_searchPlaceholder()} bind:value={query} onkeydown={(e) => e.key === "Enter" && handleSearch()}>
-      <button type="button" class="primary" onclick={handleSearch} disabled={loading}>{m.artworkPicker_searchButton()}</button>
-    </div>
-
-    {#if loading}
-      <p class="hint">{m.artworkPicker_searching()}</p>
-    {:else if error}
-      <p class="error">{backendError(error)}</p>
-    {:else if matches.length === 0}
-      <p class="hint">{m.artworkPicker_noMatches({ query })}</p>
-    {:else}
-      <ul class="matches">
-        {#each matches as match (match.id)}
-          <li>
-            <button type="button" class="match" onclick={() => selectMatch(match)}>
-              <span>{match.name}</span>
-              {#if match.verified}
-                <span class="badge">{m.artworkPicker_verified()}</span>
+  <div class="kinds">
+    {#each groups as { label, kinds } (label)}
+      <div class="group" role="tablist" aria-label={label}>
+        <span class="group-label" aria-hidden="true">{label}</span>
+        {#each kinds as k (k)}
+          {@const url = urlOf(k)}
+          <button
+            type="button"
+            role="tab"
+            class="kind"
+            aria-selected={kind === k}
+            class:active={kind === k}
+            disabled={picking !== null || removing}
+            onclick={() => switchKind(k)}
+          >
+            <span class="preview">
+              {#if url}
+                <img src={url} alt="">
+              {:else}
+                <Image size="1rem" aria-hidden="true" />
               {/if}
-            </button>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  {:else}
-    <button type="button" class="ghost back" onclick={backToSearch}><ArrowLeft size="1rem" aria-hidden="true" />{m.artworkPicker_backToSearch()}</button>
-
-    {#if loading}
-      <p class="hint">{m.artworkPicker_loadingKind({ kind: kindLabels[kind] })}</p>
-    {:else if error}
-      <p class="error">{backendError(error)}</p>
-    {:else if assetOptions.length === 0}
-      <p class="hint">{m.artworkPicker_noKindOptions({ kind: kindLabels[kind] })}</p>
-    {:else}
-      <div class="grid-options" class:landscape={kind === "wide" || kind === "hero" || kind === "logo"}>
-        {#each assetOptions as asset (asset.id)}
-          <button type="button" class="grid-option shape-{kind}" disabled={picking} onclick={() => pickAsset(asset)}>
-            <img src={asset.thumb} alt="" loading="lazy">
+            </span>
+            {kindLabels[k]}
           </button>
         {/each}
       </div>
+    {/each}
+  </div>
+
+  <div class="choice">
+    <div class="top">
+      {#if stage === "search"}
+        <form
+          class="search-row"
+          onsubmit={(e) => {
+            e.preventDefault();
+            handleSearch();
+          }}
+        >
+          <input type="search" placeholder={m.artworkPicker_searchPlaceholder()} aria-label={m.artworkPicker_searchPlaceholder()} bind:value={query}>
+          <button type="submit" class="primary" disabled={loading}>{m.artworkPicker_searchButton()}</button>
+        </form>
+      {:else}
+        <div class="heading">
+          <h3>{m.artworkPicker_resultsFor({ name: selectedGame?.name ?? game.name })}</h3>
+          {#if steamOnlyHints[kind]}
+            <p class="hint">{steamOnlyHints[kind]}</p>
+          {/if}
+        </div>
+        <button type="button" class="ghost" disabled={picking !== null} onclick={backToSearch}>
+          <Search size="1rem" aria-hidden="true" />{m.artworkPicker_backToSearch()}
+        </button>
+      {/if}
+      {#if currentUrl}
+        <button type="button" class="ghost" disabled={removing || picking !== null} onclick={handleRemove}>
+          {removing ? m.artworkPicker_removing() : m.artworkPicker_removeSelection()}
+        </button>
+      {/if}
+    </div>
+
+    {#if error}
+      <p class="error" role="alert">{backendError(error)}</p>
     {/if}
-  {/if}
+
+    <div class="results">
+      {#if stage === "search"}
+        {#if loading}
+          <p class="empty" role="status">
+            <span class="spin"><LoaderCircle size="1.6rem" aria-hidden="true" /></span><span class="visually-hidden">{m.artworkPicker_loading()}</span>
+          </p>
+        {:else if matches.length > 0}
+          <ul class="matches">
+            {#each matches as match (match.id)}
+              <li>
+                <button type="button" class="match" onclick={() => selectMatch(match)}>
+                  <span>{match.name}</span>
+                  {#if match.verified}
+                    <span class="badge">{m.artworkPicker_verified()}</span>
+                  {/if}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {:else if !error}
+          <p class="empty">{m.artworkPicker_noMatches({ query })}</p>
+        {/if}
+      {:else if loading}
+        <!-- As big as the pictures that come, so nothing jumps. -->
+        <div class="options shape-{kind}" role="status" aria-label={m.artworkPicker_loading()}>
+          {#each Array(12).keys() as n (n)}
+            <span class="option waiting"></span>
+          {/each}
+        </div>
+      {:else if assetOptions.length > 0}
+        <div class="options shape-{kind}">
+          {#each assetOptions as asset, i (asset.id)}
+            {@const chosen = asset.url === currentUrl}
+            <button
+              type="button"
+              class="option"
+              class:chosen
+              aria-pressed={chosen}
+              aria-label={m.artworkPicker_option({ kind: kindLabels[kind], n: i + 1, count: assetOptions.length })}
+              disabled={picking !== null || removing}
+              onclick={() => chosen || pickAsset(asset)}
+            >
+              <img src={asset.thumb} alt="" loading="lazy">
+              {#if picking === asset.url}
+                <span class="mark spin"><LoaderCircle size="1rem" aria-hidden="true" /></span>
+              {:else if chosen}
+                <span class="mark"><Check size="1rem" strokeWidth={3} aria-hidden="true" /></span>
+              {/if}
+            </button>
+          {/each}
+        </div>
+      {:else if !error}
+        <p class="empty">{m.artworkPicker_noKindOptions({ kind: kindLabels[kind] })}</p>
+      {/if}
+    </div>
+  </div>
 </div>
 
 <style>
   .picker {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: 1.2rem;
+    /* Always as tall, whatever it shows; only the pictures scroll. */
+    height: min(42rem, 100vh - 9rem);
+  }
+
+  .kinds {
     display: flex;
     flex-direction: column;
-    gap: 1em;
+    gap: 1.1rem;
+    padding-right: 1.2rem;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
   }
 
-  .tune-title {
-    display: block;
-    font-size: 0.85em;
-    color: var(--text-muted);
-    margin-bottom: 0.4em;
-  }
-
-  .current-row {
+  .group {
     display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .group-label {
+    padding: 0 0.5rem 0.25rem;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+  }
+
+  .kind {
+    justify-content: flex-start;
+    gap: 0.7rem;
+    min-height: 0;
+    padding: 0.4rem 0.5rem;
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .kind:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text-strong);
+  }
+
+  .kind.active,
+  .kind.active:hover:not(:disabled) {
+    background: var(--active);
+    color: var(--text-strong);
+  }
+
+  .preview {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    overflow: hidden;
+    border-radius: var(--radius-item);
+    background: var(--bg);
+    color: var(--text-dim);
+  }
+
+  .preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .choice {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .top {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.8em;
+    gap: 0.5rem;
+    min-height: 2.8rem;
   }
 
-  .current-asset {
-    width: 4em;
-    aspect-ratio: 2 / 3;
-    object-fit: cover;
-    border-radius: 6px;
+  .heading {
+    flex: 1;
+    min-width: 12rem;
   }
 
-  .current-asset.shape-icon {
-    aspect-ratio: 1 / 1;
-    object-fit: contain;
-    background: var(--surface-raised);
+  h3 {
+    font-size: 1rem;
   }
 
-  .current-asset.shape-wide,
-  .current-asset.shape-hero,
-  .current-asset.shape-logo {
-    width: 10em;
-    aspect-ratio: auto;
-    max-height: 5em;
-    object-fit: contain;
-    background: var(--surface-raised);
+  .hint {
+    margin-top: 0.15rem;
+    color: var(--text-muted);
+    font-size: 0.87rem;
   }
 
   .search-row {
     display: flex;
+    flex: 1;
     gap: 0.5rem;
-  }
-
-  .matches {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4em;
-    max-height: 40vh;
-    overflow-y: auto;
-  }
-
-  .match {
-    width: 100%;
-    min-height: 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    text-align: left;
-    padding: 0.6rem 0.8rem;
-    font-weight: 500;
-  }
-
-  .match:hover {
-    background: var(--hover);
-  }
-
-  .back {
-    align-self: flex-start;
-  }
-
-  .grid-options.landscape {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  }
-
-  .grid-options {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-    gap: 0.6em;
-    max-height: 50vh;
-    overflow-y: auto;
-  }
-
-  .grid-option {
-    /* WebKitGTK doesn't reliably combine `aspect-ratio` with a CSS Grid
-       item's default stretch alignment (the box ends up taller than its
-       track, bleeding into the row below) — the classic percentage-padding
-       trick sizes the box from its own width instead, sidestepping that
-       interaction entirely. */
-    position: relative;
-    display: block;
-    width: 100%;
-    padding: 0;
-    padding-top: 150%; /* 2:3 */
-    border-radius: 8px;
-    overflow: hidden;
-    border: 2px solid transparent;
-    min-height: 0;
-    min-width: 0;
-  }
-
-  .grid-option.shape-icon {
-    padding-top: 100%; /* 1:1 */
-    background: var(--surface-raised);
-  }
-
-  .grid-option.shape-wide {
-    padding-top: 46.7%; /* 920×430 */
-  }
-
-  .grid-option.shape-hero {
-    padding-top: 32.3%; /* 1920×620 */
-  }
-
-  .grid-option.shape-logo {
-    padding-top: 50%;
-    background: var(--surface-raised);
-  }
-
-  .grid-option:hover:not(:disabled) {
-    border-color: var(--accent);
-  }
-
-  .grid-option img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .grid-option.shape-icon img,
-  .grid-option.shape-logo img {
-    object-fit: contain;
-  }
-
-  .hint {
-    color: var(--text-muted);
-  }
-
-  .error {
-    color: var(--danger);
-    font-size: 0.85em;
+    min-width: 14rem;
   }
 
   .search-row input {
     flex: 1;
+    min-width: 0;
   }
 
-  .segmented {
-    align-self: flex-start;
+  .results {
+    flex: 1;
+    min-height: 0;
+    /* Room for the frame of what's chosen or focused. */
+    margin: 0 -4px;
+    padding: 4px;
+    overflow-y: auto;
+  }
+
+  .matches {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .match {
+    justify-content: space-between;
+    width: 100%;
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .options {
+    --ratio: 2 / 3;
+    --width: 8rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--width), 1fr));
+    gap: 0.8rem;
+  }
+
+  .options.shape-icon {
+    --ratio: 1;
+    --width: 6.5rem;
+  }
+
+  .options.shape-wide {
+    --ratio: 920 / 430;
+    --width: 15rem;
+  }
+
+  .options.shape-hero {
+    --ratio: 1920 / 620;
+    --width: 18rem;
+  }
+
+  .options.shape-logo {
+    --ratio: 2;
+    --width: 12rem;
+  }
+
+  .option {
+    position: relative;
+    display: block;
+    width: 100%;
+    min-height: 0;
+    padding: 0;
+    aspect-ratio: var(--ratio);
+    overflow: hidden;
+    border: none;
+    border-radius: var(--radius-control);
+    background: var(--surface-raised);
+  }
+
+  .option img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  :is(.shape-icon, .shape-logo) .option img {
+    padding: 8%;
+    object-fit: contain;
+  }
+
+  .option:hover:not(:disabled) {
+    outline: 2px solid var(--control-line);
+    outline-offset: 2px;
+  }
+
+  .option.chosen,
+  .option.chosen:hover:not(:disabled) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .mark {
+    position: absolute;
+    top: 0.45rem;
+    right: 0.45rem;
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .waiting {
+    animation: wait 1.2s ease-in-out infinite alternate;
+  }
+
+  @keyframes wait {
+    to {
+      opacity: 0.45;
+    }
+  }
+
+  .empty {
+    display: grid;
+    height: 100%;
+    place-items: center;
+    color: var(--text-muted);
+  }
+
+  .spin :global(svg) {
+    animation: spin 0.9s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .error {
+    color: var(--danger);
+    font-size: 0.9rem;
+  }
+
+  @media (max-width: 760px) {
+    .picker {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .kinds,
+    .group {
+      flex-direction: row;
+    }
+
+    .kinds {
+      padding: 0 0 0.8rem;
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+
+    .group-label {
+      display: none;
+    }
   }
 </style>

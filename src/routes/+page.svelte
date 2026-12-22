@@ -121,6 +121,8 @@
   let editing = $state<Game | "new" | null>(null);
   let editingTab = $state<GameFormTab | undefined>(undefined);
   let pickingArtworkFor = $state<Game | null>(null);
+  // As it is now: the dialog stays open and shows what was chosen
+  const artworkGame = $derived($games.find((game) => game.id === pickingArtworkFor?.id) ?? pickingArtworkFor);
   let installingExePath = $state<string | null>(null);
   let installerRunning = $state(false);
   let installingStoreGame = $state<StoreGame | null>(null);
@@ -386,9 +388,14 @@
   <GameForm existingGame={modalGame} initialTab={editingTab} onSuccess={() => (editing = null)} />
 </Modal>
 
-<Modal open={pickingArtworkFor !== null} title={m.library_selectArtworkTitle()} onClose={() => (pickingArtworkFor = null)}>
-  {#if pickingArtworkFor}
-    <ArtworkPicker game={pickingArtworkFor} onDone={() => (pickingArtworkFor = null)} />
+<Modal
+  open={artworkGame !== null}
+  title={artworkGame ? m.artworkPicker_title({ name: artworkGame.name }) : m.library_selectArtworkTitle()}
+  wide
+  onClose={() => (pickingArtworkFor = null)}
+>
+  {#if artworkGame}
+    <ArtworkPicker game={artworkGame} />
   {/if}
 </Modal>
 

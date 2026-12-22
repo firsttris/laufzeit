@@ -2,12 +2,17 @@
   The prefixes page. Built for an agent's prefix per game, a couple of
   hundred of them: each row is named after the games in it, the folder the
   prefixes share is said once above them instead of in every path, and a
-  search, filters and a sort narrow it down. Adding one is behind a button,
+  search, filters and a sort narrow it down. Every row is one line high with
+  its columns below each other, to be skimmed; what can be done with a prefix
+  shows on the row that's pointed at. Adding one is behind a button,
   with the explanation of what a prefix is, as it only matters then.
 -->
 <script lang="ts">
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
+  import Package from "@lucide/svelte/icons/package";
   import Plus from "@lucide/svelte/icons/plus";
+  import Wrench from "@lucide/svelte/icons/wrench";
+  import FolderOpen from "@lucide/svelte/icons/folder-open";
   import * as m from "#lib/paraglide/messages.js";
   import Message from "#lib/components/Message.svelte";
   import Menu from "#lib/components/Menu.svelte";
@@ -175,6 +180,8 @@
   function entryLabel(entry: PrefixEntry): string {
     return entry.games.length ? namesLabel(entry.games.map((g) => g.name)) : entry.rest;
   }
+
+  const runnersOf = (entry: PrefixEntry) => [...new Set(entry.games.map((g) => g.runner_id))].join(", ");
 
   async function pickFolder() {
     const selected = await open({ directory: true });
@@ -344,49 +351,48 @@
   {@const more = entry.games.length - NAMES_SHOWN}
   <!-- Focusable from code only, for reveal(). -->
   <li data-path={entry.path} tabindex="-1" class:highlighted={highlighted === entry.path}>
-    <div class="prefix-info">
-      <div class="names">
-        {#each entry.games.slice(0, NAMES_SHOWN) as game, i (game.id)}
-          {#if i > 0}
-            <span class="sep">,</span>
-          {/if}
-          {#if onEditGame}
-            <button type="button" class="game-link" title={m.prefixManager_editGame()} onclick={() => onEditGame(game)}>{game.name}</button>
-          {:else}
-            <span class="game-name">{game.name}</span>
-          {/if}
+    <div class="names" title={entry.games.map((g) => g.name).join(", ")}>
+      {#each entry.games.slice(0, NAMES_SHOWN) as game, i (game.id)}
+        {#if i > 0}
+          <span class="sep">,</span>
+        {/if}
+        {#if onEditGame}
+          <button type="button" class="game-link" title={m.prefixManager_editGame()} onclick={() => onEditGame(game)}>{game.name}</button>
         {:else}
-          <span class="unused">{m.prefixManager_unused()}</span>
-        {/each}
-        {#if more > 0}
-          <span class="more" title={entry.games.map((g) => g.name).join(", ")}>
-            {m.prefixManager_moreGames({ count: more })}
-          </span>
+          <span class="game-name">{game.name}</span>
         {/if}
-        {#if entry.state === "not_set_up"}
-          <span class="badge" title={m.prefixManager_notSetUpTitle()}>
-            {m.prefixManager_filterNotSetUp()}
-          </span>
-        {:else if entry.state === "missing"}
-          <span class="badge bad" title={m.prefixManager_missingTitle()}>
-            {m.prefixManager_filterMissing()}
-          </span>
-        {:else if entry.state === "unreadable"}
-          <span class="badge bad" title={m.prefixManager_unreadableTitle()}>
-            {m.prefixManager_filterUnreadable()}
-          </span>
-        {:else if entry.state === "timed_out"}
-          <span class="badge" title={m.prefixManager_timedOutTitle()}>
-            {m.prefixManager_timedOut()}
-          </span>
-        {/if}
-      </div>
-      <span class="path" title={entry.path}>{entry.rest}</span>
+      {:else}
+        <span class="unused">{m.prefixManager_unused()}</span>
+      {/each}
+      {#if more > 0}
+        <span class="more">{m.prefixManager_moreGames({ count: more })}</span>
+      {/if}
+    </div>
+    <span class="path" title={entry.path}>{entry.rest}</span>
+    <span class="runner" title={runnersOf(entry)}>{runnersOf(entry)}</span>
+    <div class="state">
+      {#if entry.state === "not_set_up"}
+        <span class="badge" title={m.prefixManager_notSetUpTitle()}>
+          {m.prefixManager_filterNotSetUp()}
+        </span>
+      {:else if entry.state === "missing"}
+        <span class="badge bad" title={m.prefixManager_missingTitle()}>
+          {m.prefixManager_filterMissing()}
+        </span>
+      {:else if entry.state === "unreadable"}
+        <span class="badge bad" title={m.prefixManager_unreadableTitle()}>
+          {m.prefixManager_filterUnreadable()}
+        </span>
+      {:else if entry.state === "timed_out"}
+        <span class="badge" title={m.prefixManager_timedOutTitle()}>
+          {m.prefixManager_timedOut()}
+        </span>
+      {/if}
     </div>
     <div class="actions">
       <button
         type="button"
-        class="ghost small"
+        class="ghost small direct"
         title={m.prefixManager_installDeps()}
         disabled={entry.state === "missing"}
         onclick={() => (winetricksFor = entry)}
@@ -395,7 +401,7 @@
       </button>
       <button
         type="button"
-        class="ghost small"
+        class="ghost small direct"
         title={m.prefixManager_openWineTools()}
         disabled={entry.state === "missing"}
         onclick={() => (wineToolsFor = entry)}
@@ -413,9 +419,34 @@
             disabled={entry.state === "missing"}
             onclick={() => {
               close();
+              winetricksFor = entry;
+            }}
+          >
+            <Package size="1rem" aria-hidden="true" />
+            {m.prefixManager_installDeps()}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={entry.state === "missing"}
+            onclick={() => {
+              close();
+              wineToolsFor = entry;
+            }}
+          >
+            <Wrench size="1rem" aria-hidden="true" />
+            {m.prefixManager_openWineTools()}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={entry.state === "missing"}
+            onclick={() => {
+              close();
               revealItemsInDir(entry.path).catch(() => {});
             }}
           >
+            <FolderOpen size="1rem" aria-hidden="true" />
             {m.prefixManager_showFolder()}
           </button>
           <div role="separator"></div>
@@ -563,7 +594,8 @@
   .list {
     display: flex;
     flex-direction: column;
-    gap: 0.4em;
+    gap: 0.6rem;
+    container: prefixes / inline-size;
   }
 
   .root {
@@ -592,49 +624,59 @@
   }
 
   ul {
-    list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(36rem, 100%), 1fr));
-    gap: 0.5rem 0.7rem;
-  }
-
-  li {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-    min-width: 0;
-    padding: 0.6rem 0.6rem 0.6rem 1.1rem;
-    background: var(--surface);
+    overflow: hidden;
     border: 1px solid var(--border);
-    border-radius: 10px;
-    transition: border-color 0.3s;
+    border-radius: var(--radius);
+    background: var(--surface);
+    list-style: none;
   }
 
-  li:hover {
-    border-color: var(--border-strong);
+  /* The same columns in every row and every list, so they're below each other. */
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.5fr) minmax(0, 0.7fr) 9.5rem 18.5rem;
+    align-items: center;
+    gap: 1.2rem;
+    height: 2.9rem;
+    padding: 0 0.5rem 0 1.1rem;
+    transition: background 0.3s;
+  }
+
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  li:is(:hover, :focus-within) {
+    background: var(--surface-raised);
   }
 
   li.highlighted {
-    border-color: var(--accent);
-  }
-  .prefix-info {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
+    background: var(--active);
+    box-shadow: inset 3px 0 var(--accent);
   }
 
   .names {
     display: flex;
-    flex-wrap: wrap;
     align-items: baseline;
-    gap: 0 0.3em;
+    min-width: 0;
+    gap: 0.35em;
+    white-space: nowrap;
+  }
+
+  .game-link,
+  .game-name,
+  .unused,
+  .path,
+  .runner {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .sep {
-    margin-left: -0.3em;
+    margin-left: -0.35em;
     color: var(--text-muted);
   }
 
@@ -645,7 +687,8 @@
   }
 
   .game-link {
-    display: inline;
+    display: block;
+    min-width: 0;
     min-height: 0;
     background: none;
     border: none;
@@ -675,16 +718,70 @@
     color: var(--text-muted);
     font-family: var(--mono);
     font-size: 0.82em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  }
+
+  .runner {
+    color: var(--text-muted);
+    font-size: 0.87rem;
   }
 
   .actions {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 0.2em;
-    flex-shrink: 0;
+  }
+
+  /* Only on the row that's pointed at or reached by keyboard: a hundred times the same two words are
+     noise. The menu always shows and has them too. */
+  .direct {
+    white-space: nowrap;
+    opacity: 0;
+  }
+
+  li:is(:hover, :focus-within) .direct {
+    opacity: 1;
+  }
+
+  /* Too narrow for all: first the words go, then the runner, then the path goes below the name. */
+  @container prefixes (max-width: 68rem) {
+    li {
+      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.1fr) minmax(0, 0.8fr) 9.5rem auto;
+    }
+
+    .direct {
+      display: none;
+    }
+  }
+
+  @container prefixes (max-width: 44rem) {
+    li {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 0 0.8rem;
+      height: 3.6rem;
+      align-content: center;
+    }
+
+    .runner {
+      display: none;
+    }
+
+    .path {
+      grid-row: 2;
+    }
+
+    .state,
+    .actions {
+      grid-row: 1 / span 2;
+    }
+
+    .state {
+      grid-column: 2;
+    }
+
+    .actions {
+      grid-column: 3;
+    }
   }
 
   .empty {
