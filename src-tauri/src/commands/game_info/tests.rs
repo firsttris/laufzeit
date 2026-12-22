@@ -203,3 +203,72 @@ fn a_missing_game_is_asked_about_again_sooner() {
     assert!(fresh(&cached(info), week));
     assert!(!fresh(&cached(None), week));
 }
+
+#[test]
+fn a_list_written_in_paragraphs_stays_a_list() {
+    // As Steam writes it for Hollow Knight and Counter-Strike 2.
+    let html = r#"<ul class="bb_ul"><li><p class="bb_paragraph">One</p></li><li><p class="bb_paragraph">Two</p></li></ul><p>After</p>"#;
+    assert_eq!(
+        text_blocks(html),
+        [
+            block(TextKind::Item, "One"),
+            block(TextKind::Item, "Two"),
+            block(TextKind::Paragraph, "After"),
+        ]
+    );
+}
+
+#[test]
+fn a_remake_is_no_sure_match_for_the_original() {
+    // What the store finds for "Mafia", the game of 2002: only its remake.
+    let answer = json!({ "items": [
+        { "type": "app", "id": 1941540, "name": "Mafia: The Old Country" },
+        { "type": "app", "id": 1030840, "name": "Mafia: Definitive Edition" },
+        { "type": "app", "id": 620, "name": "Portal 2" },
+        { "type": "app", "id": 292030, "name": "The Witcher® 3: Wild Hunt" },
+    ]});
+    let sure = |name: &str| {
+        let id = matching_app(&answer, name).unwrap();
+        is_sure_match(&answer, id, name)
+    };
+    assert!(!sure("Mafia"));
+    assert!(sure("Mafia: Definitive Edition"));
+    assert!(sure("Portal 2"));
+    // The game itself, for an edition of it.
+    assert!(sure("The Witcher 3: Wild Hunt - Game of the Year Edition"));
+
+    // The store it was bought from knows better then, if it knows it.
+    let from = |source: &str| GameInfo {
+        source: source.into(),
+        ..parse_details(&json!({ "1": { "success": true, "data": {} } }), 1).unwrap()
+    };
+    let steam = |sure| Some((from("Steam"), sure));
+    let source = |info: Option<GameInfo>| info.unwrap().source;
+    assert_eq!(source(best(steam(false), Some(from("GOG")))), "GOG");
+    assert_eq!(source(best(steam(true), Some(from("GOG")))), "Steam");
+    assert_eq!(source(best(steam(false), None)), "Steam");
+    assert_eq!(source(best(None, Some(from("GOG")))), "GOG");
+    assert_eq!(best(None, None), None);
+}
+
+#[test]
+fn a_picture_listed_twice_counts_once() {
+    // The page can't show two of the same address.
+    let shot = |n: u32| {
+        json!({ "path_thumbnail": format!("https://a.steamstatic.com/{n}.jpg"),
+            "path_full": format!("https://a.steamstatic.com/{n}.jpg") })
+    };
+    let movie = json!({ "name": "Launch", "thumbnail": "https://a.steamstatic.com/t.jpg",
+        "dash_av1": "https://video.akamai.steamstatic.com/1/dash_av1.mpd" });
+    let answer = json!({ "1": { "success": true, "data": {
+        "screenshots": [shot(1), shot(2), shot(1)], "movies": [movie, movie] } } });
+    let info = parse_details(&answer, 1).unwrap();
+    assert_eq!(info.screenshots.len(), 2);
+    assert_eq!(info.trailers.len(), 1);
+
+    let shot = json!({ "_links": { "self": {
+        "href": "https://images.gog-statics.com/a_{formatter}.jpg" } } });
+    let answer = json!({ "_embedded": {
+        "product": { "title": "Old Game" }, "screenshots": [shot, shot] } });
+    assert_eq!(parse_gog(&answer).unwrap().screenshots.len(), 1);
+}

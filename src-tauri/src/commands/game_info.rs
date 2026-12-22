@@ -6,11 +6,13 @@
 //!
 //! The Steam app id comes from the game's UMU id where there is one.
 //! Otherwise the store is searched for the name, and only a game of exactly
-//! that name counts: no description is better than another game's.
+//! that name counts, or of that name but for its edition: no description is
+//! better than another game's.
 //!
 //! Answers are cached under the cache dir (`game-info/`), so a page opens
 //! at once the next time and offline too.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -225,6 +227,38 @@ fn matching_app(answer: &Value, name: &str) -> Option<u32> {
         .map(|(id, _)| *id)
 }
 
+/// Whether the app found for this name is the game itself, and not perhaps
+/// a remake under its name: "Mafia: Definitive Edition" is another game than
+/// "Mafia", and the only one of the two on Steam.
+fn is_sure_match(answer: &Value, app_id: u32, name: &str) -> bool {
+    let wanted = plain_name(name);
+    answer["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|item| item["id"] == app_id)
+        .filter_map(|item| item["name"].as_str())
+        .map(plain_name)
+        .any(|found| found == wanted || without_edition(&found) == found)
+}
+
+/// Steam tells the most, but where it only may have the game, the store the
+/// game is from knows which one it is.
+fn best(steam: Option<(GameInfo, bool)>, own: Option<GameInfo>) -> Option<GameInfo> {
+    match steam {
+        Some((info, true)) => Some(info),
+        Some((info, false)) => own.or(Some(info)),
+        None => own,
+    }
+}
+
+/// The page tells pictures and trailers apart by their address, so each
+/// counts once.
+fn only_once<T>(url: impl Fn(&T) -> &str) -> impl FnMut(&T) -> bool {
+    let mut seen = HashSet::new();
+    move |item| seen.insert(url(item).to_string())
+}
+
 /// Only pictures and videos from the stores' own servers: the window loads no others
 /// (`csp` in tauri.conf.json).
 fn store_url(value: &Value) -> Option<String> {
@@ -264,6 +298,7 @@ fn parse_details(answer: &Value, app_id: u32) -> Option<GameInfo> {
                 full: store_url(&shot["path_full"])?,
             })
         })
+        .filter(only_once(|shot: &Screenshot| &shot.full))
         .take(MAX_SCREENSHOTS)
         .collect();
     let trailers = data["movies"]
@@ -277,6 +312,7 @@ fn parse_details(answer: &Value, app_id: u32) -> Option<GameInfo> {
                 manifest: store_url(&movie["dash_av1"])?,
             })
         })
+        .filter(only_once(|trailer: &Trailer| &trailer.manifest))
         .take(MAX_TRAILERS)
         .collect();
     let hero = format!(
@@ -328,6 +364,7 @@ fn parse_gog(answer: &Value) -> Option<GameInfo> {
                 full: picture(link, "1600")?,
             })
         })
+        .filter(only_once(|shot: &Screenshot| &shot.full))
         .take(MAX_SCREENSHOTS)
         .collect();
     let links = &answer["_links"];
@@ -445,6 +482,8 @@ fn decode_entities(text: &str) -> String {
 fn text_blocks(html: &str) -> Vec<TextBlock> {
     let mut blocks = Vec::new();
     let mut kind = TextKind::Paragraph;
+    // Steam writes some lists' items as paragraphs: they stay items.
+    let mut in_item = false;
     let mut text = String::new();
     let mut end_block = |kind: TextKind, text: &mut String| {
         let decoded = decode_entities(text);
@@ -472,19 +511,27 @@ fn text_blocks(html: &str) -> Vec<TextBlock> {
             .next()
             .unwrap_or_default()
             .to_ascii_lowercase();
+        in_item = match name.as_str() {
+            "li" => !closing,
+            "ul" | "ol" => false,
+            _ => in_item,
+        };
+        let plain = if in_item {
+            TextKind::Item
+        } else {
+            TextKind::Paragraph
+        };
         let next = match name.as_str() {
             "h1" | "h2" | "h3" | "h4" => Some(TextKind::Heading),
             "li" => Some(TextKind::Item),
             "br" => Some(kind),
-            "p" | "div" | "ul" | "ol" | "table" | "tr" | "video" | "img" => {
-                Some(TextKind::Paragraph)
-            }
+            "p" | "div" | "ul" | "ol" | "table" | "tr" | "video" | "img" => Some(plain),
             // Bold, italic, links and the like are just text.
             _ => None,
         };
         if let Some(next) = next {
             end_block(kind, &mut text);
-            kind = if closing { TextKind::Paragraph } else { next };
+            kind = if closing { plain } else { next };
         }
     }
     text.push_str(rest);
@@ -504,23 +551,29 @@ async fn get_json(url: &str, query: &[(&str, &str)]) -> Result<Value, reqwest::E
         .await
 }
 
+/// What Steam says, and whether it's surely this game (`is_sure_match`).
 /// `Ok(None)`: Steam answered, and doesn't have the game.
-async fn from_steam(game: &Wanted, locale: Locale) -> Result<Option<GameInfo>, reqwest::Error> {
-    let app_id = match game.steam_app_id {
-        Some(id) => Some(id),
+async fn from_steam(
+    game: &Wanted,
+    locale: Locale,
+) -> Result<Option<(GameInfo, bool)>, reqwest::Error> {
+    let (app_id, sure) = match game.steam_app_id {
+        Some(id) => (id, true),
         None => {
             // The English names, as the other stores have them.
             let term = search_term(&game.name);
             let query = [("term", term.as_str()), ("l", "english"), ("cc", "US")];
-            matching_app(&get_json(SEARCH_URL, &query).await?, &game.name)
+            let answer = get_json(SEARCH_URL, &query).await?;
+            let Some(id) = matching_app(&answer, &game.name) else {
+                return Ok(None);
+            };
+            (id, is_sure_match(&answer, id, &game.name))
         }
-    };
-    let Some(app_id) = app_id else {
-        return Ok(None);
     };
     let id = app_id.to_string();
     let query = [("appids", id.as_str()), ("l", steam_language(locale))];
-    Ok(parse_details(&get_json(DETAILS_URL, &query).await?, app_id))
+    let info = parse_details(&get_json(DETAILS_URL, &query).await?, app_id);
+    Ok(info.map(|info| (info, sure)))
 }
 
 async fn from_gog(id: &str, locale: Locale) -> Result<Option<GameInfo>, reqwest::Error> {
@@ -572,20 +625,20 @@ pub async fn get_game_info(
     // Only an answer from every store asked is worth keeping: with Steam
     // out of reach, the next look should try it again.
     let mut answered = steam.is_ok();
-    let mut info = steam.ok().flatten();
-    if info.is_none() {
-        info = match &game.store {
-            Some((StoreKind::Gog, id)) => {
-                let gog = from_gog(id, locale).await;
-                answered &= gog.is_ok();
-                gog.ok().flatten()
-            }
-            Some((StoreKind::Epic, id)) => epic_metadata_file(&app, id)
-                .and_then(|file| serde_json::from_slice(&fs::read(file).ok()?).ok())
-                .and_then(|file: Value| parse_epic(&file)),
-            _ => None,
-        };
-    }
+    let steam = steam.ok().flatten();
+    let own = match &game.store {
+        _ if matches!(steam, Some((_, true))) => None,
+        Some((StoreKind::Gog, id)) => {
+            let gog = from_gog(id, locale).await;
+            answered &= gog.is_ok();
+            gog.ok().flatten()
+        }
+        Some((StoreKind::Epic, id)) => epic_metadata_file(&app, id)
+            .and_then(|file| serde_json::from_slice(&fs::read(file).ok()?).ok())
+            .and_then(|file: Value| parse_epic(&file)),
+        _ => None,
+    };
+    let info = best(steam, own);
     if answered {
         let cached = Cached {
             info,
