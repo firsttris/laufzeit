@@ -82,100 +82,93 @@
   {/each}
 </div>
 
-{#if loading}
-  <p class="hint">{m.runnerDownloads_loading()}</p>
-{:else if loadError}
+{#if loadError}
   <p class="error">{backendError(loadError)}</p>
+{:else if loading}
+  <div class="row-list" role="status" aria-label={m.runnerDownloads_loading()}>
+    <ul class="rows">
+      {#each Array(10).keys() as n (n)}
+        <li class="waiting"></li>
+      {/each}
+    </ul>
+  </div>
 {:else if releases.length === 0}
   <p class="hint">{m.runnerDownloads_noReleases()}</p>
 {:else}
-  <ul>
-    {#each releases as release (release.tag)}
-      {@const state = $runnerDownloadState[release.tag]}
-      {@const installed = isInstalled(release.tag)}
-      <li class="release">
-        <div class="row">
-          <div class="info">
-            <span class="name">
-              {release.name}
-              {#if release.prerelease}
-                <span class="badge">{m.runnerDownloads_prerelease()}</span>
-              {/if}
-            </span>
-            <span class="meta">{formatDate(release.published_at)} · {formatSize(release.size)}</span>
+  <div class="row-list">
+    <ul class="rows">
+      {#each releases as release (release.tag)}
+        {@const state = $runnerDownloadState[release.tag]}
+        {@const problem = state?.error ? backendError(state.error) : release.withdrawn ? m.runnerDownloads_withdrawn() : null}
+        <li>
+          <span class="main" title={release.name}>{release.name}</span>
+          <span class="note" class:error={problem} title={problem} role={state?.error ? "alert" : undefined}>
+            {#if problem}
+              {problem}
+            {:else if release.prerelease}
+              <span class="badge">{m.runnerDownloads_prerelease()}</span>
+            {/if}
+          </span>
+          <span class="meta">{formatDate(release.published_at)}</span>
+          <span class="meta size">{formatSize(release.size)}</span>
+          <div class="row-actions">
+            {#if isInstalled(release.tag)}
+              <span class="badge ok">{m.runnerDownloads_installed()}</span>
+            {:else if state && !state.error && !state.done}
+              <div class="progress">
+                <div class="bar" style:width={state.total ? `${Math.min(100, (state.downloaded / state.total) * 100)}%` : "30%"}></div>
+              </div>
+            {:else}
+              <button
+                type="button"
+                class="small"
+                aria-label="{m.runnerDownloads_download()}: {release.name}"
+                onclick={() => downloadRunner(release.source, release.tag, release.download_url)}
+              >
+                {m.runnerDownloads_download()}
+              </button>
+            {/if}
           </div>
-
-          {#if installed}
-            <span class="badge">{m.runnerDownloads_installed()}</span>
-          {:else if state && !state.error && !state.done}
-            <div class="progress">
-              <div class="bar" style:width={state.total ? `${Math.min(100, (state.downloaded / state.total) * 100)}%` : "30%"}></div>
-            </div>
-          {:else}
-            <button type="button" onclick={() => downloadRunner(release.source, release.tag, release.download_url)}>
-              {m.runnerDownloads_download()}
-            </button>
-          {/if}
-        </div>
-
-        {#if release.withdrawn}
-          <p class="error">{m.runnerDownloads_withdrawn()}</p>
-        {/if}
-        {#if state?.error}
-          <p class="error">{backendError(state.error)}</p>
-        {/if}
-      </li>
-    {/each}
-  </ul>
+        </li>
+      {/each}
+    </ul>
+  </div>
 {/if}
 
 <style>
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5em;
-    max-height: 60vh;
-    overflow-y: auto;
+  /* Room for the sources before they're known, so the list below doesn't move. */
+  .chips {
+    min-height: 1.95rem;
   }
 
-  .release {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3em;
-    padding: 0.7rem 0.9rem;
-    border: 1px solid var(--border);
-    border-radius: 10px;
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) 7rem 5rem 8rem;
   }
 
-  .row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1em;
-  }
-
-  .info {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2em;
-    text-align: left;
-  }
-
-  .name {
-    font-weight: 600;
+  .note {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 0.82rem;
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   .meta {
-    font-size: 0.8em;
     color: var(--text-muted);
+    font-size: 0.87rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .size {
+    text-align: right;
   }
 
   .progress {
-    flex-shrink: 0;
-    width: 110px;
+    width: 100%;
   }
 
   .bar {
@@ -191,11 +184,15 @@
 
   .error {
     color: var(--danger);
-    font-size: 0.85em;
-    margin: 0;
   }
 
-  .chips {
-    margin-bottom: 1rem;
+  @container row-list (max-width: 44rem) {
+    li {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 8rem;
+    }
+
+    .meta {
+      display: none;
+    }
   }
 </style>

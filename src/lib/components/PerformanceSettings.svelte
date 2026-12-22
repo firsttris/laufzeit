@@ -57,7 +57,29 @@
   }
 </script>
 
-<div class="page">
+<SettingsPanel
+  title={m.performanceSettings_title()}
+  hint={m.performanceSettings_hint()}
+  {changed}
+  {saving}
+  {saved}
+  error={backendError(error)}
+  onSave={handleSave}
+  onDiscard={() => {
+    draft = null;
+    error = null;
+  }}
+>
+  {#if draft}
+    <PerformanceEditor
+      value={draft}
+      onchange={(patch) => {
+        draft = { ...draft!, ...patch };
+        saved = false;
+      }}
+    />
+  {/if}
+  <!-- Below the settings: it comes a moment later and would push them down. -->
   {#if $maxMapCountStatus && !$maxMapCountStatus.sufficient}
     <div class="warning-banner">
       <div>
@@ -84,39 +106,9 @@
       {/if}
     </div>
   {/if}
-
-  <SettingsPanel
-    title={m.performanceSettings_title()}
-    hint={m.performanceSettings_hint()}
-    {changed}
-    {saving}
-    {saved}
-    error={backendError(error)}
-    onSave={handleSave}
-    onDiscard={() => {
-      draft = null;
-      error = null;
-    }}
-  >
-    {#if draft}
-      <PerformanceEditor
-        value={draft}
-        onchange={(patch) => {
-          draft = { ...draft!, ...patch };
-          saved = false;
-        }}
-      />
-    {/if}
-  </SettingsPanel>
-</div>
+</SettingsPanel>
 
 <style>
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: 1.2rem;
-  }
-
   .warning-banner {
     display: flex;
     justify-content: space-between;

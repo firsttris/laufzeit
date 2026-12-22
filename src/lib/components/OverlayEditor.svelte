@@ -173,19 +173,18 @@
                 ></button>
               {/each}
             </div>
+            <label class="control-group opacity">
+              <span class="tune-title">{m.overlayEditor_backgroundOpacity()}</span>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={value.background_alpha}
+                oninput={(e) => setLayout({ background_alpha: e.currentTarget.valueAsNumber })}
+              >
+            </label>
           </div>
-
-          <label class="control-group">
-            <span class="tune-title">{m.overlayEditor_backgroundOpacity()}</span>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              value={value.background_alpha}
-              oninput={(e) => setLayout({ background_alpha: e.currentTarget.valueAsNumber })}
-            >
-          </label>
 
           <div class="control-group">
             <span class="tune-title">{m.overlayEditor_shapeTitle()}</span>
@@ -399,8 +398,8 @@
     position: absolute;
     display: flex;
     flex-direction: column;
-    gap: 0.25em;
-    padding: 0.5em 0.7em;
+    gap: 0.4em;
+    padding: 0.7em 0.95em;
     background: rgba(0, 0, 0, var(--overlay-alpha, 0.4));
     color: var(--overlay-color, #fff);
     font-family: var(--mono);
@@ -415,29 +414,29 @@
   .overlay-box.horizontal {
     flex-flow: row wrap;
     align-items: center;
-    max-width: calc(100% - 1.4em);
-    gap: 0.2em 1.1em;
+    max-width: calc(100% - 2em);
+    gap: 0.45em 1.5em;
   }
 
   .overlay-box.pos-top-left {
-    top: 0.7em;
-    left: 0.7em;
+    top: 1em;
+    left: 1em;
   }
 
   .overlay-box.pos-top-right {
-    top: 0.7em;
-    right: 0.7em;
+    top: 1em;
+    right: 1em;
     text-align: right;
   }
 
   .overlay-box.pos-bottom-left {
-    bottom: 0.7em;
-    left: 0.7em;
+    bottom: 1em;
+    left: 1em;
   }
 
   .overlay-box.pos-bottom-right {
-    bottom: 0.7em;
-    right: 0.7em;
+    bottom: 1em;
+    right: 1em;
     text-align: right;
   }
 
@@ -454,11 +453,10 @@
   .badges {
     display: flex;
     gap: 0.3em;
-    margin-top: 0.2em;
   }
 
   .hud-badge {
-    font-size: 0.65em;
+    font-size: 0.85em;
     padding: 0.15em 0.5em;
     border-radius: 999px;
     border: 1px solid currentColor;
@@ -544,11 +542,13 @@
 
   .colors {
     display: flex;
-    gap: 0.7rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
     padding: 0.2rem 0;
   }
 
   .color-swatch {
+    flex-shrink: 0;
     width: 1.9rem;
     min-height: 1.9rem;
     border-radius: 50%;
@@ -569,12 +569,15 @@
     gap: 0.65rem;
   }
 
-  /* A maximized window: a big preview, and all options beside it in one box, how it looks above
-     what it shows. */
+  .opacity {
+    margin-top: 1rem;
+  }
+
+  /* A maximized window: a big preview, and all options beside it in one box: how it looks above what
+     it shows, both in the same three columns with a line between them. */
   @container settings-panel (min-width: 960px) {
     .tune-grid {
-      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-      align-items: stretch;
+      grid-template-columns: minmax(0, 0.65fr) minmax(0, 1.35fr);
       gap: 1rem;
     }
 
@@ -590,27 +593,28 @@
     .shows {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      align-items: start;
-      gap: 1.4rem 1rem;
-      padding: 1.25rem;
-    }
-
-    .look-controls {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0;
     }
 
     .shows {
+      flex: 1;
       border-top: 1px solid var(--border);
+    }
+
+    :is(.look-controls, .shows) > .control-group {
+      min-width: 0;
+      padding: 1.1rem 1.1rem 1.25rem;
+    }
+
+    :is(.look-controls, .shows) > .control-group + .control-group {
+      border-left: 1px solid var(--border);
     }
   }
 
   @container settings-panel (min-width: 1400px) {
     .tune-grid {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    }
-
-    .look-controls {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      align-items: stretch;
     }
   }
 

@@ -1,40 +1,63 @@
+<!--
+  The runners page: the installed ones as a list like the prefixes, by kind,
+  and beside it the releases to download, as the same list. Switching between
+  the two keeps everything above them where it is.
+-->
 <script lang="ts">
+  import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
+  import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Download from "@lucide/svelte/icons/download";
+  import { revealItemsInDir } from "@tauri-apps/plugin-opener";
   import * as m from "#lib/paraglide/messages.js";
   import Message from "#lib/components/Message.svelte";
   import { onMount } from "svelte";
   import { loadAll } from "#lib/load.ts";
-  import { runners, refreshRunners, deleteRunner } from "#lib/stores/runners.ts";
+  import { runners, runnersLoaded, refreshRunners, deleteRunner } from "#lib/stores/runners.ts";
   import { games, refreshGames } from "#lib/stores/games.ts";
-  import type { Runner } from "#lib/types.ts";
+  import { isOneOf, loadSetting, saveSetting } from "#lib/persisted.ts";
+  import {
+    groupByKind,
+    matchesRunnerFilter,
+    matchesRunnerQuery,
+    runnerEntries,
+    type RunnerEntry,
+    type RunnerFilter,
+    type RunnerSort,
+  } from "#lib/runnerView.ts";
+  import type { Game, Runner } from "#lib/types.ts";
   import ConfirmDialog from "./ConfirmDialog.svelte";
-  import Modal from "./Modal.svelte";
+  import GameNames from "./GameNames.svelte";
+  import Menu from "./Menu.svelte";
   import RunnerDownloads from "./RunnerDownloads.svelte";
   import GitHubSettings from "./GitHubSettings.svelte";
   import UmuSettings from "./UmuSettings.svelte";
   import DirectXLayerSettings from "./DirectXLayerSettings.svelte";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
-  let showDownloads = $state(false);
+  let { onEditGame }: { onEditGame?: (game: Game) => void } = $props();
+
+  const SORTS = ["name", "games"] as const;
+
+  let tab = $state<"installed" | "download">("installed");
+  let query = $state("");
+  let filter = $state<RunnerFilter>("all");
+  let sort = $state<RunnerSort>(loadSetting("runners-sort", "name", isOneOf(...SORTS)));
   let deleting = $state<Runner | null>(null);
   let error = $state<unknown>(null);
   let loadError = $state<unknown>(null);
 
-  // How many games use each runner. The library may not have been loaded
-  // yet when this view opens first, hence the refresh below.
-  let usage = $derived(
-    $games.reduce<Record<string, number>>((counts, game) => {
-      counts[game.runner_id] = (counts[game.runner_id] ?? 0) + 1;
-      return counts;
-    }, {}),
-  );
+  $effect(() => saveSetting("runners-sort", sort));
 
-  function usageLabel(count: number): string {
-    if (count === 0) return m.runnerList_unused();
-    return m.runnerList_usedByCount({ count });
-  }
+  let entries = $derived(runnerEntries($runners, $games));
+  let shown = $derived(entries.filter((e) => matchesRunnerFilter(e, filter) && matchesRunnerQuery(e, query)));
+  let groups = $derived(groupByKind(shown, sort));
+  let filters = $derived([
+    ["all", m.prefixManager_filterAll()],
+    ["used", m.runnerList_used()],
+    ["unused", m.runnerList_unused()],
+  ] as const);
 
   async function confirmDelete() {
     const runner = deleting;
@@ -71,59 +94,132 @@
     <h1>{m.library_runnersHeading()}</h1>
     <p class="subtitle"><Message message={m.runnerList_explainer} parts={{ proton, wine }} /></p>
   </div>
-  <div class="actions">
-    <button type="button" onclick={reload}><RefreshCw size="1.05em" aria-hidden="true" />{m.runnerList_refresh()}</button>
-    <button type="button" class="primary" onclick={() => (showDownloads = true)}>
-      <Download size="1.05em" aria-hidden="true" />
-      {m.runnerList_downloadRunner()}
-    </button>
-  </div>
 </header>
 
-<section>
-  <h2>{m.runnerList_heading()}</h2>
-  {#if loadError}
-    <p class="error">{backendError(loadError)}</p>
-  {:else if $runners.length === 0}
-    <p class="hint">{m.runnerList_empty()}</p>
+<section class="page">
+  <div class="list-toolbar">
+    <div class="segmented" role="group" aria-label={m.library_runnersHeading()}>
+      <button type="button" class:active={tab === "installed"} aria-pressed={tab === "installed"} onclick={() => (tab = "installed")}>
+        {m.runnerDownloads_installed()}
+      </button>
+      <button type="button" class:active={tab === "download"} aria-pressed={tab === "download"} onclick={() => (tab = "download")}>
+        <Download size="1rem" aria-hidden="true" />
+        {m.runnerDownloads_download()}
+      </button>
+    </div>
+    {#if tab === "installed"}
+      <input type="search" bind:value={query} placeholder={m.runnerList_searchPlaceholder()} aria-label={m.runnerList_searchPlaceholder()}>
+      <select bind:value={sort} aria-label={m.runnerList_sortLabel()}>
+        <option value="name">{m.runnerList_sortName()}</option>
+        <option value="games">{m.prefixManager_sortGames()}</option>
+      </select>
+      <button type="button" class="icon-btn" title={m.runnerList_refresh()} aria-label={m.runnerList_refresh()} onclick={reload}>
+        <RefreshCw size="1.05rem" aria-hidden="true" />
+      </button>
+    {/if}
+  </div>
+
+  {#if tab === "download"}
+    <RunnerDownloads />
   {:else}
-    <ul>
-      {#each $runners as runner (runner.id)}
-        {@const count = usage[runner.id] ?? 0}
-        <li>
-          <div class="info">
-            <span class="name" title={runner.name}>{runner.name}</span>
-            <span class="usage">{usageLabel(count)}</span>
-          </div>
-          <span class="badge">{runner.kind === "proton" ? "Proton" : "Wine"}</span>
-          {#if count === 0}
-            <button
-              type="button"
-              class="icon-btn ghost-icon"
-              title={m.runnerList_delete()}
-              aria-label="{m.runnerList_delete()}: {runner.name}"
-              onclick={() => (deleting = runner)}
-            >
-              <Trash2 size="1.05rem" aria-hidden="true" />
-            </button>
-          {/if}
-        </li>
+    <div class="chips" role="group" aria-label={m.runnerList_filterLabel()}>
+      {#each filters as [value, label] (value)}
+        <button type="button" class="chip" class:active={filter === value} aria-pressed={filter === value} onclick={() => (filter = value)}>
+          {label}
+          <span class="count">{entries.filter((e) => matchesRunnerFilter(e, value)).length}</span>
+        </button>
       {/each}
-    </ul>
-  {/if}
-  {#if error}
-    <p class="error">{backendError(error)}</p>
+      {#if shown.length !== entries.length}
+        <span class="shown-count">{m.prefixManager_shownCount({ shown: shown.length, total: entries.length })}</span>
+      {/if}
+    </div>
+
+    {#if error}
+      <p class="error">{backendError(error)}</p>
+    {/if}
+
+    {#if loadError}
+      <p class="error">{backendError(loadError)}</p>
+    {:else if !$runnersLoaded}
+      <div class="row-list" aria-busy="true">
+        <ul class="rows">
+          {#each Array(4).keys() as n (n)}
+            <li class="waiting"></li>
+          {/each}
+        </ul>
+      </div>
+    {:else}
+      <div class="row-list">
+        {#each groups as group (group.kind)}
+          <h2 class="row-heading">
+            {group.kind === "proton" ? "Proton" : "Wine"}
+            <span class="count">{group.entries.length}</span>
+          </h2>
+          <ul class="rows">
+            {#each group.entries as entry (entry.runner.id)}
+              {@render row(entry)}
+            {/each}
+          </ul>
+        {:else}
+          <p class="hint">{$runners.length === 0 ? m.runnerList_empty() : m.runnerList_noMatch()}</p>
+        {/each}
+      </div>
+    {/if}
   {/if}
 </section>
 
-<section>
-  <h2>{m.runnerList_toolsHeading()}</h2>
-  <div class="columns tools">
-    <DirectXLayerSettings />
-    <UmuSettings />
-    <GitHubSettings />
-  </div>
-</section>
+{#snippet row({ runner, games }: RunnerEntry)}
+  <li>
+    <span class="main" title={runner.path}>{runner.name}</span>
+    <div class="used"><GameNames {games} {onEditGame} /></div>
+    <div class="row-actions">
+      <Menu label="{m.prefixManager_moreActions()}: {runner.name}" triggerClass="icon-btn ghost-icon">
+        {#snippet trigger()}
+          <EllipsisVertical size="1.1rem" aria-hidden="true" />
+        {/snippet}
+        {#snippet items(close)}
+          <button
+            type="button"
+            role="menuitem"
+            onclick={() => {
+              close();
+              revealItemsInDir(runner.path).catch(() => {});
+            }}
+          >
+            <FolderOpen size="1rem" aria-hidden="true" />
+            {m.prefixManager_showFolder()}
+          </button>
+          <div role="separator"></div>
+          <button
+            type="button"
+            role="menuitem"
+            class="danger"
+            disabled={games.length > 0}
+            title={games.length > 0 ? m.runnerList_deleteInUse() : undefined}
+            onclick={() => {
+              close();
+              deleting = runner;
+            }}
+          >
+            <Trash2 size="1rem" aria-hidden="true" />
+            {m.runnerList_delete()}
+          </button>
+        {/snippet}
+      </Menu>
+    </div>
+  </li>
+{/snippet}
+
+{#if tab === "installed"}
+  <section class="tools-section">
+    <h2>{m.runnerList_toolsHeading()}</h2>
+    <div class="columns tools">
+      <DirectXLayerSettings />
+      <UmuSettings />
+      <GitHubSettings />
+    </div>
+  </section>
+{/if}
 
 <ConfirmDialog
   open={deleting !== null}
@@ -134,69 +230,38 @@
   onCancel={() => (deleting = null)}
 />
 
-<Modal open={showDownloads} title={m.runnerList_downloadRunner()} onClose={() => (showDownloads = false)}>
-  <RunnerDownloads />
-</Modal>
-
 <style>
-  section + section {
+  .page {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .tools-section {
     margin-top: 2.2rem;
   }
 
-  h2 {
+  .tools-section h2 {
     margin-bottom: 0.9rem;
     font-size: 1.05rem;
   }
 
-  .actions {
-    display: flex;
-    flex-shrink: 0;
-    gap: 0.6rem;
-  }
-
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
-    gap: 0.7rem;
-  }
-
   li {
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-    min-height: 4rem;
-    padding: 0.7rem 0.7rem 0.7rem 1.1rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
   }
 
-  .info {
-    flex: 1;
+  .used {
     min-width: 0;
-    display: flex;
-    flex-direction: column;
+    color: var(--text-muted);
   }
 
-  .name {
-    overflow: hidden;
-    color: var(--text-strong);
-    font-weight: 550;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .usage,
   .hint {
     color: var(--text-muted);
     font-size: 0.87rem;
   }
 
   .error {
-    margin-top: 0.8rem;
     color: var(--danger);
     font-size: 0.9rem;
   }

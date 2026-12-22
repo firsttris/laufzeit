@@ -528,12 +528,6 @@
     animation: wait 1.2s ease-in-out infinite alternate;
   }
 
-  @keyframes wait {
-    to {
-      opacity: 0.45;
-    }
-  }
-
   .empty {
     display: grid;
     height: 100%;

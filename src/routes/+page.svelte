@@ -360,7 +360,12 @@
         }}
       />
     {:else if view === "runners"}
-      <RunnerList />
+      <RunnerList
+        onEditGame={(game) => {
+          editingTab = undefined;
+          editing = game;
+        }}
+      />
     {:else if view === "performance"}
       <PerformanceSettings />
     {:else if view === "graphics"}
