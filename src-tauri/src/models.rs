@@ -767,7 +767,7 @@ pub enum Fsr4Model {
 }
 
 impl Fsr4Model {
-    fn env_value(self) -> Option<&'static str> {
+    pub fn env_value(self) -> Option<&'static str> {
         match self {
             Self::Auto => None,
             Self::Fp8 => Some("fp8"),

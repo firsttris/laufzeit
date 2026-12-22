@@ -846,11 +846,18 @@ fn describe_game(game: &Game) -> String {
     for (name, on) in &overrides.proton {
         lines.push(format!("Override:    {name} {}", on_off(*on)));
     }
+    if let Some(model) = overrides.fsr4_model {
+        let model = model.env_value().unwrap_or("auto");
+        lines.push(format!("Override:    FSR4_MODEL {model}"));
+    }
     if overrides.graphics.gamescope.is_some() {
         lines.push("Override:    Gamescope settings".to_string());
     }
     if overrides.graphics.vkbasalt.is_some() {
         lines.push("Override:    vkBasalt settings".to_string());
+    }
+    if overrides.graphics.mako.is_some() {
+        lines.push("Override:    MAKO settings".to_string());
     }
     if let Some(id) = game.steamgriddb_id {
         lines.push(format!("SteamGridDB: {id}"));
