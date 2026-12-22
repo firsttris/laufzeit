@@ -514,7 +514,7 @@
   "protonOptions_fsr4_label": "Update FSR 4",
   "protonOptions_fsr4_description": "Upgrades FSR 3.1 in the game to FSR 4. Made for RDNA 4; recent Proton versions also run it on RDNA 3, more slowly. If it causes problems, pick another FSR 4 model below.",
   "protonOptions_fsr4rdna3_label": "FSR 4 on RDNA3",
-  "protonOptions_fsr4rdna3_description": "Older Proton versions only: like “Upgrade FSR 4”, but with the variant for RDNA 3 cards.",
+  "protonOptions_fsr4rdna3_description": "Older Proton versions only: like “Update FSR 4”, but with the variant for RDNA 3 cards.",
   "protonOptions_xess_label": "Update XeSS",
   "protonOptions_xess_description": "Replaces the game's XeSS version with the latest.",
   "protonOptions_disablenvapi_label": "Disable NVAPI",
