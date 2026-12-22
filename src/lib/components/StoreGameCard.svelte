@@ -254,6 +254,11 @@
     outline-offset: -3px;
   }
 
+  /* Not a button's usual hover color: that would hide the cover under it. */
+  .cover-hit:is(:hover, :active):not(:disabled) {
+    background: transparent;
+  }
+
   .overlay {
     pointer-events: none;
   }

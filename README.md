@@ -2,7 +2,7 @@
 
 <h1>Hand your games to an agent. Then play.</h1>
 
-<img src="docs/hero.png" alt="Laufzeit: the library with covers, categories and ProtonDB ratings, next to the details of a game with its runner, prefix and test result" width="900">
+<img src="docs/hero.png" alt="Laufzeit: the library with covers, categories and ProtonDB ratings, next to the page of a game with its artwork and description" width="900">
 
 **The agentic game launcher for Linux: Windows games on Wine and Proton, set up by an AI agent or by you.**
 
@@ -26,7 +26,7 @@ Steam artwork. Everything an agent does on the command line also works with a fe
 [Documentation](https://firsttris.github.io/laufzeit/) •
 [Development](#development)
 
-🖼️ **[Tour in pictures](https://firsttris.github.io/laufzeit/)**: library, game details, stores, runners and the overlay
+🖼️ **[Tour in pictures](https://firsttris.github.io/laufzeit/)**: library, game pages, stores, runners and the overlay
 
 🤖 **Let an agent set it up**: run `laufzeit skill install` once and hand your games to Claude Code or another coding agent, see [Let an agent do it](#let-an-agent-do-it)
 
@@ -63,9 +63,9 @@ In short per area; the details are on the linked page of the [documentation](htt
 
 | Area | What Laufzeit does |
 |---|---|
-| 🎮 [Library](https://firsttris.github.io/laufzeit/user-guide.html#the-library) | Grid and list with search, card size and sorting, *Continue playing*, installed and store games in their own sections, play time, a details panel per game with launch arguments and environment variables |
+| 🎮 [Library](https://firsttris.github.io/laufzeit/user-guide.html#the-library) | Grid and list with search, card size and sorting, *Continue playing*, installed and store games in their own sections, play time, a page per game with description, pictures and play time, launch arguments and environment variables |
 | 🗂️ [Organizing](https://firsttris.github.io/laufzeit/user-guide.html#favorites-categories-and-hidden-games) | Your own categories (*Kids*, *Co-op*, …), favorites and hidden games as chips above the library; a game can be in several categories |
-| 🩺 [Compatibility](https://firsttris.github.io/laufzeit/user-guide.html#game-details) | The [ProtonDB](https://www.protondb.com) rating and whether umu-protonfixes has fixes, on every card; test results (works, with issues, broken) with a note |
+| 🩺 [Compatibility](https://firsttris.github.io/laufzeit/user-guide.html#the-games-page) | The [ProtonDB](https://www.protondb.com) rating and whether umu-protonfixes has fixes, on every card; test results (works, with issues, broken) with a note |
 | 📦 [Installers](https://firsttris.github.io/laufzeit/user-guide.html#installing-a-game-from-its-setup-program) | Setup files and disc images run in the prefix you choose, from the app, the command line or your file manager's *Open With*; the shortcut they create becomes the game |
 | 🛒 [Stores](https://firsttris.github.io/laufzeit/user-guide.html#stores-epic-games-gog-amazon) | Epic Games, GOG and Amazon Games in the library, installed with one click into a prefix of their own; a *Downloads* page with speed and time left; powered by [Legendary](https://github.com/Heroic-Games-Launcher/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) and [Nile](https://github.com/imLinguin/nile) |
 | 🍷 [Prefixes](https://firsttris.github.io/laufzeit/user-guide.html#prefixes) | Create new ones or import those of Steam, Lutris, Bottles and PortProton; listed by the games that use them, with filters for a few hundred; [winetricks](https://github.com/Winetricks/winetricks), `winecfg` and `regedit` from the app |
@@ -142,7 +142,7 @@ Store logins stay with you: you sign in in the browser and hand the agent what t
     <td colspan="2"><a href="docs/screenshot-library.png?raw=true"><img src="docs/screenshot-library.png" alt="The library with covers, Continue playing, categories as chips, and the ProtonDB rating on the cards"></a><br><sub><b>Library</b>: covers, categories and the compatibility of every game at a glance</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/screenshot-game.png?raw=true"><img src="docs/screenshot-game.png" alt="The details of a game: play time, runner, prefix, ProtonDB rating, protonfixes and the test result"></a><br><sub><b>Game details</b>: runner, prefix, compatibility and the test result</sub></td>
+    <td width="50%"><a href="docs/screenshot-game.png?raw=true"><img src="docs/screenshot-game.png" alt="The page of a game: artwork, description, pictures, developer and genres, play time and how well it runs"></a><br><sub><b>The game's page</b>: description, pictures, play time and compatibility</sub></td>
     <td width="50%"><a href="docs/screenshot-runner-downloads.png?raw=true"><img src="docs/screenshot-runner-downloads.png" alt="Download runner: Proton-GE versions with date and size, Wine and Proton-CachyOS as tabs"></a><br><sub><b>Runners</b>: Proton-GE, Proton-CachyOS and Wine in one click</sub></td>
   </tr>
   <tr>

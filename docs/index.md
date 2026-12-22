@@ -75,10 +75,10 @@ Each game knows its runner, prefix, launch arguments and environment, how long y
 whether it was tested. Before you install anything you see its ProtonDB rating and whether
 umu-protonfixes has fixes for it.
 
-[Game details](user-guide.md#game-details)
+[The game's page](user-guide.md#the-games-page)
 </div>
 <div class="showcase-shot" markdown>
-![The details of a game: play time, runner, prefix, ProtonDB rating, protonfixes and the test result with a note](screenshot-game.png){ width="1280" height="800" loading="lazy" }
+![The page of a game: artwork, description, pictures, developer and genres, play time and how well it runs](screenshot-game.png){ width="1280" height="800" loading="lazy" }
 </div>
 </div>
 

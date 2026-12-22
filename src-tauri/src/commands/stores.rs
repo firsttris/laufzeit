@@ -219,6 +219,16 @@ async fn legendary(app: &AppHandle) -> Result<Legendary, AppError> {
     })
 }
 
+/// Where Legendary keeps what Epic says about a game of the library.
+pub fn epic_metadata_file(app: &AppHandle, app_name: &str) -> Option<PathBuf> {
+    // It becomes a file name: nothing that leads elsewhere.
+    if app_name.contains(['/', '\\']) {
+        return None;
+    }
+    let dir = store_dir(app, StoreKind::Epic).ok()?;
+    Some(dir.join(format!("legendary/metadata/{app_name}.json")))
+}
+
 /// Legendary if it's downloaded already; a store that was never connected
 /// isn't connected, and asking it shouldn't download anything.
 fn legendary_if_installed(app: &AppHandle) -> Result<Option<Legendary>, String> {

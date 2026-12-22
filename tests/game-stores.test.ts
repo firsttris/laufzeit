@@ -16,7 +16,20 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 
 const stores = await import("#lib/stores/gameStores.ts");
-const { formatBytes, notInstalled, storeGameKey, storeCoverUrl, installStoreGame, initStoreEvents, storeInstalls, storeInstallErrors } = stores;
+const { games } = await import("#lib/stores/games.ts");
+const { entriesOf } = await import("#lib/libraryView.ts");
+const {
+  storeGames,
+  uninstallStoreGame,
+  formatBytes,
+  notInstalled,
+  storeGameKey,
+  storeCoverUrl,
+  installStoreGame,
+  initStoreEvents,
+  storeInstalls,
+  storeInstallErrors,
+} = stores;
 
 const game = (app_name: string, game_id: string | null = null) => ({
   store: "epic" as const,
@@ -131,5 +144,43 @@ describe("install events", () => {
 
     listeners.get("store-install-finished")!({ payload: { store: "epic", app_name: "Ashen" } });
     expect(get(storeInstalls)).toEqual({});
+  });
+});
+
+describe("a game that is installed or uninstalled", () => {
+  // Its page is open meanwhile, and closes when the library doesn't have it.
+  function watchLibrary() {
+    const seen: string[] = [];
+    const look = () => seen.push(entriesOf(get(games), get(storeGames)).find((entry) => entry.key === "epic:Lantern")?.kind ?? "gone");
+    const stops = [games.subscribe(look), storeGames.subscribe(look)];
+    return { seen, stop: () => stops.map((stop) => stop()) };
+  }
+  const installed = { id: "lantern", name: "Lantern", store: { store: "epic", app_name: "Lantern" } };
+  const slowly = async (value: unknown) => {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return value;
+  };
+
+  it("never leaves the library in between", async () => {
+    games.set([]);
+    storeGames.set([game("Lantern")]);
+    const library = watchLibrary();
+    answer({
+      install_store_game: () => installed,
+      list_games: () => slowly([installed]),
+      list_store_games: () => [game("Lantern", "lantern")],
+    });
+    await installStoreGame("epic", "Lantern", {} as Parameters<typeof installStoreGame>[2]);
+    expect(library.seen.at(-1)).toBe("game");
+
+    answer({
+      uninstall_store_game: () => null,
+      list_games: () => [],
+      list_store_games: () => slowly([game("Lantern")]),
+    });
+    await uninstallStoreGame("lantern");
+    library.stop();
+    expect(library.seen.at(-1)).toBe("store");
+    expect(library.seen).not.toContain("gone");
   });
 });

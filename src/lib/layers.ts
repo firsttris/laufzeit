@@ -1,6 +1,6 @@
-// The dialogs and panels open on top of each other, so Escape and Tab only
-// act on the topmost one: Escape in a dialog opened from the details panel
-// closes that dialog, not the panel under it as well.
+// The dialogs open on top of each other, so Escape and Tab only act on the
+// topmost one: Escape in a dialog opened from another one closes that one,
+// not the one under it as well.
 
 const stack: symbol[] = [];
 
@@ -19,6 +19,11 @@ export function openLayer(): { id: symbol; close: () => void } {
 
 export function isTopLayer(id: symbol): boolean {
   return stack[stack.length - 1] === id;
+}
+
+/** Whether a dialog is open over the page. */
+export function hasLayer(): boolean {
+  return stack.length > 0;
 }
 
 /**

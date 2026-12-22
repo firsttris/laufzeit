@@ -31,6 +31,7 @@ use commands::backup::{
 };
 use commands::compatibility::get_compatibility;
 use commands::flatpak_extensions::missing_flatpak_extensions;
+use commands::game_info::get_game_info;
 use commands::games::{
     add_game, create_desktop_shortcut, create_menu_shortcut, ensure_install_desktop_entry,
     kill_game, launch_game, launch_game_headless, list_active_games, list_games, remove_game,
@@ -69,6 +70,7 @@ use commands::stores::{
     install_store_game, list_store_accounts, list_store_games, list_store_installs,
     login_store_in_app, open_store_login, sync_store_library, uninstall_store_game, StoreInstalls,
 };
+use commands::trailer::get_trailer_sound;
 use commands::umu::{get_umu_status, install_umu, latest_umu_version};
 use commands::umu_database::search_umu_ids;
 use commands::wine_tools::launch_wine_tool;
@@ -474,7 +476,9 @@ pub fn run() {
             delete_category,
             set_in_category,
             set_test_status,
-            get_compatibility
+            get_compatibility,
+            get_game_info,
+            get_trailer_sound
         ])
         .run(context)
         .expect("error while running tauri application");

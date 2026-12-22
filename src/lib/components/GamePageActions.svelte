@@ -1,0 +1,109 @@
+<!-- An installed game's buttons on its page: play or stop, edit, and the ⋮ menu with the rest. -->
+<script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
+  import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import Play from "@lucide/svelte/icons/play";
+  import Square from "@lucide/svelte/icons/square";
+  import type { Game } from "#lib/types.ts";
+  import { killGame, launchGame, type GameRunState } from "#lib/stores/games.ts";
+  import GameActionsMenu from "./GameActionsMenu.svelte";
+  import GameItemNotices from "./GameItemNotices.svelte";
+  import { GameItem } from "./gameItem.svelte";
+
+  let {
+    game,
+    runState,
+    inSteam,
+    onEdit,
+    onEditArtwork,
+    onExportToSteam,
+    onRemoveFromSteam,
+    onRemove,
+  }: {
+    game: Game;
+    runState?: GameRunState;
+    inSteam: boolean;
+    onEdit: () => void;
+    onEditArtwork: () => void;
+    onExportToSteam: () => void;
+    onRemoveFromSteam: () => void;
+    onRemove: () => void;
+  } = $props();
+
+  const item = new GameItem(() => game);
+</script>
+
+<div class="actions">
+  {#if runState?.running}
+    <button type="button" class="danger main" onclick={() => killGame(game.id)}>
+      <Square size="1rem" fill="currentColor" aria-hidden="true" />
+      {m.details_stop()}
+    </button>
+  {:else}
+    <button type="button" class="primary main" disabled={runState?.initializing} onclick={() => launchGame(game.id)}>
+      {#if runState?.initializing}
+        <span class="spin"><LoaderCircle size="1.1rem" aria-hidden="true" /></span>
+        {m.gameCard_initializing()}
+      {:else}
+        <Play size="1.05rem" fill="currentColor" aria-hidden="true" />
+        {m.details_play()}
+      {/if}
+    </button>
+  {/if}
+  <button type="button" class="tall" onclick={onEdit}>
+    <Pencil size="1rem" aria-hidden="true" />
+    {m.details_edit()}
+  </button>
+  <GameActionsMenu
+    {item}
+    {inSteam}
+    label={m.gameCard_moreOptions()}
+    triggerClass="icon-btn tall"
+    {onEdit}
+    {onEditArtwork}
+    {onExportToSteam}
+    {onRemoveFromSteam}
+  >
+    {#snippet trigger()}
+      <EllipsisVertical size="1.15rem" aria-hidden="true" />
+    {/snippet}
+  </GameActionsMenu>
+</div>
+
+<GameItemNotices {game} {item} {runState} {inSteam} inline {onRemove} />
+
+<style>
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .main {
+    min-width: 10rem;
+    min-height: 2.9rem;
+    font-size: 1.05rem;
+  }
+
+  .tall,
+  .actions :global(.icon-btn.tall) {
+    min-height: 2.9rem;
+  }
+
+  .actions :global(.icon-btn.tall) {
+    width: 2.9rem;
+  }
+
+  .spin {
+    display: inline-flex;
+    animation: spin 0.9s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+</style>

@@ -40,9 +40,9 @@ test results (once a game has one), and **Hidden** (once you've hidden a game). 
 
 - **Favorites**: the star on a card or row marks a game as a favorite.
 - **Categories**: **Category** (with the plus) creates one, such as *Kinder* or *Koop*; the gear renames and
-  deletes them. Add a game to categories in its details. An AI agent can sort a whole library into
+  deletes them. Add a game to categories on its page. An AI agent can sort a whole library into
   categories, see [Command line](cli.md#library-categories-and-favorites).
-- **Hidden**: hide a game in its details, say a store's giveaway you won't play. It then only shows
+- **Hidden**: hide a game on its page, say a store's giveaway you won't play. It then only shows
   under **Hidden**.
 - **Test status**: a small symbol at the top left of a cover says how the game ran when it was
   tested: ✓ works, ! works with issues, ✕ broken. Hover it for the note and the date. An AI agent
@@ -50,12 +50,24 @@ test results (once a game has one), and **Hidden** (once you've hidden a game). 
   changes, the symbol fades: the result may no longer hold. Chips such as **✓ Works** show only
   the games with that result.
 
-### Game details
+### The game's page
 
-A click on a game's cover (or a right-click on a card or row) opens its details at the window's
-right edge: play time, when it was last played and added, its size (for a store game), runner,
-prefix (with **Show in prefixes**, see [The prefixes page](#the-prefixes-page)) and program, its
-categories, and how well it runs:
+A click on a game's cover (or a right-click on a card or row) opens its page: its artwork, what it's
+about with pictures, developer, genres and release date, and **Play** or **Install**. Next to that are
+its play time, runner, prefix (with **Show in prefixes**, see [The prefixes page](#the-prefixes-page))
+and program, its categories and notes, and how well it runs. **Library** at the top, `Esc` or the
+mouse's back button lead back to where you were in the library.
+
+For a game on Steam, the first pictures below the description are its trailers. A click plays one,
+with sound; nothing plays by itself.
+
+The description and the pictures come from Steam's store, or, for a game Steam doesn't have, from GOG
+or Epic if you have it there. For this, opening the page asks Steam (and GOG for a GOG game) about
+the game by its number or name. Laufzeit sends nothing else with it, and the answer is kept for 30 days. A game that
+none of them knows has its page without a description. A hero picture you picked under
+[Artwork](#artwork) is shown instead of the store's.
+
+How well it runs:
 
 - **ProtonDB**: the game's rating on [ProtonDB](https://www.protondb.com), from Platinum to Borked,
   for a game whose UMU ID is a Steam app ID.
@@ -92,8 +104,7 @@ The **⋮** menu on a card (while you point at it) or in a list row has:
 - **Show notes**: only for a game with notes; see [Adding and editing games](#adding-and-editing-games).
 - **Select artwork**: see [Artwork](#artwork).
 - **Edit game**: the same dialog as when adding it.
-- **Show in file manager**: opens the game's folder in your file manager, its `.exe` selected. Also
-  in the game's details, next to its program.
+- **Show in file manager**: opens the game's folder in your file manager, its `.exe` selected.
 - **To desktop** / **To start menu**: see [Shortcuts](#shortcuts).
 - **Add to Steam** / **Update in Steam** / **Remove from Steam**: see
   [Steam integration](#steam-integration).
@@ -254,7 +265,7 @@ full path.
 - Each row has **Dependencies** (winetricks, see below) and **Wine tools** buttons. Its **⋮** menu
   has **Show folder**, which opens the folder in your file manager, and **Remove**.
 
-**Show in prefixes** in a game's details opens this page at the game's prefix. If the prefix was
+**Show in prefixes** on a game's page opens this page at the game's prefix. If the prefix was
 removed from the list, the page says so and offers to **Add it again**.
 
 ### Adding a prefix
