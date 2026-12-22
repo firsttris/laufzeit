@@ -42,7 +42,7 @@
     </div>
     <div class="controls">
       {#if overridden && onReset}
-        <button type="button" class="reset" title={resetTitle} onclick={onReset}>
+        <button type="button" class="small" title={resetTitle} onclick={onReset}>
           {m.common_reset()}
         </button>
       {/if}
@@ -61,34 +61,34 @@
 
 <style>
   .setting {
-    border-radius: 10px;
-    background: var(--surface-raised);
+    border-radius: var(--radius);
+    background: var(--surface);
     border: 1px solid var(--border);
   }
 
   .setting.overridden {
-    border-color: var(--accent);
+    border-color: var(--control-line);
   }
 
   .row {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 1em;
-    padding: 0.7em 0.9em;
+    gap: 1.2rem;
+    padding: 1rem 1.15rem;
   }
 
   .label {
-    font-weight: 600;
-    color: var(--text);
+    font-weight: 550;
+    color: var(--text-strong);
     display: block;
   }
 
   .desc {
     color: var(--text-muted);
-    font-size: 0.82em;
-    margin: 0.25em 0 0;
-    max-width: 52ch;
+    font-size: 0.87rem;
+    margin: 0.2rem 0 0;
+    max-width: 62ch;
   }
 
   .controls {
@@ -96,11 +96,6 @@
     align-items: center;
     gap: 0.6em;
     flex-shrink: 0;
-  }
-
-  .reset {
-    padding: 0.25em 0.6em;
-    font-size: 0.8em;
   }
 
   .switch {
@@ -119,10 +114,10 @@
   }
 
   .track {
-    width: 44px;
+    width: 42px;
     height: 24px;
     border-radius: 999px;
-    background: var(--border);
+    background: var(--border-strong);
     position: relative;
     transition: background-color 0.15s;
   }
@@ -138,24 +133,27 @@
 
   .thumb {
     position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 20px;
-    height: 20px;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     background: #fff;
-    transition: transform 0.15s;
+    transition:
+      transform 0.15s,
+      background-color 0.15s;
   }
 
   .switch input:checked + .track .thumb {
-    transform: translateX(20px);
+    transform: translateX(18px);
+    background: var(--on-accent);
   }
 
   .details {
     display: flex;
     flex-direction: column;
-    gap: 0.7em;
-    padding: 0 0.9em 0.9em;
+    gap: 0.9rem;
+    padding: 0 1.15rem 1.15rem;
   }
 
   /* Details that currently render nothing (e.g. gamescope switched off). */

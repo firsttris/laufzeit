@@ -102,7 +102,7 @@
 
   .path {
     color: var(--text-muted);
-    font-family: monospace;
+    font-family: var(--mono);
     font-size: 0.78em;
     word-break: break-all;
   }

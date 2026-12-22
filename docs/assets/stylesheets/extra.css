@@ -1,15 +1,16 @@
-/* The app's colors (src/app.css): accent blue, and its dark surfaces */
+/* The app's colors (src/app.css): graphite surfaces and the ember of its icon */
 :root {
-  --md-primary-fg-color: #4576f0;
-  --md-primary-fg-color--light: #5b8cff;
-  --md-primary-fg-color--dark: #3a63d0;
-  --md-accent-fg-color: #4576f0;
+  --md-primary-fg-color: #18181b;
+  --md-primary-fg-color--light: #3f3f46;
+  --md-primary-fg-color--dark: #09090b;
+  --md-accent-fg-color: #b93e06;
+  --md-typeset-a-color: #b93e06;
 }
 [data-md-color-scheme="slate"] {
-  --md-primary-fg-color: #171a21;
-  --md-accent-fg-color: #5b8cff;
-  --md-default-bg-color: #0e0f13;
-  --md-typeset-a-color: #5b8cff;
+  --md-primary-fg-color: #141417;
+  --md-accent-fg-color: #ff8f45;
+  --md-default-bg-color: #0b0b0d;
+  --md-typeset-a-color: #ff8f45;
 }
 /* Images never wider than the text, with rounded corners */
 .md-typeset img {

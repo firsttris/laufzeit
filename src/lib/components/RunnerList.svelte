@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Trash2 from "@lucide/svelte/icons/trash-2";
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import Download from "@lucide/svelte/icons/download";
   import * as m from "#lib/paraglide/messages.js";
   import Message from "#lib/components/Message.svelte";
   import { onMount } from "svelte";
@@ -45,6 +48,12 @@
     }
   }
 
+  function reload() {
+    refreshRunners()
+      .then(() => (loadError = null))
+      .catch((e) => (loadError = e));
+  }
+
   onMount(() => {
     loadAll(refreshRunners(), refreshGames()).catch((e) => (loadError = e));
   });
@@ -57,25 +66,22 @@
   <strong>Wine</strong>
 {/snippet}
 
-<section class="panel">
-  <p class="explainer">
-    <Message message={m.runnerList_explainer} parts={{ proton, wine }} />
-  </p>
-
-  <div class="panel-header">
-    <h2>{m.runnerList_heading()}</h2>
-    <div class="actions">
-      <button type="button" class="ghost" onclick={refreshRunners}>{m.runnerList_refresh()}</button>
-      <button type="button" class="primary" onclick={() => (showDownloads = true)}>
-        {m.runnerList_downloadRunner()}
-      </button>
-    </div>
+<header class="page-header">
+  <div>
+    <h1>{m.library_runnersHeading()}</h1>
+    <p class="subtitle"><Message message={m.runnerList_explainer} parts={{ proton, wine }} /></p>
   </div>
+  <div class="actions">
+    <button type="button" onclick={reload}><RefreshCw size="1.05em" aria-hidden="true" />{m.runnerList_refresh()}</button>
+    <button type="button" class="primary" onclick={() => (showDownloads = true)}>
+      <Download size="1.05em" aria-hidden="true" />
+      {m.runnerList_downloadRunner()}
+    </button>
+  </div>
+</header>
 
-  <GitHubSettings />
-  <UmuSettings />
-  <DirectXLayerSettings />
-
+<section>
+  <h2>{m.runnerList_heading()}</h2>
   {#if loadError}
     <p class="error">{backendError(loadError)}</p>
   {:else if $runners.length === 0}
@@ -85,16 +91,22 @@
       {#each $runners as runner (runner.id)}
         {@const count = usage[runner.id] ?? 0}
         <li>
-          <span class="name">{runner.name}</span>
-          <span class="meta">
-            <span class="usage" class:unused={count === 0}>{usageLabel(count)}</span>
-            <span class="kind">{runner.kind}</span>
-            {#if count === 0}
-              <button type="button" class="ghost small" onclick={() => (deleting = runner)}>
-                {m.runnerList_delete()}
-              </button>
-            {/if}
-          </span>
+          <div class="info">
+            <span class="name" title={runner.name}>{runner.name}</span>
+            <span class="usage">{usageLabel(count)}</span>
+          </div>
+          <span class="badge">{runner.kind === "proton" ? "Proton" : "Wine"}</span>
+          {#if count === 0}
+            <button
+              type="button"
+              class="icon-btn ghost-icon"
+              title={m.runnerList_delete()}
+              aria-label="{m.runnerList_delete()}: {runner.name}"
+              onclick={() => (deleting = runner)}
+            >
+              <Trash2 size="1.05rem" aria-hidden="true" />
+            </button>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -102,6 +114,15 @@
   {#if error}
     <p class="error">{backendError(error)}</p>
   {/if}
+</section>
+
+<section>
+  <h2>{m.runnerList_toolsHeading()}</h2>
+  <div class="columns tools">
+    <DirectXLayerSettings />
+    <UmuSettings />
+    <GitHubSettings />
+  </div>
 </section>
 
 <ConfirmDialog
@@ -118,92 +139,65 @@
 </Modal>
 
 <style>
-  .panel {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 1.2em;
-    display: flex;
-    flex-direction: column;
-    gap: 0.8em;
-    max-width: var(--page-max);
+  section + section {
+    margin-top: 2.2rem;
   }
 
-  .explainer {
-    color: var(--text-muted);
-    font-size: 0.9em;
-    max-width: 60ch;
-  }
-
-  .explainer strong {
-    color: var(--text);
-  }
-
-  .panel-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.8em;
-    flex-wrap: wrap;
+  h2 {
+    margin-bottom: 0.9rem;
+    font-size: 1.05rem;
   }
 
   .actions {
     display: flex;
-    gap: 0.5em;
+    flex-shrink: 0;
+    gap: 0.6rem;
   }
 
   ul {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4em;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+    gap: 0.7rem;
   }
 
   li {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    padding: 0.5em 0.7em;
-    background: var(--surface-raised);
-    border-radius: 8px;
-    font-size: 0.9em;
+    gap: 0.8rem;
+    min-height: 4rem;
+    padding: 0.7rem 0.7rem 0.7rem 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
   }
 
-  .meta {
+  .info {
+    flex: 1;
+    min-width: 0;
     display: flex;
-    align-items: center;
-    gap: 0.8em;
+    flex-direction: column;
   }
 
-  .usage {
+  .name {
+    overflow: hidden;
+    color: var(--text-strong);
+    font-weight: 550;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .usage,
+  .hint {
     color: var(--text-muted);
-    font-size: 0.85em;
-  }
-
-  .usage.unused {
-    font-style: italic;
-  }
-
-  .kind {
-    color: var(--text-muted);
-    font-size: 0.85em;
-    text-transform: uppercase;
-  }
-
-  .small {
-    padding: 0.2em 0.6em;
-    font-size: 0.85em;
+    font-size: 0.87rem;
   }
 
   .error {
+    margin-top: 0.8rem;
     color: var(--danger);
-    font-size: 0.85em;
-  }
-
-  .hint {
-    color: var(--text-muted);
-    font-size: 0.9em;
+    font-size: 0.9rem;
   }
 </style>

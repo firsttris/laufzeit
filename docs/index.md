@@ -31,7 +31,7 @@ watch the window. Or do it all yourself in a few clicks.</p>
 </div>
 
 <div class="showcase-shot showcase-shot--hero" markdown>
-![The library: covers, Continue playing, categories as chips, the runner and ProtonDB rating on every card](screenshot-library.png){ width="1280" height="800" }
+![The library: covers, Continue playing, categories as chips, the ProtonDB rating on the cards](screenshot-library.png){ width="1280" height="800" }
 </div>
 
 <div class="showcase-feature" markdown>

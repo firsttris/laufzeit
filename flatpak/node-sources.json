@@ -225,6 +225,20 @@
     },
     {
         "type": "file",
+        "url": "https://registry.npmjs.org/@fontsource-variable/geist-mono/-/geist-mono-5.3.1.tgz",
+        "sha512": "bf9e853e403078d629ffd5e57d4da94ecfbc9c300a0ee3fc546c97b72ffde410c98c4b867ed018eec590e7c0bb890176317338acbdb31a5a733c320418959e6f",
+        "dest-filename": "853e403078d629ffd5e57d4da94ecfbc9c300a0ee3fc546c97b72ffde410c98c4b867ed018eec590e7c0bb890176317338acbdb31a5a733c320418959e6f",
+        "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/bf/9e"
+    },
+    {
+        "type": "file",
+        "url": "https://registry.npmjs.org/@fontsource-variable/geist/-/geist-5.3.1.tgz",
+        "sha512": "b3cec73902795b40a36dc5257a8ad23c50991ecfcff22fdadcf97f39653a5342c0289018d351eec157b6251b21bb46a0642427b9ff12603643a7446e056377f3",
+        "dest-filename": "c73902795b40a36dc5257a8ad23c50991ecfcff22fdadcf97f39653a5342c0289018d351eec157b6251b21bb46a0642427b9ff12603643a7446e056377f3",
+        "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/b3/ce"
+    },
+    {
+        "type": "file",
         "url": "https://registry.npmjs.org/@inlang/paraglide-js/-/paraglide-js-3.1.0.tgz",
         "sha512": "57ca416b665d68f0eae923bb3fb3115ecf8565117b30c212f2c41a99cd698e3cee60517b683dfd040c9972566f7fd0f38e22ee2820d730e2cea023de6e3073ab",
         "dest-filename": "416b665d68f0eae923bb3fb3115ecf8565117b30c212f2c41a99cd698e3cee60517b683dfd040c9972566f7fd0f38e22ee2820d730e2cea023de6e3073ab",
@@ -292,6 +306,13 @@
         "sha512": "a2c70e14ff02af5332e96876295602f7e689d661ecf9deef9c3fbb3cf25a0382fe635151dfb4a6f7d4ab1467ef522cda8ff5ed462d8694317620e16df625cc35",
         "dest-filename": "0e14ff02af5332e96876295602f7e689d661ecf9deef9c3fbb3cf25a0382fe635151dfb4a6f7d4ab1467ef522cda8ff5ed462d8694317620e16df625cc35",
         "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/a2/c7"
+    },
+    {
+        "type": "file",
+        "url": "https://registry.npmjs.org/@lucide/svelte/-/svelte-1.95.0.tgz",
+        "sha512": "bc182fa3307d41a4144ff58faa3ea9e40e43a49bc02cb5ed82f1eb4c7a3819ea2d9e908807064dc00270ef4da6e978fb096eef02bf28f4815d4b8a3a72b2649c",
+        "dest-filename": "2fa3307d41a4144ff58faa3ea9e40e43a49bc02cb5ed82f1eb4c7a3819ea2d9e908807064dc00270ef4da6e978fb096eef02bf28f4815d4b8a3a72b2649c",
+        "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/bc/18"
     },
     {
         "type": "file",
@@ -1650,6 +1671,12 @@
     },
     {
         "type": "inline",
+        "contents": "47d8ff7736bdbd3cc13f28ecf22ed5c60a40b9d4\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/@lucide/svelte/-/svelte-1.95.0.tgz\", \"integrity\": \"sha512-vBgvozB9QaQUT/WPqj6p5A5DpJvALLXtgvHrTHo4GeotnpCIBwZNwAJw702m6Xj7CW7vAr8o9IFdS4o6crJknA==\", \"time\": 0, \"size\": 1020898, \"metadata\": {\"url\": \"https://registry.npmjs.org/@lucide/svelte/-/svelte-1.95.0.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
+        "dest-filename": "3dab0c04abefe76d964c812ce76919e5dc10f33b9dffe69f1ac0f4923b8a",
+        "dest": "flatpak-node/npm-cache/_cacache/index-v5/1f/45"
+    },
+    {
+        "type": "inline",
         "contents": "49ddb09fa5c433d7237dfc4bd131524e794d1f46\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/@sveltejs/vite-plugin-svelte/-/vite-plugin-svelte-7.3.1.tgz\", \"integrity\": \"sha512-ZPsLN8B1e/En+Ak5s4V7srFDT532oS0qieLsQwu63NGKsS+iAjoO2Js1BochlHlglcU+Pt7WAO3C5Ee+4f6gVA==\", \"time\": 0, \"size\": 42059, \"metadata\": {\"url\": \"https://registry.npmjs.org/@sveltejs/vite-plugin-svelte/-/vite-plugin-svelte-7.3.1.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
         "dest-filename": "56e4191fdab086edf4b64a05066670d6ab528d9de84dbe4f310e39e32271",
         "dest": "flatpak-node/npm-cache/_cacache/index-v5/96/d2"
@@ -1869,6 +1896,12 @@
         "contents": "7885db8b947548917a416a33687e4a64a6d83899\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/@bytecodealliance/jco-node-fs-win32-x64-msvc/-/jco-node-fs-win32-x64-msvc-0.3.2.tgz\", \"integrity\": \"sha512-RsPj2t8TvltsMWK7/Z7JcVC/IWPMi07/AJkNLiNTCuGTdT/sseqTThJJwhuz3sjFw7dJdxA+bSGT+23y/KT0fw==\", \"time\": 0, \"size\": 97235, \"metadata\": {\"url\": \"https://registry.npmjs.org/@bytecodealliance/jco-node-fs-win32-x64-msvc/-/jco-node-fs-win32-x64-msvc-0.3.2.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
         "dest-filename": "8c2f2e08e68daca9028f6cae21250c96987524218895ff5d68eb05ca8b04",
         "dest": "flatpak-node/npm-cache/_cacache/index-v5/b6/51"
+    },
+    {
+        "type": "inline",
+        "contents": "7a51bfa09188f1451019105af4471d91af4582c6\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/@fontsource-variable/geist-mono/-/geist-mono-5.3.1.tgz\", \"integrity\": \"sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw==\", \"time\": 0, \"size\": 155331, \"metadata\": {\"url\": \"https://registry.npmjs.org/@fontsource-variable/geist-mono/-/geist-mono-5.3.1.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
+        "dest-filename": "2ebe99006bfc06b3803b5258884b221b9ed6139d2e0ab2a2dc066d62ae9b",
+        "dest": "flatpak-node/npm-cache/_cacache/index-v5/c5/09"
     },
     {
         "type": "inline",
@@ -2313,6 +2346,12 @@
         "contents": "e55d3943efb8f2a238596ffbd1e510e022c4bb0d\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/@bytecodealliance/preview2-shim/-/preview2-shim-0.25.0.tgz\", \"integrity\": \"sha512-6ZSDRJ8hJc/febZepzd68z3KzLcOXyCOKtRm8LB2rgAU88xV7ykq6dMb5I4a+sBh1cuV2Yb1159gDzI1q8UsoQ==\", \"time\": 0, \"size\": 126438, \"metadata\": {\"url\": \"https://registry.npmjs.org/@bytecodealliance/preview2-shim/-/preview2-shim-0.25.0.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
         "dest-filename": "a6fd3cfdcdb8e202db4fb706115d2cc3fedf791feb26ab8bbb3b071ab6e5",
         "dest": "flatpak-node/npm-cache/_cacache/index-v5/4d/a5"
+    },
+    {
+        "type": "inline",
+        "contents": "e61bdc5808ae3e1c03d3721a0fac3ced6af94798\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/@fontsource-variable/geist/-/geist-5.3.1.tgz\", \"integrity\": \"sha512-s87HOQJ5W0CjbcUleorSPFCZHs/P8i/a3Pl/OWU6U0LAKJAY01HuwVe2JRshu0agZCQnuf8SYDZDp0RuBWN38w==\", \"time\": 0, \"size\": 165535, \"metadata\": {\"url\": \"https://registry.npmjs.org/@fontsource-variable/geist/-/geist-5.3.1.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
+        "dest-filename": "363d3b7df39defe342969922b2b92d97c655c3fa5275d0e6ce8c8b2870dc",
+        "dest": "flatpak-node/npm-cache/_cacache/index-v5/c2/58"
     },
     {
         "type": "inline",

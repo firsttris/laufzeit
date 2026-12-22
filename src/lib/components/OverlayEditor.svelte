@@ -49,14 +49,20 @@
     <div class="look-header">
       <span class="look-title">{m.overlayEditor_lookTitle()}</span>
       {#if overrides?.isOverridden("layout")}
-        <button type="button" class="reset" title={overrides.resetTitle("layout")} onclick={() => overrides.reset("layout")}>
+        <button type="button" class="small" title={overrides.resetTitle("layout")} onclick={() => overrides.reset("layout")}>
           {m.common_reset()}
         </button>
       {/if}
     </div>
     <div class="presets">
       {#each PRESETS as preset (preset.key)}
-        <button type="button" class="preset-card" class:active={value.preset === preset.key} onclick={() => applyPreset(preset)}>
+        <button
+          type="button"
+          class="preset-card"
+          class:active={value.preset === preset.key}
+          aria-pressed={value.preset === preset.key}
+          onclick={() => applyPreset(preset)}
+        >
           <span class="preset-label">{pickMsg(msgGroup.mangohud_presets_label, preset.key)}</span>
           <span class="preset-description">{pickMsg(msgGroup.mangohud_presets_description, preset.key)}</span>
         </button>
@@ -113,13 +119,13 @@
             {#if value.show_gamemode || value.show_vkbasalt || value.show_hdr}
               <div class="badges">
                 {#if value.show_gamemode}
-                  <span class="badge">GameMode</span>
+                  <span class="hud-badge">GameMode</span>
                 {/if}
                 {#if value.show_vkbasalt}
-                  <span class="badge">vkBasalt</span>
+                  <span class="hud-badge">vkBasalt</span>
                 {/if}
                 {#if value.show_hdr}
-                  <span class="badge">HDR</span>
+                  <span class="hud-badge">HDR</span>
                 {/if}
               </div>
             {/if}
@@ -137,6 +143,8 @@
                   type="button"
                   class="position-btn pos-{pos.value}"
                   class:active={value.position === pos.value}
+                  aria-pressed={value.position === pos.value}
+                  aria-label={pickMsg(msgGroup.mangohud_positions, pos.value)}
                   title={pickMsg(msgGroup.mangohud_positions, pos.value)}
                   onclick={() => setLayout({ position: pos.value })}
                 ></button>
@@ -152,6 +160,8 @@
                   type="button"
                   class="color-swatch"
                   class:active={value.theme_color === color.hex}
+                  aria-pressed={value.theme_color === color.hex}
+                  aria-label={pickMsg(msgGroup.mangohud_colors, color.hex)}
                   title={pickMsg(msgGroup.mangohud_colors, color.hex)}
                   style={`--swatch-color:#${color.hex}`}
                   onclick={() => setLayout({ theme_color: color.hex })}
@@ -172,12 +182,12 @@
             >
           </label>
 
-          <label class="checkbox-row">
+          <label class="check">
             <input type="checkbox" checked={value.round_corners} onchange={(e) => setLayout({ round_corners: e.currentTarget.checked })}>
             {m.overlayEditor_roundedCorners()}
           </label>
 
-          <label class="checkbox-row">
+          <label class="check">
             <input type="checkbox" checked={value.horizontal} onchange={(e) => setLayout({ horizontal: e.currentTarget.checked })}>
             {m.overlayEditor_horizontalLayout()}
           </label>
@@ -186,31 +196,31 @@
         <div class="control-group">
           <span class="tune-title">{m.overlayEditor_perfValuesTitle()}</span>
           <div class="checkbox-list">
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_fps} onchange={(e) => setLayout({ show_fps: e.currentTarget.checked })}>
               {m.overlayEditor_fpsCounter()}
             </label>
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_frametime} onchange={(e) => setLayout({ show_frametime: e.currentTarget.checked })}>
               {m.overlayEditor_frametimeGraph()}
             </label>
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_cpu} onchange={(e) => setLayout({ show_cpu: e.currentTarget.checked })}>
               {m.overlayEditor_cpu()}
             </label>
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_gpu} onchange={(e) => setLayout({ show_gpu: e.currentTarget.checked })}>
               {m.overlayEditor_gpu()}
             </label>
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_ram} onchange={(e) => setLayout({ show_ram: e.currentTarget.checked })}>
               {m.overlayEditor_ram()}
             </label>
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_vram} onchange={(e) => setLayout({ show_vram: e.currentTarget.checked })}>
               {m.overlayEditor_vram()}
             </label>
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_temps} onchange={(e) => setLayout({ show_temps: e.currentTarget.checked })}>
               {m.overlayEditor_temps()}
             </label>
@@ -220,15 +230,15 @@
         <div class="control-group">
           <span class="tune-title">{m.overlayEditor_statusIconsTitle()}</span>
           <div class="checkbox-list">
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_gamemode} onchange={(e) => setLayout({ show_gamemode: e.currentTarget.checked })}>
               {m.overlayEditor_gamemodeActive()}
             </label>
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_vkbasalt} onchange={(e) => setLayout({ show_vkbasalt: e.currentTarget.checked })}>
               {m.overlayEditor_vkbasaltActive()}
             </label>
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_hdr} onchange={(e) => setLayout({ show_hdr: e.currentTarget.checked })}>
               {m.overlayEditor_hdrActive()}
             </label>
@@ -238,23 +248,23 @@
         <div class="control-group">
           <span class="tune-title">{m.overlayEditor_techInfoTitle()}</span>
           <div class="checkbox-list">
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_driver} onchange={(e) => setLayout({ show_driver: e.currentTarget.checked })}>
               {m.overlayEditor_driver()}
             </label>
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_engine_version} onchange={(e) => setLayout({ show_engine_version: e.currentTarget.checked })}>
               {m.overlayEditor_engineVersion()}
             </label>
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_wine} onchange={(e) => setLayout({ show_wine: e.currentTarget.checked })}>
               {m.overlayEditor_wineVersion()}
             </label>
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_gpu_name} onchange={(e) => setLayout({ show_gpu_name: e.currentTarget.checked })}>
               {m.overlayEditor_gpuName()}
             </label>
-            <label class="checkbox-row">
+            <label class="check">
               <input type="checkbox" checked={value.show_resolution} onchange={(e) => setLayout({ show_resolution: e.currentTarget.checked })}>
               {m.overlayEditor_resolution()}
             </label>
@@ -280,7 +290,7 @@
 
   .look.overridden {
     border-left: 3px solid var(--accent);
-    padding-left: 0.9em;
+    padding-left: 1rem;
   }
 
   .look-header {
@@ -294,26 +304,22 @@
     font-weight: 600;
   }
 
-  .reset {
-    padding: 0.25em 0.6em;
-    font-size: 0.8em;
-  }
-
   .presets {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 0.7em;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 0.8rem;
   }
 
   .preset-card {
-    text-align: left;
-    display: flex;
     flex-direction: column;
-    gap: 0.3em;
-    padding: 0.8em 0.9em;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--surface-raised);
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0.3rem;
+    padding: 0.9rem 1rem;
+    border-color: var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    text-align: left;
   }
 
   .preset-card.active {
@@ -322,12 +328,15 @@
   }
 
   .preset-label {
-    font-weight: 600;
+    font-weight: 550;
+    color: var(--text-strong);
   }
 
   .preset-description {
-    font-size: 0.8em;
     color: var(--text-muted);
+    font-size: 0.87rem;
+    font-weight: 400;
+    line-height: 1.4;
   }
 
   .tune-grid {
@@ -345,9 +354,10 @@
 
   .tune-title {
     display: block;
-    font-size: 0.85em;
+    font-size: 0.87rem;
+    font-weight: 500;
     color: var(--text-muted);
-    margin-bottom: 0.5em;
+    margin-bottom: 0.6rem;
   }
 
   .preview-wrap {
@@ -362,7 +372,7 @@
     height: 260px;
     border-radius: var(--radius);
     overflow: hidden;
-    background: radial-gradient(circle at 30% 20%, #2c3550, #0b0d13 70%);
+    background: radial-gradient(circle at 30% 20%, #37333f, #0d0d10 70%);
     border: 1px solid var(--border);
   }
 
@@ -374,7 +384,7 @@
     padding: 0.5em 0.7em;
     background: rgba(0, 0, 0, var(--overlay-alpha, 0.4));
     color: var(--overlay-color, #fff);
-    font-family: "Courier New", monospace;
+    font-family: var(--mono);
     font-size: 0.72em;
     line-height: 1.4;
   }
@@ -426,7 +436,7 @@
     margin-top: 0.2em;
   }
 
-  .badge {
+  .hud-badge {
     font-size: 0.65em;
     padding: 0.15em 0.5em;
     border-radius: 999px;
@@ -467,21 +477,21 @@
   }
 
   .position-grid {
-    width: 72px;
-    height: 54px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    width: 104px;
+    height: 66px;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
     position: relative;
-    background: var(--surface-raised);
+    background: var(--bg);
   }
 
   .position-btn {
     position: absolute;
-    width: 14px;
-    height: 14px;
-    border-radius: 4px;
-    border: 1px solid var(--border);
-    background: var(--bg);
+    width: 18px;
+    min-height: 18px;
+    border-radius: 5px;
+    border: 1px solid var(--control-line);
+    background: var(--surface-raised);
     padding: 0;
   }
 
@@ -512,39 +522,29 @@
 
   .colors {
     display: flex;
-    gap: 0.5em;
+    gap: 0.7rem;
+    padding: 0.2rem 0;
   }
 
   .color-swatch {
-    width: 26px;
-    height: 26px;
+    width: 1.9rem;
+    min-height: 1.9rem;
     border-radius: 50%;
     background: var(--swatch-color);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border-strong);
     padding: 0;
   }
 
   .color-swatch.active {
-    border-color: var(--accent);
+    box-shadow:
+      0 0 0 2px var(--bg),
+      0 0 0 4px var(--accent);
   }
 
   .checkbox-list {
     display: flex;
     flex-direction: column;
-    gap: 0.5em;
-  }
-
-  .checkbox-row {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 0.5em;
-    font-size: 0.9em;
-    color: var(--text);
-  }
-
-  .checkbox-row input {
-    width: auto;
+    gap: 0.65rem;
   }
 
   /* A maximized window: the preview stays in view while the options fill the rest in columns. */
@@ -560,9 +560,13 @@
 
     .controls {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
       align-items: start;
-      gap: 1.4em;
+      gap: 1.6rem;
     }
+  }
+
+  .color-swatch:hover:not(:disabled) {
+    background: var(--swatch-color);
   }
 </style>

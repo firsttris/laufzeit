@@ -40,7 +40,6 @@
 <div class="wrap">
   <div
     class="row"
-    class:installing
     role="group"
     aria-label={game.title}
     oncontextmenu={(e) => {
@@ -65,7 +64,7 @@
 
     {#if installing}
       <div
-        class="bar"
+        class="progress"
         role="progressbar"
         aria-label={m.storeGame_progressLabel({ name: game.title })}
         aria-valuemin="0"
@@ -89,15 +88,11 @@
   .row {
     display: flex;
     align-items: center;
-    gap: 1em;
+    gap: 1rem;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 0.6em 0.8em;
-  }
-
-  .row.installing {
-    border-color: var(--accent);
+    border-radius: 10px;
+    padding: 0.55rem 0.9rem 0.55rem 0.7rem;
   }
 
   .thumb {
@@ -129,8 +124,8 @@
     flex: 1;
     min-width: 0;
     display: flex;
-    align-items: baseline;
-    gap: 0.7em;
+    align-items: center;
+    gap: 0.8rem;
   }
 
   .name {
@@ -143,26 +138,8 @@
 
   .pill {
     flex-shrink: 0;
-    font-size: 0.75em;
+    font-size: 0.84rem;
     color: var(--text-muted);
-    background: var(--surface-raised);
-    padding: 0.15em 0.6em;
-    border-radius: 999px;
-  }
-
-  .bar {
-    width: 8em;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--surface-raised);
-    overflow: hidden;
-    flex-shrink: 0;
-  }
-
-  .fill {
-    height: 100%;
-    background: var(--accent);
-    transition: width 0.3s ease;
   }
 
   .percent {
@@ -173,17 +150,26 @@
   }
 
   button.name {
+    display: block;
+    min-height: 0;
     padding: 0;
     border: none;
     background: none;
     border-radius: 4px;
     text-align: left;
     font: inherit;
-    color: inherit;
-    cursor: pointer;
+    font-weight: 550;
+    color: var(--text);
   }
 
   button.name:hover {
-    color: var(--accent);
+    background: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .progress {
+    width: 10rem;
+    flex-shrink: 0;
   }
 </style>

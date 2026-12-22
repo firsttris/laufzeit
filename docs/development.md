@@ -81,6 +81,8 @@ Run the `cargo` commands in `src-tauri/`, or from the repository root with
 messages/               UI texts, de.json and en.json (Paraglide JS)
 src/
   routes/               The single page: sidebar, views and dialogs
+  app.css               The design: colors, type and every shared control (buttons, fields,
+                        dropdowns, chips, switches, badges, cards)
   lib/
     components/         Svelte components (GameCard, GameForm, Modal, Menu, …)
     stores/             One module per backend area: Svelte stores plus the invoke() calls

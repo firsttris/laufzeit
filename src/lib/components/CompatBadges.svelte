@@ -26,7 +26,8 @@
 <script lang="ts">
   import type { Compatibility } from "#lib/types.ts";
 
-  let { compat }: { compat?: Compatibility } = $props();
+  // `short`: only the rating, for the little room on a card.
+  let { compat, short = false }: { compat?: Compatibility; short?: boolean } = $props();
 </script>
 
 {#if compat}
@@ -36,7 +37,7 @@
         {tierName(compat.protondb_tier)}
       </span>
     {/if}
-    {#if compat.umu_id}
+    {#if compat.umu_id && !short}
       <span class="umu" title={m.compat_umuTitle()}>{m.compat_umuBadge()}</span>
     {/if}
   </span>
@@ -51,12 +52,17 @@
 
   .tier,
   .umu {
-    font-size: 0.68em;
-    font-weight: 600;
-    padding: 0.12em 0.55em;
-    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 550;
+    padding: 0.1em 0.55em;
+    border-radius: var(--radius-item);
     border: 1px solid transparent;
     white-space: nowrap;
+  }
+
+  .umu {
+    color: var(--success);
+    background: var(--success-bg);
   }
 
   /* ProtonDB's own tier colors, softened for the dark theme. */
@@ -87,7 +93,7 @@
   .tier-borked {
     color: var(--danger);
     background: var(--danger-bg);
-    border-color: rgba(239, 83, 80, 0.4);
+    border-color: var(--danger-line);
   }
 
   .umu {

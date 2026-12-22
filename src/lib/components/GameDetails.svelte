@@ -404,7 +404,7 @@
     position: absolute;
     top: 0.7em;
     right: 0.7em;
-    background: rgba(15, 16, 20, 0.6);
+    background: rgba(12, 12, 15, 0.7);
     color: #fff;
     backdrop-filter: blur(8px);
   }
@@ -527,7 +527,7 @@
   .category.active {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
   }
 
   .test-choice {

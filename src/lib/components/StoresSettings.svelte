@@ -80,8 +80,12 @@
   }
 </script>
 
-<p class="intro">{m.stores_intro()}</p>
-<p class="intro hint">{m.stores_loginHint()}</p>
+<header class="page-header">
+  <div>
+    <h1>{m.library_storesHeading()}</h1>
+    <p class="subtitle">{m.stores_intro()} {m.stores_loginHint()}</p>
+  </div>
+</header>
 
 {#if loadError}
   <p class="error">{backendError(loadError)}</p>
@@ -92,7 +96,7 @@
 <div class="stores">
   {#each $storeAccounts as account (account.store)}
     {@const store = account.store}
-    <section class="store" class:connected={account.connected}>
+    <section class="store">
       <div class="head">
         <div class="identity">
           <div class="logo" aria-hidden="true">{logos[store]}</div>
@@ -100,9 +104,9 @@
             <div class="title-row">
               <h2>{storeName(store)}</h2>
               {#if account.connected}
-                <span class="status ok"><span class="dot"></span>{m.stores_connected()}</span>
+                <span class="badge ok">{m.stores_connected()}</span>
               {:else}
-                <span class="status off">{m.stores_notConnected()}</span>
+                <span class="badge">{m.stores_notConnected()}</span>
               {/if}
             </div>
             <p class="desc">
@@ -192,40 +196,21 @@
 />
 
 <style>
-  .intro {
-    color: var(--text-muted);
-    font-size: 0.9em;
-    max-width: 65ch;
-    margin-bottom: 1.4em;
-  }
-
-  .intro:has(+ .hint) {
-    margin-bottom: 0.6em;
-  }
-
-  .hint {
-    font-size: 0.82em;
-  }
-
   .stores {
-    display: flex;
-    flex-direction: column;
-    gap: 0.8em;
-    max-width: var(--page-max);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(30rem, 100%), 1fr));
+    gap: 1rem;
+    align-items: start;
   }
 
   .store {
     display: flex;
     flex-direction: column;
-    gap: 0.9em;
-    padding: 1em 1.1em;
+    gap: 1rem;
+    padding: 1.2rem 1.25rem;
     border-radius: var(--radius);
-    background: var(--surface-raised);
+    background: var(--surface);
     border: 1px solid var(--border);
-  }
-
-  .store.connected {
-    border-color: rgba(62, 207, 142, 0.45);
   }
 
   .head {
@@ -247,16 +232,17 @@
   }
 
   .logo {
-    width: 2.8em;
-    height: 2.8em;
-    border-radius: var(--radius);
-    background: var(--surface);
-    border: 1px solid var(--border);
+    width: 2.9rem;
+    height: 2.9rem;
+    border-radius: 10px;
+    background: var(--surface-raised);
+    border: 1px solid var(--border-strong);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.85em;
-    font-weight: 700;
+    color: var(--text-strong);
+    font-size: 0.85rem;
+    font-weight: 650;
     flex-shrink: 0;
   }
 
@@ -268,41 +254,13 @@
   }
 
   h2 {
-    font-size: 1em;
-  }
-
-  .status {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-    font-size: 0.75em;
-    font-weight: 600;
-    border-radius: 999px;
-    padding: 0.15em 0.65em;
-  }
-
-  .status.ok {
-    color: var(--success);
-    background: var(--success-bg);
-  }
-
-  .status.off {
-    color: var(--text-muted);
-    background: var(--surface);
-    border: 1px solid var(--border);
-  }
-
-  .dot {
-    width: 0.45em;
-    height: 0.45em;
-    border-radius: 50%;
-    background: currentColor;
+    font-size: 1.05rem;
   }
 
   .desc {
-    margin-top: 0.2em;
-    font-size: 0.85em;
+    margin-top: 0.15rem;
     color: var(--text-muted);
+    font-size: 0.87rem;
   }
 
   .actions {
@@ -327,10 +285,12 @@
   }
 
   .link {
+    display: inline;
+    min-height: 0;
     background: none;
     border: none;
     padding: 0 0.2em;
-    color: var(--accent);
+    color: var(--text-strong);
     text-decoration: underline;
   }
 
@@ -341,7 +301,7 @@
 
   .code-row input {
     flex: 1;
-    font-family: ui-monospace, monospace;
+    font-family: var(--mono);
   }
 
   .code-row button {
@@ -350,8 +310,8 @@
 
   .tool,
   .muted {
-    font-size: 0.8em;
-    color: var(--text-muted);
+    font-size: 0.82rem;
+    color: var(--text-dim);
   }
 
   .error {

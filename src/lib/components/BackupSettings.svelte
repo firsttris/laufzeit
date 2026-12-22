@@ -141,7 +141,12 @@
   }
 </script>
 
-<p class="intro">{m.backup_intro()}</p>
+<header class="page-header">
+  <div>
+    <h1>{m.library_backupHeading()}</h1>
+    <p class="subtitle">{m.backup_intro()}</p>
+  </div>
+</header>
 
 {#if restored}
   <p class="done banner" role="status">{m.backup_restored({ file: restored })}</p>
@@ -175,7 +180,7 @@
     </div>
   </section>
 
-  <section class="panel">
+  <section class="panel automatic">
     <h2>{m.backup_automaticHeading()}</h2>
     {#if settings}
       <SettingToggle
@@ -267,49 +272,31 @@
 />
 
 <style>
-  .intro {
-    color: var(--text-muted);
-    font-size: 0.9em;
-    max-width: 65ch;
-    margin-bottom: 1.4em;
-  }
-
   .panels {
-    display: flex;
-    flex-direction: column;
-    gap: 0.9em;
-    max-width: var(--page-max);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(28rem, 100%), 1fr));
+    gap: 1rem;
   }
 
   .panel {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 1.1em 1.2em;
+    padding: 1.2rem 1.25rem;
     display: flex;
     flex-direction: column;
-    gap: 0.7em;
+    gap: 0.9rem;
   }
 
   h2 {
-    font-size: 1em;
+    font-size: 1.05rem;
   }
 
   .hint,
   .muted {
     color: var(--text-muted);
-    font-size: 0.85em;
-    max-width: 65ch;
-  }
-
-  .check {
-    flex-direction: row;
-    align-items: center;
-    gap: 0.5em;
-  }
-
-  .check input {
-    width: auto;
+    font-size: 0.87rem;
+    max-width: 70ch;
   }
 
   .fields {
@@ -341,10 +328,9 @@
   }
 
   .banner {
-    max-width: var(--page-max);
-    margin-bottom: 1em;
-    padding: 0.6em 0.9em;
-    border-radius: 8px;
+    margin-bottom: 1rem;
+    padding: 0.7rem 1rem;
+    border-radius: var(--radius-control);
     background: var(--success-bg);
   }
 
@@ -352,19 +338,18 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4em;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(28rem, 100%), 1fr));
+    gap: 0.6rem;
   }
 
   li {
     display: flex;
     align-items: center;
-    gap: 1em;
-    padding: 0.5em 0.7em;
+    gap: 1rem;
+    padding: 0.65rem 0.9rem;
     border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--surface-raised);
+    border-radius: 10px;
   }
 
   .info {
@@ -375,11 +360,16 @@
   }
 
   .name {
-    font-weight: 600;
+    color: var(--text-strong);
+    font-weight: 550;
   }
 
   .error {
     color: var(--danger);
     margin-top: 1em;
+  }
+
+  .automatic {
+    grid-column: 1 / -1;
   }
 </style>

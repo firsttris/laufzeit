@@ -1,4 +1,5 @@
 <script lang="ts">
+  import X from "@lucide/svelte/icons/x";
   import * as m from "#lib/paraglide/messages.js";
   import type { Snippet } from "svelte";
   import { isTopLayer, openLayer, trapTab } from "#lib/layers.ts";
@@ -77,7 +78,9 @@
     <div bind:this={panel} class="panel" class:wide role="dialog" aria-modal="true" aria-labelledby={titleId} tabindex="-1">
       <header>
         <h2 id={titleId}>{title}</h2>
-        <button type="button" class="ghost" onclick={close} disabled={!closable} aria-label={m.common_close()}>✕</button>
+        <button type="button" class="icon-btn ghost-icon" onclick={close} disabled={!closable} aria-label={m.common_close()}>
+          <X size="1.15rem" aria-hidden="true" />
+        </button>
       </header>
       <div class="body">
         {@render children()}
@@ -90,30 +93,30 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.55);
+    background: rgba(4, 4, 6, 0.7);
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 100;
-    padding: 1em;
+    padding: 1.5rem;
   }
 
   .panel {
     outline: none;
     background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    width: min(480px, 100%);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    width: min(520px, 100%);
     /* As tall as the window allows; only the body scrolls, so the title
        and close button stay in view however long the content is. */
     max-height: 100%;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--shadow-lg);
   }
 
   .panel.wide {
-    width: min(760px, 100%);
+    width: min(860px, 100%);
   }
 
   header {
@@ -121,7 +124,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 1em 1.2em;
+    gap: 1rem;
+    padding: 0.9rem 0.9rem 0.9rem 1.2rem;
     border-bottom: 1px solid var(--border);
   }
 
@@ -129,5 +133,9 @@
     padding: 1.2em;
     overflow-y: auto;
     min-height: 0;
+  }
+
+  h2 {
+    font-size: 1.1rem;
   }
 </style>

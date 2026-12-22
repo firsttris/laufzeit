@@ -4,6 +4,7 @@
   to try again or dismiss.
 -->
 <script lang="ts">
+  import Download from "@lucide/svelte/icons/download";
   import * as m from "#lib/paraglide/messages.js";
   import { untrack } from "svelte";
   import type { StoreGame } from "#lib/types.ts";
@@ -72,8 +73,8 @@
 {/snippet}
 
 {#if active.length === 0 && failed.length === 0}
-  <div class="empty">
-    <span class="empty-icon">⬇</span>
+  <div class="empty-state">
+    <span class="empty-icon"><Download size="1.5rem" aria-hidden="true" /></span>
     <h3>{m.downloads_empty_title()}</h3>
     <p>{m.downloads_empty_hint()}</p>
   </div>
@@ -93,7 +94,7 @@
             <span class="muted">{game ? storeName(game.store) : ""}</span>
           </div>
           <div
-            class="bar"
+            class="progress"
             role="progressbar"
             aria-label={m.storeGame_progressLabel({ name: game?.title ?? key })}
             aria-valuemin="0"
@@ -146,35 +147,31 @@
 
 <style>
   .group {
-    font-size: 0.85em;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--text-muted);
-    margin: 0.5em 0 0.8em;
+    margin: 0.5rem 0 0.9rem;
+    font-size: 1.05rem;
   }
 
   .downloads {
     list-style: none;
-    margin: 0 0 1.6em;
+    margin: 0 0 2rem;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.6em;
-    max-width: var(--page-max);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(34rem, 100%), 1fr));
+    gap: 0.8rem;
   }
 
   .download {
     display: flex;
     align-items: center;
-    gap: 1em;
-    padding: 0.7em 0.9em;
+    gap: 1.1rem;
+    padding: 0.9rem 1.1rem;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
   }
 
   .download.failed {
-    border-color: rgba(239, 83, 80, 0.4);
+    border-color: var(--danger-line);
   }
 
   .thumb {
@@ -215,7 +212,8 @@
   }
 
   .name {
-    font-weight: 600;
+    color: var(--text-strong);
+    font-weight: 550;
   }
 
   .muted,
@@ -233,39 +231,5 @@
     color: var(--danger);
     font-size: 0.85em;
     overflow-wrap: anywhere;
-  }
-
-  .bar {
-    height: 6px;
-    border-radius: 999px;
-    background: var(--surface-raised);
-    overflow: hidden;
-  }
-
-  .fill {
-    height: 100%;
-    background: var(--accent);
-    transition: width 0.3s;
-  }
-
-  .empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.5em;
-    color: var(--text-muted);
-    text-align: center;
-    padding: 4em 1em;
-    border: 1px dashed var(--border);
-    border-radius: var(--radius);
-    max-width: var(--page-max);
-  }
-
-  .empty-icon {
-    font-size: 2.4em;
-  }
-
-  .empty h3 {
-    color: var(--text);
   }
 </style>

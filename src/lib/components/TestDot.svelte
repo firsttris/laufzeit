@@ -40,13 +40,13 @@
   }
 
   .issues {
-    background: #f5b43c;
+    background: var(--warning);
     color: #1d1404;
   }
 
   .broken {
     background: var(--danger);
-    color: #fff;
+    color: #1f0705;
   }
 
   .outdated {

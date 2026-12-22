@@ -80,13 +80,13 @@
 </script>
 
 <form class="store-install" onsubmit={handleSubmit}>
-  <div class="chips">
-    <span class="chip">{storeName(game.store)}</span>
+  <div class="facts">
+    <span class="badge">{storeName(game.store)}</span>
     {#if download}
-      <span class="chip">{m.storeInstall_download({ size: download })}</span>
+      <span class="badge">{m.storeInstall_download({ size: download })}</span>
     {/if}
     {#if disk}
-      <span class="chip">{m.storeInstall_disk({ size: disk })}</span>
+      <span class="badge">{m.storeInstall_disk({ size: disk })}</span>
     {/if}
   </div>
 
@@ -147,20 +147,6 @@
     gap: 1.1em;
   }
 
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5em;
-  }
-
-  .chip {
-    font-size: 0.8em;
-    background: var(--surface-raised);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 0.15em 0.7em;
-  }
-
   label {
     display: flex;
     flex-direction: column;
@@ -208,7 +194,7 @@
     width: 1.3em;
     height: 1.3em;
     flex-shrink: 0;
-    color: var(--accent);
+    color: var(--text-muted);
     margin-top: 0.1em;
   }
 
@@ -226,5 +212,11 @@
 
   .error {
     color: var(--danger);
+  }
+
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 </style>

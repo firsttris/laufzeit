@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Play from "@lucide/svelte/icons/play";
+  import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import * as m from "#lib/paraglide/messages.js";
   import type { Compatibility, Game } from "#lib/types.ts";
   import { killGame, launchGame, type GameRunState } from "#lib/stores/games.ts";
@@ -91,11 +93,21 @@
   </div>
 
   <div class="row-actions">
+    {#if runState?.running}
+      <button type="button" class="kill-sm" onclick={() => killGame(game.id)}>{m.gameCard_kill()}</button>
+    {:else}
+      <button type="button" class="primary start-sm" onclick={() => launchGame(game.id)} disabled={runState?.initializing}>
+        {#if !runState?.initializing}
+          <Play size="0.9rem" fill="currentColor" aria-hidden="true" />
+        {/if}
+        {runState?.initializing ? m.gameCard_initializingShort() : m.gameCard_start()}
+      </button>
+    {/if}
     <GameActionsMenu
       {item}
       {inSteam}
       label={m.gameCard_moreOptions()}
-      triggerClass="icon-btn"
+      triggerClass="icon-btn ghost-icon"
       {onEdit}
       {onEditArtwork}
       {onExportToSteam}
@@ -103,29 +115,9 @@
       onShowNotes={game.notes ? onShowNotes : undefined}
     >
       {#snippet trigger()}
-        ⋮
+        <EllipsisVertical size="1.1rem" aria-hidden="true" />
       {/snippet}
     </GameActionsMenu>
-    <button type="button" class="icon-btn" onclick={onEditArtwork} aria-label={m.library_selectArtworkTitle()} title={m.library_selectArtworkTitle()}>🖼</button>
-    <button type="button" class="icon-btn" onclick={onEdit} aria-label={m.library_editGameTitle()} title={m.library_editGameTitle()}>✎</button>
-    <span class="divider"></span>
-    <button
-      type="button"
-      class="icon-btn danger"
-      onclick={() => (item.confirmingRemove = true)}
-      aria-label={m.gameCard_removeAriaLabel()}
-      title={m.gameCard_removeAriaLabel()}
-    >
-      ✕
-    </button>
-
-    {#if runState?.running}
-      <button type="button" class="kill-sm" onclick={() => killGame(game.id)}>{m.gameCard_kill()}</button>
-    {:else}
-      <button type="button" class="primary start-sm" onclick={() => launchGame(game.id)} disabled={runState?.initializing}>
-        {runState?.initializing ? m.gameCard_initializingShort() : m.gameCard_start()}
-      </button>
-    {/if}
   </div>
 </div>
 
@@ -135,16 +127,15 @@
   .row {
     display: flex;
     align-items: center;
-    gap: 1em;
+    gap: 1rem;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 0.6em 0.8em;
-    transition: border-color 0.15s ease;
+    border-radius: 10px;
+    padding: 0.55rem 0.9rem 0.55rem 0.7rem;
   }
 
   .row:hover {
-    border-color: var(--accent);
+    border-color: var(--border-strong);
   }
 
   .row.running {
@@ -180,15 +171,15 @@
     display: flex;
     align-items: center;
     gap: 0.4em;
-    min-width: 0;
+    min-width: 6rem;
   }
 
   .meta {
     flex: 1;
     min-width: 0;
     display: flex;
-    align-items: baseline;
-    gap: 0.7em;
+    align-items: center;
+    gap: 0.8rem;
   }
 
   .name {
@@ -199,17 +190,17 @@
   }
 
   .runner {
-    flex-shrink: 0;
-    font-size: 0.75em;
+    flex-shrink: 1000;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.84rem;
     color: var(--text-muted);
-    background: var(--surface-raised);
-    padding: 0.15em 0.6em;
-    border-radius: 999px;
   }
 
   .status {
     flex-shrink: 0;
-    width: 6.5em;
   }
 
   .status-badge {
@@ -228,8 +219,8 @@
   }
 
   .status-badge.init {
-    background: rgba(91, 140, 255, 0.18);
-    color: var(--accent);
+    background: var(--active);
+    color: var(--text-strong);
   }
 
   .status-badge.error {
@@ -265,18 +256,9 @@
     gap: 0.4em;
   }
 
-  .divider {
-    flex-shrink: 0;
-    width: 1px;
-    height: 1.4em;
-    background: var(--border);
-    margin: 0 0.1em;
-  }
-
   .start-sm,
   .kill-sm {
-    font-size: 0.85em;
-    padding: 0.5em 0.9em;
+    min-height: 2.1rem;
     white-space: nowrap;
   }
 
@@ -291,17 +273,26 @@
   }
 
   button.name {
+    display: block;
+    min-height: 0;
     padding: 0;
     border: none;
     background: none;
     border-radius: 4px;
     text-align: left;
     font: inherit;
-    color: inherit;
-    cursor: pointer;
+    font-weight: 550;
+    color: var(--text-strong);
   }
 
   button.name:hover {
-    color: var(--accent);
+    background: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .meta :global(.badges) {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
   }
 </style>

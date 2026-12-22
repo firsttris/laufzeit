@@ -67,13 +67,13 @@
   }
 </script>
 
-<div class="tabs" role="tablist">
+<div class="chips" role="tablist">
   {#each $runnerSources as source (source.id)}
     <button
       type="button"
       role="tab"
       aria-selected={source.id === selectedSource}
-      class="tab"
+      class="chip"
       class:active={source.id === selectedSource}
       onclick={() => selectSource(source.id)}
     >
@@ -130,27 +130,6 @@
 {/if}
 
 <style>
-  .tabs {
-    display: flex;
-    gap: 0.4em;
-    flex-wrap: wrap;
-    margin-bottom: 0.8em;
-  }
-
-  .tab {
-    padding: 0.4em 0.9em;
-    border-radius: 999px;
-    background: var(--surface-raised);
-    color: var(--text-muted);
-    font-size: 0.85em;
-    border: 1px solid transparent;
-  }
-
-  .tab.active {
-    background: var(--accent);
-    color: var(--accent-contrast, #fff);
-  }
-
   ul {
     list-style: none;
     margin: 0;
@@ -166,9 +145,9 @@
     display: flex;
     flex-direction: column;
     gap: 0.3em;
-    padding: 0.6em 0.8em;
-    background: var(--surface-raised);
-    border-radius: 8px;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
   }
 
   .row {
@@ -194,27 +173,15 @@
     color: var(--text-muted);
   }
 
-  .badge {
-    font-size: 0.8em;
-    color: var(--text-muted);
-    background: var(--bg);
-    padding: 0.3em 0.7em;
-    border-radius: 999px;
-    white-space: nowrap;
-  }
-
   .progress {
-    width: 100px;
-    height: 8px;
-    background: var(--bg);
-    border-radius: 999px;
-    overflow: hidden;
     flex-shrink: 0;
+    width: 110px;
   }
 
   .bar {
     height: 100%;
-    background: var(--accent);
+    border-radius: inherit;
+    background: var(--brand);
     transition: width 0.2s;
   }
 
@@ -226,5 +193,9 @@
     color: var(--danger);
     font-size: 0.85em;
     margin: 0;
+  }
+
+  .chips {
+    margin-bottom: 1rem;
   }
 </style>

@@ -15,7 +15,7 @@ Steam artwork. Everything an agent does on the command line also works with a fe
 [![CI](https://github.com/firsttris/laufzeit/actions/workflows/ci.yml/badge.svg)](https://github.com/firsttris/laufzeit/actions/workflows/ci.yml)
 [![Downloads](https://img.shields.io/github/downloads/firsttris/laufzeit/total?logo=github&label=downloads)](https://github.com/firsttris/laufzeit/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
-[![Docs](https://img.shields.io/badge/Docs-firsttris.github.io%2Flaufzeit-5b8cff?logo=zensical&logoColor=white)](https://firsttris.github.io/laufzeit/)
+[![Docs](https://img.shields.io/badge/Docs-firsttris.github.io%2Flaufzeit-ff7a2f?logo=zensical&logoColor=white)](https://firsttris.github.io/laufzeit/)
 ![Platform: Linux](https://img.shields.io/badge/Platform-Linux-1f2937?logo=linux&logoColor=white)
 
 [Why?](#why-laufzeit) •

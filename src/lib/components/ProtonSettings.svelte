@@ -58,7 +58,8 @@
     };
   });
 
-  guardUnsaved(() => draft !== null && !sameSettings({ options: draft, fsr4_model: fsr4Model }, $protonConfig));
+  const changed = $derived(draft !== null && !sameSettings({ options: draft, fsr4_model: fsr4Model }, $protonConfig));
+  guardUnsaved(() => changed);
 
   async function handleSave() {
     if (!draft) return;
@@ -76,7 +77,16 @@
   }
 </script>
 
-<SettingsPanel title={m.protonSettings_title()} hint={m.protonSettings_hint()} {saving} {saved} error={backendError(error)} onSave={handleSave}>
+<SettingsPanel
+  title={m.protonSettings_title()}
+  hint={m.protonSettings_hint()}
+  {changed}
+  {saving}
+  {saved}
+  error={backendError(error)}
+  onSave={handleSave}
+  onDiscard={() => (draft = null)}
+>
   {#if protonRunners.length === 0}
     <p class="hint">{m.protonSettings_noRunner()}</p>
   {:else}
@@ -110,7 +120,7 @@
 <style>
   .hint {
     color: var(--text-muted);
-    font-size: 0.85em;
+    font-size: 0.87rem;
   }
 
   .runner {

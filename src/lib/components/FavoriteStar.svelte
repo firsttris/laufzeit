@@ -3,6 +3,7 @@
   on the cover, shown on hover or focus unless the game is a favorite.
 -->
 <script lang="ts">
+  import Star from "@lucide/svelte/icons/star";
   import * as m from "#lib/paraglide/messages.js";
 
   let { favorite, onToggle, onImage = false }: { favorite: boolean; onToggle: () => void; onImage?: boolean } = $props();
@@ -21,53 +22,35 @@
     onToggle();
   }}
 >
-  <svg viewBox="0 0 20 20" aria-hidden="true">
-    <path
-      d="M10 2.8l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 8.1l5-.7L10 2.8z"
-      fill={favorite ? "currentColor" : "none"}
-      stroke="currentColor"
-      stroke-width="1.4"
-      stroke-linejoin="round"
-    />
-  </svg>
+  <Star size="1.1rem" fill={favorite ? "currentColor" : "none"} aria-hidden="true" />
 </button>
 
 <style>
   .star {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2em;
-    height: 2em;
+    width: 2.1rem;
+    min-height: 2.1rem;
     padding: 0;
-    border-radius: 8px;
     background: transparent;
-    border: 1px solid transparent;
+    border-color: transparent;
     color: var(--text-muted);
     flex-shrink: 0;
   }
 
-  .star svg {
-    width: 1.15em;
-    height: 1.15em;
-  }
-
   .star.on {
-    color: #f5c451;
+    color: var(--favorite);
   }
 
   .star:hover:not(:disabled) {
-    color: #f5c451;
-    border-color: var(--border);
+    color: var(--favorite);
+    border-color: transparent;
   }
 
   .star.on-image {
-    background: rgba(15, 16, 20, 0.7);
-    border-color: rgba(255, 255, 255, 0.18);
+    background: rgba(12, 12, 15, 0.72);
     color: #fff;
   }
 
   .star.on-image.on {
-    color: #f5c451;
+    color: var(--favorite);
   }
 </style>

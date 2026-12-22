@@ -1,29 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#7b6cff"/>
-      <stop offset="0.55" stop-color="#5b8cff"/>
-      <stop offset="1" stop-color="#2fb8e8"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b2b31"/>
+      <stop offset="1" stop-color="#0e0e11"/>
     </linearGradient>
-    <linearGradient id="play" x1="0" y1="0" x2="1" y2="1">
+    <radialGradient id="glow" cx="0.5" cy="1.02" r="0.75">
+      <stop offset="0" stop-color="#ff7a2f" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#ff7a2f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pad" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#e6ecff"/>
+      <stop offset="1" stop-color="#d9d9de"/>
     </linearGradient>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#10183a" flood-opacity="0.35"/>
-    </filter>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.05"/>
+    </linearGradient>
   </defs>
-  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#bg)"/>
-  <g filter="url(#shadow)" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round">
-    <!-- stopwatch crown and side button -->
-    <path d="M452 226h120" stroke-width="56"/>
-    <path d="M512 228v58" stroke-width="56"/>
-    <path d="M716 300l40-40" stroke-width="52"/>
-    <!-- dial: a ring that is three-quarters run -->
-    <circle cx="512" cy="566" r="262" stroke-width="58" stroke-opacity="0.35"/>
-    <path d="M512 304a262 262 0 1 1 -262 262" stroke-width="58"/>
+  <rect x="48" y="48" width="928" height="928" rx="216" fill="url(#bg)"/>
+  <rect x="48" y="48" width="928" height="928" rx="216" fill="url(#glow)"/>
+  <rect x="54" y="54" width="916" height="916" rx="210" fill="none" stroke="url(#edge)" stroke-width="12"/>
+  <!-- gamepad: its right-hand buttons are a play sign -->
+  <g transform="translate(0 -46)">
+    <path fill="url(#pad)" d="M512 332H664C772 332 836 392 858 494L894 662C914 756 872 806 806 806C754 806 722 778 696 734L676 700C658 670 634 656 600 656H424C390 656 366 670 348 700L328 734C302 778 270 806 218 806C152 806 110 756 130 662L166 494C188 392 252 332 360 332Z"/>
+    <path fill="none" stroke="#1a1a1e" stroke-width="62" stroke-linecap="round" d="M352 416v136M284 484h136"/>
+    <path fill="#ff6a1f" stroke="#ff6a1f" stroke-width="40" stroke-linejoin="round" d="M634 416v136l112-68z"/>
   </g>
-  <!-- play -->
-  <path filter="url(#shadow)" fill="url(#play)" stroke="url(#play)" stroke-width="40" stroke-linejoin="round"
-        d="M462 462 L462 670 L640 566 Z"/>
 </svg>
