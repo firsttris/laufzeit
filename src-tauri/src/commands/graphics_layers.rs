@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager, State};
 
 use crate::commands::github::read_token;
@@ -28,6 +29,23 @@ use crate::lock::LockExt;
 struct GitHubAsset {
     name: String,
     browser_download_url: String,
+    /// `sha256:<hex>`, computed by GitHub on upload; missing on releases
+    /// older than that.
+    digest: Option<String>,
+}
+
+/// Whether a download is what GitHub has; one without a digest can't be told.
+fn verify_digest(asset: &GitHubAsset, bytes: &[u8]) -> Result<(), String> {
+    let expected = asset
+        .digest
+        .as_deref()
+        .and_then(|d| d.strip_prefix("sha256:"));
+    match expected {
+        Some(expected) if !hex::encode(Sha256::digest(bytes)).eq_ignore_ascii_case(expected) => {
+            Err(format!("Checksum mismatch for {}", asset.name))
+        }
+        _ => Ok(()),
+    }
 }
 
 #[derive(Deserialize)]
@@ -79,7 +97,7 @@ async fn get(url: &str, token: Option<&str>) -> Result<reqwest::Response, String
         .map_err(|e| format!("Could not download {url}: {e}"))
 }
 
-fn cache_dir(app: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn cache_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app
         .path()
         .app_data_dir()
@@ -154,6 +172,7 @@ async fn install_layer(
         .bytes()
         .await
         .map_err(|e| format!("Could not download {}: {e}", asset.name))?;
+    verify_digest(&asset, &bytes)?;
 
     // Decompressing tens of MB and deleting the old copy is blocking work,
     // kept off the async runtime that a game launch waits on.

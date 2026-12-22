@@ -1,6 +1,6 @@
 use super::{
-    is_verb_name, looks_like_winetricks, parse_verb_catalogue, read_installed_verbs,
-    uses_umu_winetricks,
+    direct_winetricks_command, is_verb_name, looks_like_winetricks, parse_verb_catalogue,
+    read_installed_verbs, uses_umu_winetricks,
 };
 use crate::models::{Runner, RunnerKind};
 use crate::test_util::TestDir;
@@ -127,4 +127,38 @@ fn only_verb_shaped_names_are_passed_to_winetricks() {
     for verb in ["", "--self-update", "-q", "VCRUN", "a b", "x;rm", "../x"] {
         assert!(!is_verb_name(verb), "{verb}");
     }
+}
+
+#[test]
+fn a_32_bit_prefix_gets_the_32_bit_wine() {
+    let dir = temp_path("winetricks-win32");
+    let runner = Runner {
+        id: "wine".into(),
+        name: "wine".into(),
+        path: dir.join("runner"),
+        kind: RunnerKind::Wine,
+    };
+    fs::create_dir_all(runner.path.join("bin")).unwrap();
+    for name in ["wine", "wine64", "wineserver"] {
+        fs::write(runner.path.join("bin").join(name), "").unwrap();
+    }
+    let wine_of = |arch: &str| {
+        let prefix = dir.join(arch);
+        fs::create_dir_all(&prefix).unwrap();
+        fs::write(prefix.join("system.reg"), format!("#arch={arch}\n")).unwrap();
+        let path = prefix.to_str().unwrap();
+        let script = dir.join("winetricks");
+        let command = direct_winetricks_command(&script, &runner, &prefix, path, &[]).unwrap();
+        let env = command.as_std().get_envs();
+        let wine = env.filter(|(key, _)| *key == "WINE").find_map(|(_, v)| v);
+        wine.unwrap()
+            .to_str()
+            .unwrap()
+            .rsplit('/')
+            .next()
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(wine_of("win64"), "wine64");
+    assert_eq!(wine_of("win32"), "wine");
 }

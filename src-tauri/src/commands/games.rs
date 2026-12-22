@@ -1,7 +1,9 @@
 use crate::error::AppError;
-use std::collections::{HashMap, HashSet};
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::OsString;
 use std::fs;
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,6 +13,7 @@ use std::time::{Duration, Instant, SystemTime};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Listener, Manager, State};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+use tokio::sync::Notify;
 use uuid::Uuid;
 
 use crate::commands::github::read_token;
@@ -115,6 +118,18 @@ pub struct RunningGame {
     pub killed: Arc<AtomicBool>,
 }
 
+tokio::task_local! {
+    /// The game being launched, for everything its launch runs on the way:
+    /// `runner_command` marks those processes as the game's too (see
+    /// `GAME_ID_VAR`), so a launch cancelled halfway takes them along.
+    static LAUNCH: Uuid;
+}
+
+/// `GAME_ID_VAR`'s value while a launch is being prepared.
+pub(crate) fn launch_marker() -> Option<String> {
+    LAUNCH.try_with(Uuid::to_string).ok()
+}
+
 #[derive(Default)]
 pub struct RunningGames(pub Mutex<HashMap<Uuid, RunningGame>>);
 
@@ -153,7 +168,7 @@ pub struct WineSession {
 /// started via `--run` runs in a windowless Laufzeit of its own, and the
 /// open one must neither start it a second time nor delete its prefix.
 #[derive(Default)]
-pub struct LaunchingGames(Mutex<HashSet<Uuid>>);
+pub struct LaunchingGames(Mutex<HashMap<Uuid, Arc<Notify>>>);
 
 impl LaunchingGames {
     /// Marks `id` as launching, or `None` if it already is — in this
@@ -162,13 +177,15 @@ impl LaunchingGames {
         // The lock is released before a guard exists: dropping one locks
         // again (and must never happen for a refused claim, whose drop
         // would end the launch already in progress).
-        let inserted = self.0.locked().insert(id);
-        if !inserted {
-            return None;
-        }
+        let cancelled = Arc::new(Notify::new());
+        match self.0.locked().entry(id) {
+            Entry::Occupied(_) => return None,
+            Entry::Vacant(entry) => entry.insert(cancelled.clone()),
+        };
         let mut guard = LaunchGuard {
             launching: self,
             id,
+            cancelled,
             _lock_file: None,
         };
         // Refused by another process: dropping the guard takes `id` back
@@ -179,7 +196,14 @@ impl LaunchingGames {
 
     /// The games launching or running in this process.
     pub(crate) fn ids(&self) -> Vec<Uuid> {
-        self.0.locked().iter().copied().collect()
+        self.0.locked().keys().copied().collect()
+    }
+
+    /// Asks the launch of `id` to end before the game starts (see
+    /// `launch_game`); whether there is one.
+    fn cancel(&self, id: Uuid) -> bool {
+        let launch = self.0.locked().get(&id).cloned();
+        launch.inspect(|launch| launch.notify_one()).is_some()
     }
 }
 
@@ -187,6 +211,8 @@ impl LaunchingGames {
 pub(crate) struct LaunchGuard<'a> {
     launching: &'a LaunchingGames,
     id: Uuid,
+    /// Woken by `LaunchingGames::cancel`, also when that came first.
+    cancelled: Arc<Notify>,
     /// Held locked for as long as the guard lives; closing it unlocks it,
     /// and so does the process ending in any way.
     _lock_file: Option<fs::File>,
@@ -457,6 +483,98 @@ fn marked_processes(id: Uuid) -> Vec<u32> {
     marked_processes_in(Path::new("/proc"), id)
 }
 
+/// The user's own browser: a game that opens a page may be what starts it,
+/// which hands it the marker. It isn't part of the game, and stopping the
+/// game must not close it.
+fn is_browser(exe: &Path) -> bool {
+    const BROWSERS: &[&str] = &[
+        "brave",
+        "chrome",
+        "chromium",
+        "epiphany",
+        "falkon",
+        "firefox",
+        "floorp",
+        "konqueror",
+        "librewolf",
+        "msedge",
+        "opera",
+        "vivaldi",
+        "waterfox",
+        "zen",
+    ];
+    exe.file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.split(['-', '.', '_', ' ']).next())
+        .is_some_and(|name| BROWSERS.contains(&name))
+}
+
+/// Whether a command line is that of a Windows program of the game's own:
+/// not one of Wine's (services, explorer, ...), which stay around for a
+/// while or for as long as anything runs in the prefix, and not a crash
+/// reporter that outlives its game.
+fn is_games_program(cmdline: &[u8]) -> bool {
+    // As they appear when started without a path; with one, a program of the
+    // same name is the game's (`C:\Games\x\Start.exe`).
+    const WINE_PROGRAMS: &[&str] = &[
+        "cmd.exe",
+        "conhost.exe",
+        "explorer.exe",
+        "plugplay.exe",
+        "rpcss.exe",
+        "rundll32.exe",
+        "services.exe",
+        "start.exe",
+        "svchost.exe",
+        "tabtip.exe",
+        "winedevice.exe",
+        "winemenubuilder.exe",
+    ];
+    let program = cmdline
+        .split(|&b| b == 0)
+        .take(3)
+        .map(|arg| {
+            String::from_utf8_lossy(arg)
+                .to_lowercase()
+                .replace('\\', "/")
+        })
+        .find(|arg| arg.ends_with(".exe"));
+    program.is_some_and(|program| {
+        let name = program.rsplit('/').next().unwrap_or_default();
+        let wines_own = program.contains(":/windows/") || WINE_PROGRAMS.contains(&program.as_str());
+        let reporter = ["crashhandler", "crashreport", "crashpad", "crashsender"]
+            .iter()
+            .any(|word| name.replace(['_', '-'], "").contains(word));
+        !wines_own && !reporter
+    })
+}
+
+/// Waits until none of the game's own programs run any more: a launcher
+/// often starts the game and exits, which isn't the end of the session.
+/// Whether there were any. Proton games don't need this, umu-run waits for
+/// the whole session itself.
+async fn outlasting_programs_end(id: Uuid) -> bool {
+    let running = || {
+        marked_processes(id).into_iter().any(|pid| {
+            fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|line| is_games_program(&line))
+        })
+    };
+    let mut any = false;
+    let mut quiet = 0;
+    // Twice in a row, in case one program is just starting the next.
+    while quiet < 2 {
+        if running() {
+            (any, quiet) = (true, 0);
+        } else {
+            quiet += 1;
+        }
+        if quiet < 2 {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+    }
+    any
+}
+
 /// `marked_processes`, with `/proc` at `proc_dir`. Zombies don't count: a
 /// process that exited but wasn't reaped yet is gone for the game.
 fn marked_processes_in(proc_dir: &Path, id: Uuid) -> Vec<u32> {
@@ -476,7 +594,8 @@ fn marked_processes_in(proc_dir: &Path, id: Uuid) -> Vec<u32> {
             let zombie = stat
                 .rsplit_once(')')
                 .is_some_and(|(_, rest)| rest.trim_start().starts_with('Z'));
-            (marked && !zombie).then_some(pid)
+            let browser = fs::read_link(entry.path().join("exe")).is_ok_and(|exe| is_browser(&exe));
+            (marked && !zombie && !browser).then_some(pid)
         })
         .collect()
 }
@@ -740,11 +859,65 @@ pub fn list_active_games(
 }
 
 #[tauri::command]
-pub async fn kill_game(running: State<'_, RunningGames>, id: String) -> Result<(), AppError> {
+pub async fn kill_game(
+    running: State<'_, RunningGames>,
+    launching: State<'_, LaunchingGames>,
+    id: String,
+) -> Result<(), AppError> {
     let game_id = Uuid::parse_str(&id).map_err(|e| format!("Invalid game id: {e}"))?;
-    kill_running_game(&running, game_id)
+    end_game(&running, &launching, game_id)
         .await
         .map_err(AppError::from)
+}
+
+/// Ends a game, or its launch if it hasn't started yet.
+async fn end_game(
+    running: &RunningGames,
+    launching: &LaunchingGames,
+    id: Uuid,
+) -> Result<(), String> {
+    let started = running.0.locked().contains_key(&id);
+    if !started && launching.cancel(id) {
+        return Ok(());
+    }
+    kill_running_game(running, id).await
+}
+
+/// Ends every game this process launches or runs, and waits until each one's
+/// `launch_game` is through, with its play time recorded. Bounded, so a game
+/// that can't be ended doesn't keep Laufzeit from quitting.
+pub async fn end_all_games(app: &AppHandle) {
+    end_games(&app.state::<RunningGames>(), &app.state::<LaunchingGames>()).await;
+}
+
+async fn end_games(running: &RunningGames, launching: &LaunchingGames) {
+    let ends = launching
+        .ids()
+        .into_iter()
+        .map(|id| end_game(running, launching, id));
+    futures_util::future::join_all(ends).await;
+    // A cancelled launch takes up to two steps, SIGTERM and SIGKILL.
+    let deadline = Instant::now() + STOP_STEP * 3;
+    while !launching.ids().is_empty() && Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+/// Ends the games before this process does when it's asked to terminate:
+/// Steam's stop button for a game it runs through `--run`, or the end of the
+/// desktop session. They would otherwise go on with nothing left that knows
+/// them, and their play time would be lost.
+pub fn end_games_on_sigterm(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        use tokio::signal::unix::{signal, SignalKind};
+        let Ok(mut terminate) = signal(SignalKind::terminate()) else {
+            return;
+        };
+        terminate.recv().await;
+        end_all_games(&app).await;
+        app.exit(0);
+    });
 }
 
 /// Holds a `--launch <game-id>` argument found at startup, or forwarded by
@@ -1177,7 +1350,7 @@ fn sync_directx_overrides_from_cache(
 /// Whether a prefix was created as 32-bit only (`WINEARCH=win32`), as older
 /// prefixes imported from other tools sometimes are. Wine records that in
 /// the header of `system.reg`, e.g. `#arch=win32`.
-fn is_win32_prefix(prefix_path: &Path) -> bool {
+pub(crate) fn is_win32_prefix(prefix_path: &Path) -> bool {
     use std::io::Read;
     let mut header = String::new();
     fs::File::open(prefix_path.join("system.reg"))
@@ -1185,8 +1358,39 @@ fn is_win32_prefix(prefix_path: &Path) -> bool {
         .is_ok_and(|_| header.lines().any(|line| line.trim() == "#arch=win32"))
 }
 
-/// Installs wine-mono into `prefix_path` via `msiexec`, unless it's already
-/// there (`drive_c/windows/mono/`, where the installer places it). Wine
+/// Whether a prefix is to get wine-mono: not when it's there already
+/// (`drive_c/windows/mono/`, where the installer places it), unless the
+/// prefix was just updated for another Wine, which wants its own version; and
+/// not over Microsoft's .NET Framework, which winetricks put in its place
+/// (`dotnet11` to `dotnet481`). The .NET runtimes (`dotnet6` to `dotnet10`)
+/// don't replace it.
+fn wants_wine_mono(prefix_path: &Path, updated: bool) -> bool {
+    let native = fs::read_to_string(prefix_path.join("winetricks.log")).is_ok_and(|log| {
+        log.lines().any(|verb| {
+            verb.trim()
+                .strip_prefix("dotnet")
+                .and_then(|rest| rest.split(|c: char| !c.is_ascii_digit()).next())
+                .is_some_and(|version| version.len() > 1 && version != "10")
+        })
+    });
+    !native && (updated || !prefix_path.join("drive_c/windows/mono").is_dir())
+}
+
+/// Whether Wine would update the prefix by itself on its next start, since
+/// it was last set up by another Wine: it compares the time it noted in the
+/// prefix with that of its `wine.inf`. Doing it up front keeps its dialogs
+/// about wine-mono and wine-gecko away (`WINEBOOT_DLL_OVERRIDES`).
+fn outdated_for(prefix_path: &Path, runner_path: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(inf) = fs::metadata(runner_path.join("share/wine/wine.inf")) else {
+        return false;
+    };
+    let noted = fs::read_to_string(prefix_path.join(".update-timestamp")).unwrap_or_default();
+    let noted = noted.trim();
+    noted != "disable" && noted != inf.mtime().to_string()
+}
+
+/// Installs wine-mono into `prefix_path` via `msiexec`. Wine
 /// looks for it there whenever an app tries to host a .NET assembly, and,
 /// finding it missing, shows its own "Wine Mono Installation" dialog asking
 /// to download and install it — which would otherwise pop up unprompted on
@@ -1200,10 +1404,6 @@ async fn install_wine_mono(
     prefix_path: &Path,
     log_path: &Path,
 ) -> Result<(), String> {
-    if prefix_path.join("drive_c/windows/mono").is_dir() {
-        return Ok(());
-    }
-
     let msi_path = ensure_wine_mono_msi(app, runner_path).await?;
     let prefix_str = prefix_path
         .to_str()
@@ -1358,6 +1558,8 @@ pub(crate) async fn prepare_prefix(
         .ok_or_else(|| format!("Prefix path is not valid UTF-8: {}", prefix_path.display()))?;
     let mut env = vec![("WINEPREFIX".to_string(), prefix_path_str.to_string())];
     let mut dll_overrides = vec!["winemenubuilder.exe=".to_string()];
+    let setup = prefix_setup_lock(prefix_path);
+    let _setup = setup.lock().await;
 
     let binary = match runner.kind {
         RunnerKind::Proton => {
@@ -1416,22 +1618,13 @@ async fn prepare_proton(
     on_initializing: &(dyn Fn() + Sync),
     env: &mut Vec<(String, String)>,
 ) -> Result<PathBuf, String> {
+    other_setup_ends(prefix_path).await;
     let prefix_path_str = prefix_path.to_string_lossy();
-    let is_set_up = || prefix_path.join("drive_c").is_dir() && runtime_present(&runner.path);
+    let is_set_up = || prefix_is_set_up(prefix_path) && runtime_present(&runner.path);
     if !is_set_up() {
         on_initializing();
-        let (out, err) = log_stdio(log_path)?;
-        // Exit status deliberately not checked: after setting everything up,
-        // GE-Proton still tries to launch the empty exe `createprefix` hands
-        // it and exits 1 on "file not found", even on complete success.
-        umu_command(app, token, &runner.path, &prefix_path_str)
-            .await?
-            .arg("createprefix")
-            .stdout(out)
-            .stderr(err)
-            .status()
-            .await
-            .map_err(|e| format!("Could not initialize prefix: {e}"))?;
+        let umu = umu_command(app, token, &runner.path, &prefix_path_str).await?;
+        create_proton_prefix(umu, prefix_path, log_path).await?;
         if !is_set_up() {
             return Err("Prefix initialization failed".to_string());
         }
@@ -1441,6 +1634,90 @@ async fn prepare_proton(
     ensure_umu(app, token).await
 }
 
+/// Has umu create a prefix, also one that Wine was cut off setting up.
+async fn create_proton_prefix(
+    mut umu: tokio::process::Command,
+    prefix_path: &Path,
+    log_path: &Path,
+) -> Result<(), String> {
+    discard_half_setup(prefix_path)?;
+    let (out, err) = log_stdio(log_path)?;
+    // Exit status deliberately not checked: after setting everything up,
+    // GE-Proton still tries to launch the empty exe `createprefix` hands
+    // it and exits 1 on "file not found", even on complete success.
+    umu.arg("createprefix")
+        .stdout(out)
+        .stderr(err)
+        .status()
+        .await
+        .map_err(|e| format!("Could not initialize prefix: {e}"))?;
+    let _ = fs::remove_file(prefix_path.join(SETUP_MARKER));
+    Ok(())
+}
+
+/// In a prefix while Laufzeit has Wine set it up; still there afterwards
+/// only if that was cut off. Holds `SETUP_IS_UPDATE` for a prefix that was
+/// complete before.
+const SETUP_MARKER: &str = ".laufzeit-setup";
+const SETUP_IS_UPDATE: &str = "update";
+
+/// Whether a prefix was set up completely, not just begun: a cancelled or
+/// crashed setup leaves a `drive_c`, with or without a registry.
+fn prefix_is_set_up(prefix_path: &Path) -> bool {
+    prefix_path.join("drive_c").is_dir()
+        && prefix_path.join("system.reg").is_file()
+        && !prefix_path.join(SETUP_MARKER).exists()
+}
+
+/// Whether an update of a complete prefix was cut off.
+fn update_was_cut_off(prefix_path: &Path) -> bool {
+    fs::read_to_string(prefix_path.join(SETUP_MARKER)).is_ok_and(|kind| kind == SETUP_IS_UPDATE)
+}
+
+/// Waits for another Laufzeit (one of Steam's, see `launch_game_headless`)
+/// that is setting the prefix up: it holds the marker locked, and ending in
+/// any way unlocks it.
+async fn other_setup_ends(prefix_path: &Path) {
+    let marker = prefix_path.join(SETUP_MARKER);
+    while fs::File::open(&marker)
+        .is_ok_and(|file| matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock)))
+    {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+}
+
+/// Removes what makes Wine take a half set up prefix for a complete one: it
+/// notes the time of its `wine.inf` before it sets anything up, and saves the
+/// registry when it's ended on the way. With those, `wineboot` does nothing,
+/// or fails for want of `kernel32.dll`. The registry of a prefix that was
+/// complete before is the user's and stays.
+fn discard_half_setup(prefix_path: &Path) -> Result<(), String> {
+    // Without the marker, the registry may just not be saved yet: Wine does
+    // that every 30 seconds, and a game may already run in there.
+    if !prefix_path.join(SETUP_MARKER).exists() || update_was_cut_off(prefix_path) {
+        return Ok(());
+    }
+    let files = [".update-timestamp", "system.reg", "user.reg", "userdef.reg"];
+    for path in files.map(|name| prefix_path.join(name)) {
+        match fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(format!("Could not remove {}: {e}", path.display()));
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Held while a prefix is being set up, one lock for each: two games sharing
+/// a new prefix, or a game and winetricks, would otherwise both do it.
+fn prefix_setup_lock(prefix_path: &Path) -> Arc<tokio::sync::Mutex<()>> {
+    static LOCKS: Mutex<BTreeMap<PathBuf, Arc<tokio::sync::Mutex<()>>>> =
+        Mutex::new(BTreeMap::new());
+    let mut locks = LOCKS.locked();
+    locks.entry(prefix_path.to_path_buf()).or_default().clone()
+}
+
 /// `WINEDLLOVERRIDES` for a fresh prefix's wineboot. Without `mscoree` and
 /// `mshtml`, wineboot looks for wine-mono and wine-gecko, and a plain Wine
 /// build (e.g. Kron4ek) ships neither, so Wine would ask to download each in
@@ -1448,6 +1725,60 @@ async fn prepare_proton(
 /// Gecko is left out, as Lutris does by default. `winemenubuilder.exe` stays
 /// off here too, as in `run_game`.
 const WINEBOOT_DLL_OVERRIDES: &str = "mscoree,mshtml=;winemenubuilder.exe=";
+
+/// Has Wine set up a prefix that isn't yet, or update one of another Wine.
+/// Whether it was an update.
+async fn set_up_wine_prefix(
+    wine: &Path,
+    runner_path: &Path,
+    prefix_path: &Path,
+    log_path: &Path,
+    on_initializing: &(dyn Fn() + Sync),
+) -> Result<bool, String> {
+    other_setup_ends(prefix_path).await;
+    let prefix_path_str = prefix_path.to_string_lossy();
+
+    // A prefix is created without ever running wineboot (see `add_prefix`),
+    // so an empty or half set up one is initialized here on first use.
+    let fresh = !prefix_is_set_up(prefix_path) && !update_was_cut_off(prefix_path);
+    let outdated =
+        !fresh && (update_was_cut_off(prefix_path) || outdated_for(prefix_path, runner_path));
+    // Must run before wineboot's first initialization of this prefix (see
+    // `steer_profile_to_steamuser`), but is otherwise idempotent, so it's
+    // simplest to just always ensure it — cheap, and self-healing if
+    // something ever removed the symlink.
+    steer_profile_to_steamuser(prefix_path)?;
+    if fresh || outdated {
+        on_initializing();
+        let marker = prefix_path.join(SETUP_MARKER);
+        discard_half_setup(prefix_path)?;
+        let kind = if outdated { SETUP_IS_UPDATE } else { "" };
+        let locked = fs::File::create(&marker)
+            .and_then(|mut file| {
+                std::io::Write::write_all(&mut file, kind.as_bytes()).map(|()| file)
+            })
+            .map_err(|e| format!("Could not write {}: {e}", marker.display()))?;
+        let _ = locked.try_lock();
+        let (out, err) = log_stdio(log_path)?;
+        let env = [
+            ("WINEPREFIX", prefix_path_str.as_ref()),
+            ("WINEDLLOVERRIDES", WINEBOOT_DLL_OVERRIDES),
+        ];
+        let status = runner_command(wine, env)
+            .arg("wineboot")
+            .args(outdated.then_some("-u"))
+            .stdout(out)
+            .stderr(err)
+            .status()
+            .await
+            .map_err(|e| format!("Could not initialize prefix: {e}"))?;
+        if !status.success() && fresh {
+            return Err(format!("Prefix initialization failed with status {status}"));
+        }
+        let _ = fs::remove_file(&marker);
+    }
+    Ok(outdated)
+}
 
 /// Readies a Wine runner's launch and returns its `wine` binary, which the
 /// game is launched with directly. Unlike Proton, a plain Wine build does
@@ -1464,39 +1795,15 @@ async fn prepare_wine(
     on_initializing: &(dyn Fn() + Sync),
     dll_overrides: &mut Vec<String>,
 ) -> Result<PathBuf, String> {
-    let wine = wine_binary(&runner.path)?;
-    let prefix_path_str = prefix_path.to_string_lossy();
-
-    // A prefix is created without ever running wineboot (see `add_prefix`),
-    // so an empty one — no `drive_c` yet — is initialized here on first use.
-    // Checked before `steer_profile_to_steamuser`, which creates
-    // `drive_c/users/steamuser` and so `drive_c` itself.
-    let fresh = !prefix_path.join("drive_c").is_dir();
-    // Must run before wineboot's first initialization of this prefix (see
-    // `steer_profile_to_steamuser`), but is otherwise idempotent, so it's
-    // simplest to just always ensure it — cheap, and self-healing if
-    // something ever removed the symlink.
-    steer_profile_to_steamuser(prefix_path)?;
-    if fresh {
-        on_initializing();
-        let (out, err) = log_stdio(log_path)?;
-        let env = [
-            ("WINEPREFIX", prefix_path_str.as_ref()),
-            ("WINEDLLOVERRIDES", WINEBOOT_DLL_OVERRIDES),
-        ];
-        let status = runner_command(&wine, env)
-            .arg("wineboot")
-            .stdout(out)
-            .stderr(err)
-            .status()
-            .await
-            .map_err(|e| format!("Could not initialize prefix: {e}"))?;
-        if !status.success() {
-            return Err(format!("Prefix initialization failed with status {status}"));
+    let wine = wine_binary(&runner.path, is_win32_prefix(prefix_path))?;
+    let updated =
+        set_up_wine_prefix(&wine, &runner.path, prefix_path, log_path, on_initializing).await?;
+    if wants_wine_mono(prefix_path, updated) {
+        // Only .NET programs need it, so most games run without.
+        if let Err(e) = install_wine_mono(app, &wine, &runner.path, prefix_path, log_path).await {
+            append_log_note(log_path, &format!("[laufzeit] No wine-mono: {e}\n"));
         }
     }
-
-    install_wine_mono(app, &wine, &runner.path, prefix_path, log_path).await?;
     let cache = ensure_directx_layer_cache(app, token).await?;
     dll_overrides.push(sync_directx_overrides_from_cache(&cache, prefix_path)?);
 
@@ -1512,6 +1819,32 @@ async fn prepare_wine(
     }
 
     Ok(wine)
+}
+
+/// Runs a launch to its end, or until it's cancelled: `None` then.
+async fn run_unless_cancelled<T>(
+    running: &RunningGames,
+    guard: &LaunchGuard<'_>,
+    launch: impl Future<Output = T>,
+) -> Option<T> {
+    let launch = LAUNCH.scope(guard.id, launch);
+    tokio::pin!(launch);
+    tokio::select! {
+        result = &mut launch => return Some(result),
+        () = guard.cancelled.notified() => {}
+    }
+    // It may have started in the very moment it was cancelled.
+    if running.0.locked().contains_key(&guard.id) {
+        let _ = kill_running_game(running, guard.id).await;
+        return Some(launch.await);
+    }
+    // What the launch had running: setting up the prefix, an installer. It
+    // still holds the prefix meanwhile, so that whatever waits for that
+    // doesn't begin next to it.
+    if !signal_marked_processes(guard.id, libc::SIGTERM).await {
+        signal_marked_processes(guard.id, libc::SIGKILL).await;
+    }
+    None
 }
 
 /// Launches a game's exe under its configured runner and prefix. stdout/stderr
@@ -1530,7 +1863,7 @@ pub async fn launch_game(
     let game_id = Uuid::parse_str(&id).map_err(|e| format!("Invalid game id: {e}"))?;
     // Refused without a `game-launch-error`: that would mark the launch
     // already in progress as failed.
-    let Some(_guard) = launching.claim(game_id) else {
+    let Some(guard) = launching.claim(game_id) else {
         return Err(AppError::GameAlreadyRunning);
     };
 
@@ -1540,7 +1873,18 @@ pub async fn launch_game(
     // ones while still preparing, after `game-initializing` already went out
     // (e.g. a failed umu or Steam Runtime download) — so the frontend never
     // gets stuck showing a launch as still in progress.
-    let result = run_game(&app, &state, &running, &id, &log_path).await;
+    let launch = run_game(&app, &state, &running, &id, &log_path);
+    let Some(result) = run_unless_cancelled(&running, &guard, launch).await else {
+        append_log_note(&log_path, "[laufzeit] Launch cancelled\n");
+        let _ = app.emit(
+            "game-exited",
+            GameExitedPayload {
+                id: &id,
+                exit_code: None,
+            },
+        );
+        return Ok(());
+    };
     if let Err(message) = &result {
         let _ = app.emit(
             "game-launch-error",
@@ -1561,6 +1905,7 @@ pub async fn launch_game(
 /// becomes a dialog. A game that ran and then exited with an error only
 /// sets the exit code; its log has the details.
 pub fn launch_game_headless(app: &AppHandle, id: String) {
+    end_games_on_sigterm(app);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let started = Arc::new(AtomicBool::new(false));
@@ -1593,6 +1938,9 @@ pub fn launch_game_headless(app: &AppHandle, id: String) {
         app.exit(code);
     });
 }
+
+/// How often a running game's play time is recorded.
+const PLAYTIME_STEP: Duration = Duration::from_secs(5 * 60);
 
 async fn run_game(
     app: &AppHandle,
@@ -1984,8 +2332,34 @@ async fn run_game(
         None
     };
 
-    let started_at = Instant::now();
-    let wait_result = child.wait().await;
+    // Recorded along the way, so a crash or a power cut costs minutes, not
+    // the evening.
+    let recorded_until = Mutex::new(Instant::now());
+    let record_played = || {
+        let (app, key) = (app.clone(), game_key(&game));
+        let played = {
+            let mut until = recorded_until.locked();
+            // Whole seconds are what's kept; the rest counts next time.
+            let played = Duration::from_secs(until.elapsed().as_secs());
+            *until += played;
+            played
+        };
+        tokio::task::spawn_blocking(move || record_play_session(&app, &key, played))
+    };
+    let session = async {
+        let status = child.wait().await;
+        let outlasted = runner.kind == RunnerKind::Wine && outlasting_programs_end(game_id).await;
+        (status, outlasted)
+    };
+    tokio::pin!(session);
+    let (wait_result, outlasted) = loop {
+        tokio::select! {
+            ended = &mut session => break ended,
+            () = tokio::time::sleep(PLAYTIME_STEP) => {
+                let _ = record_played().await;
+            }
+        }
+    };
     if let Some(inhibition) = screen_inhibition {
         let _ = tokio::task::spawn_blocking(move || drop(inhibition)).await;
     }
@@ -1998,10 +2372,7 @@ async fn run_game(
     }
     running.0.locked().remove(&game_id);
     rebuild_tray_menu(app);
-    let (session_app, key) = (app.clone(), game_key(&game));
-    let played = started_at.elapsed();
-    let _ =
-        tokio::task::spawn_blocking(move || record_play_session(&session_app, &key, played)).await;
+    let _ = record_played().await;
 
     let status = wait_result.map_err(|e| format!("Game process failed: {e}"))?;
 
@@ -2013,7 +2384,8 @@ async fn run_game(
         },
     );
 
-    if !status.success() && !killed.load(Ordering::SeqCst) {
+    // What a launcher that left the game running exited with says nothing.
+    if !status.success() && !outlasted && !killed.load(Ordering::SeqCst) {
         return Err(format!("Game exited with status {status}").into());
     }
 

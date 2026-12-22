@@ -77,7 +77,8 @@ export function initGameEvents(): void {
     }),
 
     listen<GameExitedPayload>("game-exited", (event) => {
-      patchRunState(event.payload.id, { running: false });
+      // Also when it was cancelled before it ran.
+      patchRunState(event.payload.id, { initializing: false, running: false });
     }),
 
     listen<GameLaunchErrorPayload>("game-launch-error", (event) => {
@@ -104,6 +105,8 @@ export function initGameEvents(): void {
     .catch(() => {});
 }
 
+const launchedAt = new Map<string, number>();
+
 // Shows the game as starting right away: preparing a launch (downloading
 // umu, DXVK or wine-mono) can take a while before the backend sends any
 // event, and the start button must not allow a second launch meanwhile.
@@ -111,6 +114,7 @@ export async function launchGame(id: string): Promise<void> {
   const current = get(gameRunState)[id];
   if (current?.running || current?.initializing) return;
   patchRunState(id, { initializing: true, error: undefined });
+  launchedAt.set(id, Date.now());
   try {
     await invoke("launch_game", { id });
   } catch (e) {
@@ -122,7 +126,14 @@ export async function launchGame(id: string): Promise<void> {
   }
 }
 
-// Kills the game's whole session (for a Proton game, its umu container;
+// Cancels a launch that's still being prepared. Not right after the click:
+// the start button turns into this one, and a double click is meant to start.
+export async function cancelLaunch(id: string): Promise<void> {
+  if (Date.now() - (launchedAt.get(id) ?? 0) < 700) return;
+  await killGame(id);
+}
+
+// Cancels a launch that's still being prepared, or kills the game's whole session (for a Proton game, its umu container;
 // for a Wine game, its wine session), e.g. when a game has hung. The actual "not running
 // anymore" state update arrives via the game-exited event once the process
 // is reaped, not from this call directly.

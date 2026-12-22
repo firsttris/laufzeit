@@ -33,10 +33,10 @@ use commands::compatibility::get_compatibility;
 use commands::flatpak_extensions::missing_flatpak_extensions;
 use commands::game_info::get_game_info;
 use commands::games::{
-    add_game, create_desktop_shortcut, create_menu_shortcut, ensure_install_desktop_entry,
-    kill_game, launch_game, launch_game_headless, list_active_games, list_games, remove_game,
-    run_installer, take_pending_install, take_pending_launch, update_game, LaunchingGames,
-    PendingInstall, PendingLaunch, RunningGames,
+    add_game, create_desktop_shortcut, create_menu_shortcut, end_games_on_sigterm,
+    ensure_install_desktop_entry, kill_game, launch_game, launch_game_headless, list_active_games,
+    list_games, remove_game, run_installer, take_pending_install, take_pending_launch, update_game,
+    LaunchingGames, PendingInstall, PendingLaunch, RunningGames,
 };
 use commands::github::{get_github_config, save_github_config};
 use commands::graphics::{get_graphics_config, mako_available, save_graphics_config};
@@ -56,7 +56,9 @@ use commands::performance::{
 };
 use commands::prefixes::{add_prefix, delete_prefix, list_prefixes, prefix_states};
 use commands::proton_options::{get_proton_config, list_proton_options, save_proton_config};
-use commands::runner_downloads::{download_runner, list_runner_releases, list_runner_sources};
+use commands::runner_downloads::{
+    download_runner, list_runner_releases, list_runner_sources, remove_leftovers,
+};
 use commands::runners::{delete_runner, list_runners};
 use commands::steam::{export_to_steam, list_steam_games, remove_from_steam};
 use commands::steamgriddb::{
@@ -328,6 +330,7 @@ pub fn run() {
                 WebviewWindowBuilder::from_config(app.handle(), &window)?.build()?;
             }
             watch_config_file(app.handle());
+            end_games_on_sigterm(app.handle());
             // Best-effort and off the startup path: once a day, so a change
             // (the user's, an agent's) can always be undone.
             let backup_app = app.handle().clone();
@@ -348,7 +351,15 @@ pub fn run() {
             tauri::async_runtime::spawn_blocking(move || {
                 let _ = ensure_install_desktop_entry(&handle);
                 // Shortcuts made by Prefixr, the name Laufzeit had before.
-                let games = handle.state::<config::ConfigState>().locked().games.clone();
+                let (games, runners_dir) = {
+                    let config = handle.state::<config::ConfigState>();
+                    let config = config.locked();
+                    (config.games.clone(), config.runners_dir.clone())
+                };
+                remove_leftovers(&runners_dir);
+                if let Ok(dir) = commands::graphics_layers::cache_dir(&handle) {
+                    remove_leftovers(&dir);
+                }
                 commands::games::relink_legacy_shortcuts(&handle, &games);
                 commands::steam::relink_legacy_shortcuts(&games);
             });

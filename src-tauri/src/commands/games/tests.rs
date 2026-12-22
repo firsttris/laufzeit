@@ -821,3 +821,355 @@ fn the_frame_limit_keeps_the_sessions_dxvk_config() {
         &pair("DXVK_CONFIG", "dxvk.maxFrameRate = 58")
     );
 }
+
+#[test]
+fn a_browser_the_game_opened_is_not_part_of_it() {
+    let proc_dir = temp_path("marked-browser");
+    let id = Uuid::new_v4();
+    let marker = format!("{GAME_ID_VAR}={id}");
+    for (pid, exe) in [
+        (10, "/opt/wine/bin/wine64-preloader"),
+        (11, "/usr/lib/firefox/firefox"),
+        (12, "/opt/google/chrome/chrome"),
+        (13, "/usr/lib/chromium/chrome_crashpad_handler"),
+        (14, "/usr/bin/zenity"),
+    ] {
+        fake_process(&proc_dir, pid, &[&marker], 'S');
+        std::os::unix::fs::symlink(exe, proc_dir.join(pid.to_string()).join("exe")).unwrap();
+    }
+    let mut pids = marked_processes_in(&proc_dir, id);
+    pids.sort();
+    fs::remove_dir_all(&proc_dir).unwrap();
+    assert_eq!(pids, [10, 14]);
+}
+
+#[test]
+fn tells_a_games_programs_from_wines_own() {
+    for line in [
+        "C:\\Games\\Fallout 4\\Fallout4.exe\0-windowed\0",
+        "Z:\\home\\u\\Games\\x\\Game.EXE\0",
+        "/opt/wine/bin/wine\0/home/u/Games/game.exe\0",
+        "game.exe\0",
+        // Named like one of Wine's, but in the game's own folder.
+        "C:\\Games\\x\\Start.exe\0",
+    ] {
+        assert!(is_games_program(line.as_bytes()), "{line:?}");
+    }
+    for line in [
+        "C:\\windows\\system32\\services.exe\0",
+        "C:\\windows\\system32\\explorer.exe\0/desktop\0",
+        "explorer.exe\0",
+        "/opt/wine/bin/wineserver\0",
+        "C:\\Games\\x\\UnityCrashHandler64.exe\0--attach\0",
+        "C:\\Games\\x\\crashpad_handler.exe\0",
+        "start.exe\0/unix\0/home/u/Games/game.exe\0",
+        "/usr/bin/firefox\0https://example.com\0",
+        "",
+    ] {
+        assert!(!is_games_program(line.as_bytes()), "{line:?}");
+    }
+}
+
+#[test]
+fn a_launch_can_be_cancelled_before_anyone_waits() {
+    tauri::async_runtime::block_on(async {
+        let launching = LaunchingGames::default();
+        let id = Uuid::new_v4();
+        assert!(!launching.cancel(id));
+        let guard = launching.claim(id).unwrap();
+        assert!(launching.cancel(id));
+        tokio::time::timeout(Duration::from_secs(1), guard.cancelled.notified())
+            .await
+            .unwrap();
+    });
+}
+
+#[test]
+fn what_a_launch_runs_is_marked_as_the_games() {
+    tauri::async_runtime::block_on(async {
+        let id = Uuid::new_v4();
+        let print = || async {
+            let mut command = runner_command(Path::new("sh"), [("OTHER", "1")]);
+            command.args(["-c", &format!("echo \"${GAME_ID_VAR}/$OTHER\"")]);
+            String::from_utf8(command.output().await.unwrap().stdout).unwrap()
+        };
+        assert_eq!(LAUNCH.scope(id, print()).await, format!("{id}/1\n"));
+        assert_eq!(print().await, "/1\n");
+    });
+}
+
+#[test]
+fn a_prefix_without_a_registry_is_only_half_set_up() {
+    let prefix = temp_path("half-prefix");
+    fs::create_dir_all(prefix.join("drive_c/windows")).unwrap();
+    assert!(!prefix_is_set_up(&prefix));
+    fs::write(prefix.join("system.reg"), "WINE REGISTRY Version 2\n").unwrap();
+    assert!(prefix_is_set_up(&prefix));
+    fs::write(prefix.join(SETUP_MARKER), "").unwrap();
+    assert!(!prefix_is_set_up(&prefix));
+    fs::remove_dir_all(&prefix).unwrap();
+}
+
+#[test]
+fn a_prefix_of_another_wine_is_outdated() {
+    use std::os::unix::fs::MetadataExt;
+    let root = temp_path("outdated-prefix");
+    let (prefix, runner) = (root.join("prefix"), root.join("runner"));
+    fs::create_dir_all(&prefix).unwrap();
+    fs::create_dir_all(runner.join("share/wine")).unwrap();
+    // A runner without the file: nothing to compare with.
+    assert!(!outdated_for(&prefix, &runner));
+    let inf = runner.join("share/wine/wine.inf");
+    fs::write(&inf, "").unwrap();
+    assert!(outdated_for(&prefix, &runner));
+    let stamp = prefix.join(".update-timestamp");
+    let mtime = fs::metadata(&inf).unwrap().mtime();
+    fs::write(&stamp, format!("{mtime}\n")).unwrap();
+    assert!(!outdated_for(&prefix, &runner));
+    fs::write(&stamp, (mtime - 1).to_string()).unwrap();
+    assert!(outdated_for(&prefix, &runner));
+    fs::write(&stamp, "disable\n").unwrap();
+    assert!(!outdated_for(&prefix, &runner));
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn wine_mono_stays_out_of_a_prefix_with_microsofts_dotnet() {
+    let prefix = temp_path("mono-prefix");
+    fs::create_dir_all(&prefix).unwrap();
+    let log = prefix.join("winetricks.log");
+    assert!(wants_wine_mono(&prefix, false));
+    // .NET (Core) doesn't replace the Framework, which is what Mono is for.
+    fs::write(
+        &log,
+        "dotnetcoredesktop3\ndotnet8\ndotnet10\ndotnetdesktop9\n",
+    )
+    .unwrap();
+    assert!(wants_wine_mono(&prefix, false));
+    fs::create_dir_all(prefix.join("drive_c/windows/mono")).unwrap();
+    assert!(!wants_wine_mono(&prefix, false));
+    assert!(wants_wine_mono(&prefix, true));
+    fs::write(&log, "corefonts\ndotnet48\n").unwrap();
+    assert!(!wants_wine_mono(&prefix, true));
+    fs::remove_dir_all(&prefix).unwrap();
+}
+
+#[test]
+fn a_prefix_is_set_up_by_one_at_a_time() {
+    tauri::async_runtime::block_on(async {
+        let lock = prefix_setup_lock(Path::new("/p/one"));
+        let _held = lock.lock().await;
+        assert!(prefix_setup_lock(Path::new("/p/one")).try_lock().is_err());
+        assert!(prefix_setup_lock(Path::new("/p/two")).try_lock().is_ok());
+    });
+}
+
+/// A runner whose `wine` treats a prefix like the real one (seen with Wine
+/// 10.0): it notes `wine.inf`'s time before it sets anything up and does
+/// nothing once that's there, unless forced with `-u`; and a prefix with a
+/// registry but without its DLLs doesn't start at all.
+fn fake_wine(root: &Path) -> (PathBuf, PathBuf) {
+    use std::os::unix::fs::MetadataExt;
+    let runner = root.join("runner");
+    fs::create_dir_all(runner.join("share/wine")).unwrap();
+    let inf = runner.join("share/wine/wine.inf");
+    fs::write(&inf, "").unwrap();
+    let mtime = fs::metadata(&inf).unwrap().mtime();
+    let wine = runner.join("wine");
+    let script = format!(
+        r#"#!/bin/sh
+cd "$WINEPREFIX" || exit 1
+dll=drive_c/windows/system32/kernel32.dll
+[ -e system.reg ] && [ ! -e $dll ] && exit 53
+if [ "$2" = -u ] || [ "$(cat .update-timestamp)" != {mtime} ]; then
+    echo {mtime} > .update-timestamp
+    mkdir -p drive_c/windows/system32 drive_c/windows/syswow64
+    echo >> setups
+    touch $dll drive_c/windows/syswow64/kernel32.dll
+fi
+echo "set up" >> system.reg
+"#
+    );
+    fs::write(&wine, script).unwrap();
+    set_executable(&wine);
+    (runner, wine)
+}
+
+fn set_up(root: &Path, runner: &Path, wine: &Path) -> Result<bool, String> {
+    let log = root.join("log.txt");
+    fs::write(&log, "").unwrap();
+    let prefix = root.join("prefix");
+    tauri::async_runtime::block_on(set_up_wine_prefix(wine, runner, &prefix, &log, &|| {}))
+}
+
+#[test]
+fn a_setup_that_was_cut_off_is_begun_anew() {
+    use std::os::unix::fs::MetadataExt;
+    // As a cancelled wineboot leaves the prefix: before and after the first
+    // DLLs, with the registry its wineserver saved on the way out.
+    for dll in [false, true] {
+        let root = temp_path("cut-off-setup");
+        let (runner, wine) = fake_wine(&root);
+        let prefix = root.join("prefix");
+        let system32 = prefix.join("drive_c/windows/system32");
+        fs::create_dir_all(&system32).unwrap();
+        if dll {
+            fs::write(system32.join("kernel32.dll"), "").unwrap();
+        }
+        let mtime = fs::metadata(runner.join("share/wine/wine.inf")).unwrap();
+        let stamp = format!("{}\n", mtime.mtime());
+        fs::write(prefix.join(".update-timestamp"), stamp).unwrap();
+        fs::write(prefix.join("system.reg"), "half\n").unwrap();
+        fs::write(prefix.join(SETUP_MARKER), "").unwrap();
+
+        assert_eq!(set_up(&root, &runner, &wine), Ok(false));
+        assert!(prefix
+            .join("drive_c/windows/syswow64/kernel32.dll")
+            .exists());
+        let registry = fs::read_to_string(prefix.join("system.reg")).unwrap();
+        assert_eq!(registry, "set up\n");
+        assert!(prefix_is_set_up(&prefix));
+    }
+}
+
+#[test]
+fn an_update_that_was_cut_off_is_done_again_and_keeps_the_registry() {
+    let root = temp_path("cut-off-update");
+    let (runner, wine) = fake_wine(&root);
+    let prefix = root.join("prefix");
+    fs::create_dir_all(&prefix).unwrap();
+    assert_eq!(set_up(&root, &runner, &wine), Ok(false));
+    fs::write(prefix.join("system.reg"), "the user's\n").unwrap();
+    // Another Wine, whose update dies after noting its time.
+    fs::write(prefix.join(".update-timestamp"), "1\n").unwrap();
+    let dying = root.join("dying-wine");
+    let script = "#!/bin/sh\ncp \"$WINEPREFIX/.laufzeit-setup\" \"$WINEPREFIX/../marker\"\n";
+    fs::write(&dying, script).unwrap();
+    set_executable(&dying);
+    assert_eq!(set_up(&root, &runner, &dying), Ok(true));
+    fs::copy(root.join("marker"), prefix.join(SETUP_MARKER)).unwrap();
+    use std::os::unix::fs::MetadataExt;
+    let inf = fs::metadata(runner.join("share/wine/wine.inf")).unwrap();
+    fs::write(prefix.join(".update-timestamp"), inf.mtime().to_string()).unwrap();
+    let wow64 = prefix.join("drive_c/windows/syswow64/kernel32.dll");
+    fs::remove_file(&wow64).unwrap();
+
+    assert_eq!(set_up(&root, &runner, &wine), Ok(true));
+    assert!(wow64.exists());
+    let registry = fs::read_to_string(prefix.join("system.reg")).unwrap();
+    assert_eq!(registry, "the user's\nset up\n");
+    assert!(prefix_is_set_up(&prefix));
+}
+
+#[test]
+fn a_registry_wine_has_yet_to_save_is_no_reason_to_set_up_again() {
+    let root = temp_path("unsaved-registry");
+    let (runner, wine) = fake_wine(&root);
+    let prefix = root.join("prefix");
+    fs::create_dir_all(&prefix).unwrap();
+    assert_eq!(set_up(&root, &runner, &wine), Ok(false));
+    // As while the first game still runs in the new prefix.
+    fs::remove_file(prefix.join("system.reg")).unwrap();
+    assert_eq!(set_up(&root, &runner, &wine), Ok(false));
+    assert_eq!(fs::read_to_string(prefix.join("setups")).unwrap(), "\n");
+}
+
+#[test]
+fn a_setup_waits_for_another_laufzeits() {
+    let root = temp_path("other-setup");
+    let (runner, wine) = fake_wine(&root);
+    let prefix = root.join("prefix");
+    fs::create_dir_all(&prefix).unwrap();
+    let log = root.join("log.txt");
+    fs::write(&log, "").unwrap();
+    let marker = prefix.join(SETUP_MARKER);
+    let other = fs::File::create(&marker).unwrap();
+    other.lock().unwrap();
+    tauri::async_runtime::block_on(async {
+        let setup = set_up_wine_prefix(&wine, &runner, &prefix, &log, &|| {});
+        tokio::pin!(setup);
+        let waited = tokio::time::timeout(Duration::from_secs(1), &mut setup).await;
+        assert!(waited.is_err());
+        assert!(!prefix.join("setups").exists());
+        // It dies: this one takes over.
+        drop(other);
+        assert_eq!(setup.await, Ok(false));
+    });
+    assert!(prefix_is_set_up(&prefix));
+}
+
+#[test]
+fn proton_sets_up_a_prefix_wine_was_cut_off_in() {
+    let root = temp_path("cut-off-then-proton");
+    let prefix = root.join("prefix");
+    fs::create_dir_all(prefix.join("drive_c")).unwrap();
+    fs::write(prefix.join("system.reg"), "half\n").unwrap();
+    fs::write(prefix.join(SETUP_MARKER), "").unwrap();
+    let log = root.join("log.txt");
+    fs::write(&log, "").unwrap();
+    let mut umu = tokio::process::Command::new("sh");
+    umu.args(["-c", "echo proton >> \"$0/system.reg\"; exit 1"]);
+    umu.arg(&prefix);
+    tauri::async_runtime::block_on(create_proton_prefix(umu, &prefix, &log)).unwrap();
+    assert!(prefix_is_set_up(&prefix));
+    let registry = fs::read_to_string(prefix.join("system.reg")).unwrap();
+    assert_eq!(registry, "proton\n");
+}
+
+/// A launch still preparing `prefix`, with a process that takes `trap` on
+/// SIGTERM, as `prepare_prefix` holds it.
+async fn preparing(prefix: &Path, trap: &str) {
+    let lock = prefix_setup_lock(prefix);
+    let _held = lock.lock().await;
+    let script = format!("trap '{trap}' TERM; while :; do sleep 0.1; done");
+    let mut setup = runner_command(Path::new("sh"), []);
+    let _ = setup.args(["-c", &script]).status().await;
+}
+
+async fn until_marked(id: Uuid) {
+    while marked_processes(id).is_empty() {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    // For `sh` to get to its trap.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+}
+
+#[test]
+fn a_cancelled_setup_has_ended_before_the_next_one_begins() {
+    tauri::async_runtime::block_on(async {
+        let (running, launching) = (RunningGames::default(), LaunchingGames::default());
+        let id = Uuid::new_v4();
+        let guard = launching.claim(id).unwrap();
+        let prefix = PathBuf::from(format!("/p/{id}"));
+        let next = async {
+            until_marked(id).await;
+            launching.cancel(id);
+            let _held = prefix_setup_lock(&prefix).lock_owned().await;
+            marked_processes(id)
+        };
+        let launch = run_unless_cancelled(&running, &guard, preparing(&prefix, "sleep 1; exit"));
+        let (result, left) = tokio::join!(launch, next);
+        assert!(result.is_none());
+        assert_eq!(left, Vec::<u32>::new());
+    });
+}
+
+#[test]
+fn quitting_waits_for_a_setup_that_ignores_sigterm() {
+    tauri::async_runtime::block_on(async {
+        let (running, launching) = (RunningGames::default(), LaunchingGames::default());
+        let id = Uuid::new_v4();
+        let prefix = PathBuf::from(format!("/p/{id}"));
+        let launch = async {
+            let guard = launching.claim(id).unwrap();
+            run_unless_cancelled(&running, &guard, preparing(&prefix, "")).await
+        };
+        let quit = async {
+            until_marked(id).await;
+            end_games(&running, &launching).await;
+            marked_processes(id)
+        };
+        let (_, left) = tokio::join!(launch, quit);
+        assert_eq!(left, Vec::<u32>::new());
+    });
+}
