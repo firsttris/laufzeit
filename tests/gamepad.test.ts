@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { PadRepeater, pressedActions, type PadAction } from "#lib/gamepad.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { followGamepads, PadRepeater, pressedActions, type PadAction } from "#lib/gamepad.ts";
 import { nearestBox, type Box } from "#lib/spatial.ts";
 
 const box = (column: number, row: number, width = 100, height = 150): Box => {
@@ -62,5 +62,40 @@ describe("a gamepad", () => {
     expect(repeater.step(new Set<PadAction>(["press"]), 10)).toEqual([]);
     repeater.step(new Set(), 20);
     expect(repeater.step(new Set<PadAction>(["press"]), 30)).toEqual(["press"]);
+  });
+});
+
+describe("coming back to the window", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // The browser stops animation frames while the window is hidden, so the
+  // button went down without being seen.
+  it("doesn't take a button held since then for a press", () => {
+    const listeners = new Map<string, () => void>();
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false }));
+    let frame: ((now: number) => void) | null = null;
+    const pages: number[] = [];
+    vi.stubGlobal("navigator", { getGamepads: () => [{ axes: [0, 0], buttons }] });
+    vi.stubGlobal("window", { addEventListener: (name: string, fn: () => void) => listeners.set(name, fn), removeEventListener: () => {} });
+    vi.stubGlobal("document", { hasFocus: () => true, querySelector: () => null, documentElement: { dataset: {} } });
+    vi.stubGlobal("requestAnimationFrame", (fn: (now: number) => void) => {
+      frame = fn;
+      return 1;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const stop = followGamepads((step) => pages.push(step));
+
+    frame!(0);
+    listeners.get("blur")?.();
+    buttons[5]!.pressed = true;
+    frame!(5000);
+    frame!(5016);
+    expect(pages).toEqual([]);
+    buttons[5]!.pressed = false;
+    frame!(5032);
+    buttons[5]!.pressed = true;
+    frame!(5048);
+    expect(pages).toEqual([1]);
+    stop();
   });
 });

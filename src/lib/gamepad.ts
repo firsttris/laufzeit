@@ -75,8 +75,23 @@ function reachable(): HTMLElement[] {
   return focusables(layer ?? document.body).filter((el) => el.matches(".cover-hit") || !el.closest(".card"));
 }
 
+// A dropdown being stepped through. It counts as changed once the choice
+// stands, not at every option on the way: a change can start a download.
+let stepped: { select: HTMLSelectElement; timer: ReturnType<typeof setTimeout> } | null = null;
+const CHOSEN_AFTER = 700;
+
+function settle() {
+  if (!stepped) return;
+  const { select, timer } = stepped;
+  stepped = null;
+  clearTimeout(timer);
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
 function move(direction: Direction) {
-  const active = document.activeElement as HTMLElement | null;
+  const focused = document.activeElement as HTMLElement | null;
+  // From a card's other buttons, where the mouse may have put it, as from its cover.
+  const active = focused?.closest(".card")?.querySelector<HTMLElement>(".cover-hit") ?? focused;
   const targets = reachable();
   // Nothing has the focus yet, or only a whole page or dialog that just
   // opened: start at what's most likely wanted there.
@@ -102,7 +117,8 @@ function move(direction: Direction) {
     if (active.options[index]) {
       active.selectedIndex = index;
       active.dispatchEvent(new Event("input", { bubbles: true }));
-      active.dispatchEvent(new Event("change", { bubbles: true }));
+      clearTimeout(stepped?.timer);
+      stepped = { select: active, timer: setTimeout(settle, CHOSEN_AFTER) };
     }
     return;
   }
@@ -112,6 +128,7 @@ function move(direction: Direction) {
 function perform(action: PadAction, onPage: (step: 1 | -1) => void) {
   // Shows the focus even where the mouse put it (see app.css).
   document.documentElement.dataset.gamepad = "";
+  if (stepped && (document.activeElement !== stepped.select || (action !== "left" && action !== "right"))) settle();
   switch (action) {
     case "press":
       (document.activeElement as HTMLElement | null)?.click();
@@ -133,6 +150,9 @@ function perform(action: PadAction, onPage: (step: 1 | -1) => void) {
 export function followGamepads(onPage: (step: 1 | -1) => void): () => void {
   const repeater = new PadRepeater();
   let frame = 0;
+  // Nothing is polled while the window is hidden, so what's held when it
+  // comes back would look like a new press: the A that quit a game.
+  let away = false;
 
   function poll(now: number) {
     const pads = navigator.getGamepads().filter((pad) => pad !== null);
@@ -142,22 +162,34 @@ export function followGamepads(onPage: (step: 1 | -1) => void): () => void {
     }
     frame = requestAnimationFrame(poll);
     const held = new Set(pads.flatMap((pad) => [...pressedActions(pad)]));
-    if (document.hasFocus()) for (const action of repeater.step(held, now)) perform(action, onPage);
-    else repeater.ignore(held);
+    if (away || !document.hasFocus()) {
+      repeater.ignore(held);
+      away = !document.hasFocus();
+      return;
+    }
+    for (const action of repeater.step(held, now)) perform(action, onPage);
   }
 
   const start = () => {
     if (!frame) frame = requestAnimationFrame(poll);
   };
+  const leave = () => {
+    away = true;
+  };
   const mouseOrKeys = (event: Event) => {
-    if (event.isTrusted) delete document.documentElement.dataset.gamepad;
+    if (!event.isTrusted) return;
+    settle();
+    delete document.documentElement.dataset.gamepad;
   };
   start();
   window.addEventListener("gamepadconnected", start);
+  window.addEventListener("blur", leave);
   window.addEventListener("pointerdown", mouseOrKeys);
   window.addEventListener("keydown", mouseOrKeys);
   return () => {
     cancelAnimationFrame(frame);
+    settle();
+    window.removeEventListener("blur", leave);
     window.removeEventListener("gamepadconnected", start);
     window.removeEventListener("pointerdown", mouseOrKeys);
     window.removeEventListener("keydown", mouseOrKeys);
