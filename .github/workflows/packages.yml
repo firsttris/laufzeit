@@ -76,6 +76,8 @@ jobs:
           packages: |
             libgtk-4-dev
             librsvg2-dev
+            libpulse0
+            libasound2-plugins
             patchelf
             xvfb
 
@@ -131,6 +133,8 @@ jobs:
           xvfb-run -a bash -c 'set -o pipefail; "$appimage" --json game list | jq -e "type == \"array\""'
           "$appimage" --appimage-extract > /dev/null
           ! grep -rqa __TAURI_BUNDLE_TYPE_VAR_UNK .
+          # For the trailers' sound; Chromium opens it itself, so nothing else would miss it
+          test -e squashfs-root/lib/libpulse.so.0
 
       - name: The .deb installs and starts
         run: |
@@ -147,7 +151,8 @@ jobs:
             apt-get update -qq
             DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends /deb/*.deb > /dev/null
             libraries=$(ldd /usr/share/laufzeit/laufzeit /usr/share/laufzeit/libcef.so)
-            ! grep "not found" <<< "$libraries"'
+            ! grep "not found" <<< "$libraries"
+            ldconfig -p | grep -F libpulse.so.0'
 
       - name: Upload the packages
         uses: actions/upload-artifact@v7

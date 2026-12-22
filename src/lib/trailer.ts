@@ -154,3 +154,53 @@ export async function streamVideo(video: HTMLVideoElement, manifest: TrailerMani
   video.addEventListener("seeking", fill, { signal });
   await fill();
 }
+
+/** How far the sound may be from the picture before it's put right. */
+const IN_SYNC_SECS = 0.15;
+/** How long the sound is left alone after it started or jumped. */
+const SETTLE_SECS = 1;
+
+/**
+ * Keeps the sound with the picture. A jump silences the sound for a moment and
+ * leaves it behind by as much as the sound card takes to start, more with
+ * Bluetooth or a television. Jumping again at once would only repeat that, and
+ * nothing would ever be heard. So it gets time to settle, the next jump goes
+ * that much further ahead, and a sound that can't hold still may stray more.
+ * Times are in seconds, `now` from any clock.
+ */
+export class SoundSync {
+  #ahead = 0;
+  #tolerance = IN_SYNC_SECS;
+  #since = Number.NEGATIVE_INFINITY;
+  #jumped = false;
+
+  /**
+   * Where the sound has to go before it starts to play or goes on, or null when
+   * it's there: loaded after the picture, it doesn't begin at the beginning.
+   */
+  start(video: number, audio: number, now: number): number | null {
+    if (Math.abs(video - audio) > this.#tolerance) return this.jump(video, now);
+    this.#since = now;
+    // How late it is after this says nothing about jumps
+    this.#jumped = false;
+    return null;
+  }
+
+  /** Where the sound has to go when the picture jumped to a position. */
+  jump(video: number, now: number): number {
+    this.#since = now;
+    this.#jumped = true;
+    return video + this.#ahead;
+  }
+
+  /** Where the sound has to go to be with the picture again, or null to leave it. */
+  correct(video: number, audio: number, now: number): number | null {
+    const behind = video - audio;
+    if (now - this.#since < SETTLE_SECS || Math.abs(behind) <= this.#tolerance) return null;
+    if (this.#jumped) {
+      this.#ahead = Math.min(Math.max(this.#ahead + behind, 0), 1);
+      this.#tolerance = Math.min(this.#tolerance + 0.05, 0.4);
+    }
+    return this.jump(video, now);
+  }
+}

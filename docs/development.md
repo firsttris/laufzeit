@@ -32,10 +32,10 @@ ship), for example while typing in the search.
 - GTK 4.14 or newer with its headers, CMake and git. On Debian/Ubuntu (24.04 or newer):
 
   ```bash
-  sudo apt install libgtk-4-dev build-essential cmake curl file git librsvg2-dev patchelf
+  sudo apt install libgtk-4-dev libpulse0 libasound2-plugins build-essential cmake curl file git librsvg2-dev patchelf
   ```
 
-  On Fedora: `sudo dnf install gtk4-devel cmake gcc-c++ librsvg2-devel patchelf`.
+  On Fedora: `sudo dnf install gtk4-devel pulseaudio-libs alsa-plugins-pulseaudio cmake gcc-c++ librsvg2-devel patchelf`.
 
 The first build downloads Chromium (CEF, about 1 GB unpacked) into the build folder; set `CEF_PATH`
 to a folder of your own to keep one copy for all checkouts. `bun run tauri` also builds a patched
