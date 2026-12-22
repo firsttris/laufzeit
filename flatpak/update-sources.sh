@@ -16,6 +16,8 @@ bun install --frozen-lockfile --ignore-scripts
 rm -f package-lock.json
 npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 python3 flatpak/lock-from-bun.py
+# The Flatpak installs with it, which fails when a package in it is missing one it needs.
+npm ci --dry-run --ignore-scripts --no-audit --no-fund >/dev/null
 
 python3 "$FBT/cargo/flatpak-cargo-generator.py" -o flatpak/cargo-sources.json src-tauri/Cargo.lock
 flatpak-node-generator --no-requests-cache -o flatpak/node-sources.json npm package-lock.json
