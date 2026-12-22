@@ -4,8 +4,8 @@
 //! of Tauri's updater) with the version and, for each package, its URL and
 //! signature. The signature is made with the maintainer's private key and
 //! checked against `PUBLIC_KEY` before anything is installed. It also covers
-//! the version, so a manifest that passes an old release off as a new one is
-//! refused.
+//! the version and the file's name, so a manifest that passes an old release
+//! off as a new one, or a .deb off as an AppImage, is refused.
 //!
 //! An AppImage is replaced where it lies; a .deb or .rpm is handed to the
 //! system's package manager, which asks for the password. A Flatpak (or a
@@ -32,7 +32,9 @@ use tokio::io::AsyncWriteExt;
 
 use crate::commands::about::release_url;
 use crate::commands::games::{own_executable_path, LaunchingGames};
+use crate::commands::runner_downloads::remove_leftovers;
 use crate::commands::stores::StoreInstalls;
+use crate::env::Env;
 use crate::error::AppError;
 use crate::host_env::{host_command, host_std_command, is_flatpak, xdg_open};
 
@@ -70,21 +72,28 @@ enum Installed {
 impl Installed {
     /// The package's key in the manifest.
     fn platform(self) -> String {
-        let kind = match self {
-            Installed::AppImage => "appimage",
+        let kind = self.extension().to_lowercase();
+        format!("linux-{}-{kind}", std::env::consts::ARCH)
+    }
+
+    fn extension(self) -> &'static str {
+        match self {
+            Installed::AppImage => "AppImage",
             Installed::Deb => "deb",
             Installed::Rpm => "rpm",
-        };
-        format!("linux-{}-{kind}", std::env::consts::ARCH)
+        }
     }
 }
 
-fn installed_as(flatpak: bool, bundle: Option<BundleType>) -> Option<Installed> {
+fn installed_as(flatpak: bool, bundle: Option<BundleType>, env: Env) -> Option<Installed> {
     if flatpak {
         return None;
     }
     match bundle? {
-        BundleType::AppImage => Some(Installed::AppImage),
+        // Unpacked, there is no AppImage to replace.
+        BundleType::AppImage => env("APPIMAGE")
+            .is_some_and(|path| !path.is_empty())
+            .then_some(Installed::AppImage),
         BundleType::Deb => Some(Installed::Deb),
         BundleType::Rpm => Some(Installed::Rpm),
         _ => None,
@@ -150,7 +159,7 @@ async fn fetch_manifest(url: &str) -> Result<Manifest, AppError> {
 #[tauri::command]
 pub async fn check_for_update(app: AppHandle) -> Result<Option<AvailableUpdate>, AppError> {
     let manifest = fetch_manifest(MANIFEST_URL).await?;
-    let installed = installed_as(is_flatpak(), bundle_type());
+    let installed = installed_as(is_flatpak(), bundle_type(), &crate::env::process);
     Ok(available(
         &manifest,
         &app.package_info().version,
@@ -165,8 +174,15 @@ pub async fn open_update_page(version: String) -> Result<(), AppError> {
     Ok(xdg_open(release_url(&version.to_string())).await?)
 }
 
-/// Checks that `file` was signed with `public_key` as `version`.
-fn verify(file: &Path, signature: &str, public_key: &str, version: &Version) -> Result<(), String> {
+/// Checks that `file` was signed with `public_key` as the `kind` of package of
+/// `version`.
+fn verify(
+    file: &Path,
+    signature: &str,
+    public_key: &str,
+    kind: Installed,
+    version: &Version,
+) -> Result<(), String> {
     let text = |encoded: &str| {
         BASE64_STANDARD
             .decode(encoded.trim())
@@ -189,12 +205,15 @@ fn verify(file: &Path, signature: &str, public_key: &str, version: &Version) -> 
     verifier.finalize().map_err(invalid)?;
 
     // The comment is covered by the signature, so it counts only now.
-    let signed = signature
-        .trusted_comment()
-        .split('\t')
-        .find_map(|field| field.strip_prefix("version:"))
-        .and_then(|signed| Version::parse(signed).ok());
-    match signed {
+    let signed = |field: &str| {
+        let mut fields = signature.trusted_comment().split('\t');
+        fields.find_map(|text| text.strip_prefix(field))
+    };
+    let name = signed("file:").unwrap_or_default();
+    if Path::new(name).extension() != Some(kind.extension().as_ref()) {
+        return Err(format!("it was made for another package ({name})"));
+    }
+    match signed("version:").and_then(|signed| Version::parse(signed).ok()) {
         Some(signed) if signed == *version => Ok(()),
         Some(signed) => Err(format!("it was made for version {signed}, not {version}")),
         None => Err("it doesn't say for which version it was made".to_string()),
@@ -249,6 +268,7 @@ async fn download(
 /// Downloads `package` to `target` and checks its signature.
 async fn fetch_package(
     package: &Package,
+    kind: Installed,
     version: &Version,
     public_key: &'static str,
     target: &Path,
@@ -260,10 +280,32 @@ async fn fetch_package(
         package.signature.clone(),
         version.clone(),
     );
-    tokio::task::spawn_blocking(move || verify(&file, &signature, public_key, &version))
+    tokio::task::spawn_blocking(move || verify(&file, &signature, public_key, kind, &version))
         .await
         .map_err(|e| format!("Checking the update failed: {e}"))?
         .map_err(|error| AppError::UpdateSignatureInvalid { error })
+}
+
+/// The name of the file or folder an update is downloaded to, which
+/// `remove_leftovers` knows.
+fn download_name() -> String {
+    format!(".laufzeit-update-{}", uuid::Uuid::new_v4())
+}
+
+/// Removes updates whose download was cut off, e.g. by quitting Laufzeit.
+pub fn remove_cut_off_updates(app: &AppHandle) {
+    if let Ok(dir) = app.path().app_cache_dir() {
+        remove_leftovers(&dir);
+    }
+    if installed_as(is_flatpak(), bundle_type(), &crate::env::process) == Some(Installed::AppImage)
+    {
+        let appimage = own_executable_path(&crate::env::process)
+            .ok()
+            .and_then(|path| fs::canonicalize(path).ok());
+        if let Some(dir) = appimage.as_deref().and_then(Path::parent) {
+            remove_leftovers(dir);
+        }
+    }
 }
 
 /// Where the new AppImage is downloaded to: next to the old one, so that it
@@ -273,7 +315,7 @@ fn appimage_paths(appimage: &Path) -> Result<(PathBuf, PathBuf), AppError> {
     let current = fs::canonicalize(appimage)
         .map_err(|e| format!("Could not find {}: {e}", appimage.display()))?;
     let folder = current.parent().unwrap_or(Path::new("/"));
-    let new = folder.join(format!(".laufzeit-update-{}", uuid::Uuid::new_v4()));
+    let new = folder.join(download_name());
     match fs::File::create(&new) {
         Ok(_) => Ok((current, new)),
         Err(e) => Err(AppError::UpdateFolderNotWritable {
@@ -355,11 +397,13 @@ impl Drop for Installing {
 }
 
 /// Downloads, checks and installs the newest version, with `update-progress`
-/// events. It runs after the next start (see `restart_after_update`).
+/// events; the version it installed. It runs after the next start (see
+/// `restart_after_update`).
 #[tauri::command]
-pub async fn install_update(app: AppHandle) -> Result<(), AppError> {
+pub async fn install_update(app: AppHandle) -> Result<String, AppError> {
     let _installing = Installing::start()?;
-    let kind = installed_as(is_flatpak(), bundle_type()).ok_or(AppError::UpdateNotInstallable)?;
+    let kind = installed_as(is_flatpak(), bundle_type(), &crate::env::process)
+        .ok_or(AppError::UpdateNotInstallable)?;
     let manifest = fetch_manifest(MANIFEST_URL).await?;
     let version = parse_version(&manifest.version)?;
     if version <= app.package_info().version {
@@ -376,8 +420,9 @@ pub async fn install_update(app: AppHandle) -> Result<(), AppError> {
     if kind == Installed::AppImage {
         let (current, new) = appimage_paths(&own_executable_path(&crate::env::process)?)?;
         let new = Leftover(new);
-        fetch_package(package, &version, PUBLIC_KEY, &new.0, on_progress).await?;
-        return Ok(replace_appimage(&current, &new.0)?);
+        fetch_package(package, kind, &version, PUBLIC_KEY, &new.0, on_progress).await?;
+        replace_appimage(&current, &new.0)?;
+        return Ok(version.to_string());
     }
 
     // Only the user can write there, so what was checked is what's installed.
@@ -385,17 +430,17 @@ pub async fn install_update(app: AppHandle) -> Result<(), AppError> {
         .path()
         .app_cache_dir()
         .map_err(|e| format!("Could not resolve cache directory: {e}"))?
-        .join(format!("update-{}", uuid::Uuid::new_v4()));
+        .join(download_name());
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
         .create(&folder)
         .map_err(|e| format!("Could not create {}: {e}", folder.display()))?;
     let folder = Leftover(folder);
-    let extension = if kind == Installed::Deb { "deb" } else { "rpm" };
-    let file = folder.0.join(format!("laufzeit.{extension}"));
-    fetch_package(package, &version, PUBLIC_KEY, &file, on_progress).await?;
-    install_package(kind, &file).await
+    let file = folder.0.join(format!("laufzeit.{}", kind.extension()));
+    fetch_package(package, kind, &version, PUBLIC_KEY, &file, on_progress).await?;
+    install_package(kind, &file).await?;
+    Ok(version.to_string())
 }
 
 /// Waits for the process `$1` to end, then becomes the program `$2`: the new
@@ -415,17 +460,31 @@ fn restart_command(program: &Path, pid: u32) -> std::process::Command {
     command
 }
 
+/// The program that is the new version now.
+fn restart_program(kind: Installed, env: Env) -> Result<PathBuf, String> {
+    if kind == Installed::AppImage {
+        return own_executable_path(env);
+    }
+    // Not APPIMAGE, which can be of the AppImage Laufzeit was started from.
+    let program = std::env::current_exe()
+        .map_err(|e| format!("Could not resolve own executable path: {e}"))?;
+    // After a package's update the running program's own file is gone.
+    Ok(PathBuf::from(
+        program.to_string_lossy().trim_end_matches(" (deleted)"),
+    ))
+}
+
 /// Quits and starts the new version; not while a game or a store install
 /// runs, which quitting would end.
 #[tauri::command]
 pub fn restart_after_update(app: AppHandle) -> Result<(), AppError> {
+    let kind = installed_as(is_flatpak(), bundle_type(), &crate::env::process)
+        .ok_or(AppError::UpdateNotInstallable)?;
     let busy = app.state::<LaunchingGames>().ids().len() + app.state::<StoreInstalls>().count();
     if busy > 0 {
         return Err(AppError::UpdateRestartWaits);
     }
-    let program = own_executable_path(&crate::env::process)?;
-    // After a package's update the running program's own file is gone.
-    let program = PathBuf::from(program.to_string_lossy().trim_end_matches(" (deleted)"));
+    let program = restart_program(kind, &crate::env::process)?;
     restart_command(&program, std::process::id())
         .spawn()
         .map_err(|e| format!("Could not restart: {e}"))?;

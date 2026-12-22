@@ -75,8 +75,9 @@ export async function installUpdate(): Promise<void> {
     update.set({ kind: "installing", version, percent });
   });
   try {
-    await invoke("install_update");
-    update.set({ kind: "ready", version });
+    // The newest one at that moment, which may be newer than the one that was found.
+    const installed = await invoke<string>("install_update");
+    update.set({ kind: "ready", version: installed });
   } catch (e) {
     update.set(before);
     throw e;

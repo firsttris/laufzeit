@@ -50,8 +50,8 @@ it("looks by itself only while that's switched on", () => {
 
 it("shows the download's progress and then waits for the restart", async () => {
   updates.update.set(available);
-  let done!: () => void;
-  invoke.mockReturnValueOnce(new Promise<void>((resolve) => (done = resolve)));
+  let done!: (version: string) => void;
+  invoke.mockReturnValueOnce(new Promise<string>((resolve) => (done = resolve)));
   const installing = updates.installUpdate();
   await Promise.resolve();
   onProgress({ payload: { downloaded: 25, total: 100 } });
@@ -59,10 +59,17 @@ it("shows the download's progress and then waits for the restart", async () => {
   // A check in between doesn't disturb it.
   await updates.checkForUpdate();
   expect(invoke).toHaveBeenCalledTimes(1);
-  done();
+  done("1.0.0");
   await installing;
   expect(get(updates.update)).toEqual({ kind: "ready", version: "1.0.0" });
   expect(stop).toHaveBeenCalled();
+});
+
+it("names the version that was installed, not the one found a day earlier", async () => {
+  updates.update.set(available);
+  invoke.mockResolvedValueOnce("1.0.1");
+  await updates.installUpdate();
+  expect(get(updates.update)).toEqual({ kind: "ready", version: "1.0.1" });
 });
 
 it("offers the update again after it failed", async () => {

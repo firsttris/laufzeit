@@ -361,6 +361,7 @@ pub fn run() {
                 if let Ok(dir) = commands::graphics_layers::cache_dir(&handle) {
                     remove_leftovers(&dir);
                 }
+                commands::updates::remove_cut_off_updates(&handle);
                 commands::games::relink_legacy_shortcuts(&handle, &games);
                 commands::steam::relink_legacy_shortcuts(&games);
             });
