@@ -1,8 +1,8 @@
 # Laufzeit documentation
 
-**The agentic game launcher for Linux: let an AI agent handle all your games.** Laufzeit is a
-native Linux app for running Windows games with Wine and Proton, and everything it does can be
-driven by an AI agent through its [command line](cli.md). These pages cover everything from the
+**Your Windows games on Linux: one library, one click.** Laufzeit is a native Linux app for running
+Windows games with Wine and Proton. Everything it does also works on the [command line](cli.md), for
+scripts and AI agents. These pages cover everything from the
 first launch to how the code is put together.
 Also as a website with search: **https://firsttris.github.io/laufzeit/**
 

@@ -21,7 +21,6 @@ const jobs = [
       brand: "30px",
       h1: "50px",
       p: "20px",
-      code: "15px",
       sw: "820px",
       st: "70px",
       bw: "480px",

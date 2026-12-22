@@ -1,8 +1,8 @@
 ---
-title: The agentic game launcher for Linux
+title: Your Windows games on Linux
 description: >-
-  Laufzeit runs your Windows games on Linux with Wine and Proton, and an AI agent such as Claude
-  Code can set them up, fix and test them for you. A tour in pictures.
+  Laufzeit is a native game launcher that runs your Windows games on Linux with Wine and Proton: your
+  own games and those from Epic, GOG and Amazon in one library. A tour in pictures.
 image: social-preview.png
 hide:
   - navigation
@@ -16,13 +16,12 @@ hide:
 
 ![](assets/icon.svg){ .showcase-logo width="80" height="80" }
 
-<p class="showcase-kicker">Windows games on Linux, with Wine and Proton</p>
+<p class="showcase-kicker">The game launcher for Wine and Proton</p>
 
-# Hand your games to an agent. <span class="showcase-accent">Then play.</span>
+# Your Windows games on Linux. <span class="showcase-accent" style="display: inline-block">One library, one click.</span>
 
-<p class="showcase-claim">Laufzeit is a game launcher for Linux that an AI agent can run as well as you:
-it adds your games, picks Proton, fixes the ones that won't start and sorts your library, while you
-watch the window. Or do it all yourself in a few clicks.</p>
+<p class="showcase-claim">Your own games next to those from Epic, GOG and Amazon, with covers and
+trailers. Laufzeit sets up Wine and Proton, so you don't have to edit a launch script.</p>
 
 [Get started](getting-started.md){ .md-button .md-button--primary } [Download](https://github.com/firsttris/laufzeit/releases/latest){ .md-button }
 
@@ -35,37 +34,6 @@ watch the window. Or do it all yourself in a few clicks.</p>
 </div>
 
 <div class="showcase-feature" markdown>
-<div markdown>
-<span class="showcase-kicker">Command line & AI agents</span>
-
-## Say what you want. Watch it happen.
-
-Everything the window does, `laufzeit` does on the command line, with JSON for scripts and agents.
-Give [Claude Code](https://claude.com/claude-code) your game folders and it adds each game with the
-right runner and prefix, finds its protonfixes, picks the artwork and writes down what it learned.
-The open window shows every change within a second.
-
-[Command line & AI agents](cli.md)
-</div>
-<div markdown>
-
-```text
-You:   Add all games under /mnt/games/ and check
-       that each one starts.
-Agent: laufzeit runner download proton-ge
-       laufzeit umu search "Fallout 4"
-       laufzeit game add --name "Fallout 4" \
-         --exe ".../Fallout4.exe" --umu-id 377160 \
-         --prefix ~/Games/prefixes/fallout4
-       laufzeit game artwork "Fallout 4"
-       laufzeit game launch "Fallout 4"
-       laufzeit library test-status "Fallout 4" works
-```
-
-</div>
-</div>
-
-<div class="showcase-feature showcase-feature--flip" markdown>
 <div markdown>
 <span class="showcase-kicker">Every game</span>
 
@@ -82,7 +50,7 @@ are switched right there, and every game keeps its own prefix and settings.
 </div>
 </div>
 
-<div class="showcase-feature" markdown>
+<div class="showcase-feature showcase-feature--flip" markdown>
 <div markdown>
 <span class="showcase-kicker">On the couch</span>
 
@@ -148,6 +116,37 @@ MangoHud with presets and a live preview, Gamescope, GameMode, vkBasalt, power p
 </div>
 </div>
 
+<div class="showcase-feature showcase-feature--flip" markdown>
+<div markdown>
+<span class="showcase-kicker">Command line & AI agents</span>
+
+## Say what you want. Watch it happen.
+
+Everything the window does, `laufzeit` does on the command line, with JSON for scripts and agents.
+Give [Claude Code](https://claude.com/claude-code) your game folders and it adds each game with the
+right runner and prefix, finds its protonfixes, picks the artwork and writes down what it learned.
+The open window shows every change within a second.
+
+[Command line & AI agents](cli.md)
+</div>
+<div markdown>
+
+```text
+You:   Add all games under /mnt/games/ and check
+       that each one starts.
+Agent: laufzeit runner download proton-ge
+       laufzeit umu search "Fallout 4"
+       laufzeit game add --name "Fallout 4" \
+         --exe ".../Fallout4.exe" --umu-id 377160 \
+         --prefix ~/Games/prefixes/fallout4
+       laufzeit game artwork "Fallout 4"
+       laufzeit game launch "Fallout 4"
+       laufzeit library test-status "Fallout 4" works
+```
+
+</div>
+</div>
+
 <div class="showcase-center" markdown>
 
 <span class="showcase-kicker">And also</span>
@@ -174,8 +173,7 @@ and the Steam Deck.
 <div markdown>
 **🗂️ Your library, sorted**
 
-Categories, favorites and hidden games as chips above the library; an agent sorts hundreds of games
-into them for you.
+Categories, favorites and hidden games as chips above the library, and a game can be in several.
 [Categories](user-guide.md#favorites-categories-and-hidden-games)
 </div>
 <div markdown>
@@ -197,18 +195,6 @@ restore, so a change can be undone.
 
 <div class="showcase-cards showcase-cards--six" markdown>
 <div markdown>
-**🤖 Made for agents**
-
-One command for everything the window does, a skill that teaches Claude Code how, and notes per game
-for the next time.
-</div>
-<div markdown>
-**🧪 Tested, not guessed**
-
-With a computer-use tool, the agent starts each game, looks at the screen and marks it as working,
-working with issues or broken.
-</div>
-<div markdown>
 **🍷 Your prefixes stay yours**
 
 Laufzeit uses existing prefixes where they are and never deletes a game or prefix on its own.
@@ -222,6 +208,18 @@ Runners and store tools come at pinned versions with checksums, from their own r
 **🐧 Native on Linux**
 
 A small desktop app with a tray icon, in English and German, as AppImage, deb, rpm or Flatpak.
+</div>
+<div markdown>
+**🤖 Made for agents**
+
+One command for everything the window does, a skill that teaches Claude Code how, and notes per game
+for the next time.
+</div>
+<div markdown>
+**🧪 Tested, not guessed**
+
+With a computer-use tool, the agent starts each game, looks at the screen and marks it as working,
+working with issues or broken.
 </div>
 <div markdown>
 **💚 Open source**
