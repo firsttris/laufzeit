@@ -32,6 +32,10 @@
       "style": {
         "noNonNullAssertion": "off"
       },
+      "suspicious": {
+        // Rings between single TypeScript files; the ones between folders: `cycles` in checks.json
+        "noImportCycles": "error"
+      },
       "complexity": {
         // A function of about 80 lines or more gets split. Only a hint: shown in the editor and by bun run lint, without failing CI
         "noExcessiveLinesPerFunction": { "level": "info", "options": { "maxLines": 80, "skipBlankLines": true } }

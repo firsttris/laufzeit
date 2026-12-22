@@ -64,7 +64,8 @@ bun run tauri build   # release binary and bundles
 | --- | --- |
 | `bun run tauri dev` | Runs the app with the Vite dev server and hot reload |
 | `bun run check` | Compiles the texts, then type-checks the frontend with svelte-check |
-| `bun run lint` | Biome: format check and lints |
+| `bun run lint` | Biome (format check and lints), then the [shared checks](#shared-checks) |
+| `bun run checks` | Only the shared checks |
 | `bun run format` | Formats the frontend with Biome |
 | `bun run test` | Frontend tests (Vitest) |
 | `bun run screenshots` | Takes the screenshots in `docs/` from a demo library (see [Screenshots](#screenshots)) |
@@ -218,10 +219,32 @@ differ from what the Rust types generate.
 - **Frontend:** Vitest tests in `tests/` cover the pure helpers, the games store with a mocked Tauri
   API, and the message files.
 
+### Shared checks
+
+`bun run checks` (part of `bun run lint`) runs the checks all projects share, from
+[firsttris/workflows](https://github.com/firsttris/workflows#checks). `scripts/checks.ts` clones them
+into `.cache/workflows` on the first run; delete that folder to get a newer version. The settings are in
+`checks.json`:
+
+- **`file-size`:** no file over 400 lines (TypeScript, Svelte, CSS and Rust, without tests).
+- **`let`:** no `let` in TypeScript and JavaScript files. Extract a function that returns the value or
+  use `const`; where a loop with a cursor reads clearer, put `// let: <reason>` on the line above.
+  Svelte components are not read, since `$state` and `$props` need `let`.
+- **`cycles`:** no ring of imports between the folders in `src/lib` and `src/routes`. Biome's
+  `noImportCycles` does the same between single TypeScript files. Neither follows the imports inside
+  `.svelte` files.
+- **`i18n`:** every message in both languages and used, no interface text in the TypeScript code.
+
+What was there before the checks is listed in `.checks/`. Nothing is added to these lists; after a
+cleanup, `bun run checks file-size --clean` (or `let`) shortens them.
+
+On pull requests, `bun run checks pr` also prints hints that never fail: a function that is new or grown
+past 80 lines, a listed file that grew, code without docs, a fix without a test.
+
 CI (`.github/workflows/ci.yml`) runs on every pull request to `main` that isn't a draft:
 
 1. `bun run check`
-2. `bun run lint`
+2. `bun run lint`, and on pull requests the hints of `bun run checks pr`
 3. `bun run test`
 4. `cargo fmt --check`
 5. `cargo clippy --all-targets -- -D warnings`
