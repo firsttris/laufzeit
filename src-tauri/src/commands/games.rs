@@ -2172,7 +2172,9 @@ fn mako_layer_switches(
 /// launchers' scripts set, in favour of an option in `DXVK_CONFIG`. This adds
 /// that option from the variable, as Proton's own script does. Older versions
 /// don't know the option and still read the variable, so both stay. A limit
-/// in the game's own `DXVK_CONFIG` comes later and wins.
+/// in the game's own `DXVK_CONFIG` comes later and wins, as does one in the
+/// `DXVK_CONFIG` Laufzeit was started with, which this would otherwise
+/// replace.
 fn keep_dxvk_frame_rate(env: &mut Vec<(String, String)>) {
     let value_of = |name: &str| {
         env.iter()
@@ -2185,8 +2187,15 @@ fn keep_dxvk_frame_rate(env: &mut Vec<(String, String)>) {
     else {
         return;
     };
+    let existing = if env.iter().any(|(key, _)| key == "DXVK_CONFIG") {
+        value_of("DXVK_CONFIG")
+    } else {
+        std::env::var("DXVK_CONFIG")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+    };
     let mut config = format!("dxvk.maxFrameRate = {limit}");
-    if let Some(existing) = value_of("DXVK_CONFIG") {
+    if let Some(existing) = existing {
         config = format!("{config};{existing}");
     }
     env.push(("DXVK_CONFIG".to_string(), config));
