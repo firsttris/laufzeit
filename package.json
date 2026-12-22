@@ -3,7 +3,7 @@
   "version": "0.2.9",
   "description": "",
   "type": "module",
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "imports": {
     "#lib/*": "./src/lib/*"
   },
