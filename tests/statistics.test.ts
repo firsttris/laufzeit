@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { dayOf, gridStep, lastDays, sumOf } from "#lib/statistics.ts";
+import { dayOf, gridStep, lastDays, longestDay, sumOf } from "#lib/statistics.ts";
 import { inputOf, isOn, withToggle, type GlobalSettings } from "#lib/quickSettings.ts";
 import type { Game } from "#lib/types.ts";
 
@@ -74,4 +74,18 @@ it("gamescope keeps its other settings when it's switched", () => {
   expect(on.overrides.graphics.gamescope).toEqual({ ...gamescope, enabled: true });
   const off = withToggle({ ...game, ...on } as Game, "gamescope", false, all);
   expect(off.overrides.graphics.gamescope).toBeNull();
+});
+
+it("a game's own gamescope settings survive being switched off", () => {
+  const own = { ...gamescope, enabled: true, width: 1920, fps_limit: 60 };
+  const tuned = { ...game, overrides: { ...game.overrides, graphics: { ...game.overrides.graphics, gamescope: own } } } as Game;
+  const off = withToggle(tuned, "gamescope", false, all);
+  const on = withToggle({ ...tuned, ...off } as Game, "gamescope", true, all);
+  expect(on.overrides.graphics.gamescope).toEqual(own);
+});
+
+it("the longest day is the longest of all, not only of the last ones", () => {
+  const activity = { a: played({ "2026-01-02": 500, "2026-12-24": 60 }), b: played({ "2026-01-02": 100, "2026-12-24": 40 }) };
+  expect(longestDay(activity)).toEqual({ day: "2026-01-02", secs: 600 });
+  expect(longestDay({ a: played({}) })).toBeNull();
 });

@@ -15,17 +15,31 @@ export function dayOf(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** The last `count` days up to `today`, oldest first, each with everything played on it. */
-export function lastDays(activity: Record<string, GameActivity>, today: Date, count: number): DayTotal[] {
+function totalsOf(activity: Record<string, GameActivity>): Map<string, number> {
   const totals = new Map<string, number>();
   for (const { days } of Object.values(activity)) {
     for (const [day, secs] of Object.entries(days)) totals.set(day, (totals.get(day) ?? 0) + (secs ?? 0));
   }
+  return totals;
+}
+
+/** The last `count` days up to `today`, oldest first, each with everything played on it. */
+export function lastDays(activity: Record<string, GameActivity>, today: Date, count: number): DayTotal[] {
+  const totals = totalsOf(activity);
   return Array.from({ length: count }, (_, i) => {
     // By the calendar, not by 24 hours: a day may have 23 or 25.
     const day = dayOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() - (count - 1 - i)));
     return { day, secs: totals.get(day) ?? 0 };
   });
+}
+
+/** The day most was played on, of all that were counted; the earliest of equals. */
+export function longestDay(activity: Record<string, GameActivity>): DayTotal | null {
+  const best = [...totalsOf(activity)].reduce<DayTotal | null>((a, [day, secs]) => {
+    const longer = !a || secs > a.secs || (secs === a.secs && day < a.day);
+    return longer ? { day, secs } : a;
+  }, null);
+  return best && best.secs > 0 ? best : null;
 }
 
 export function sumOf(days: DayTotal[]): number {

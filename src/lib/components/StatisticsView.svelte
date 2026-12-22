@@ -1,15 +1,16 @@
 <!-- How much was played: in total, by day, and which games most. -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { listen } from "@tauri-apps/api/event";
   import ChartColumn from "@lucide/svelte/icons/chart-column";
   import * as m from "#lib/paraglide/messages.js";
   import { getLocale } from "#lib/i18n/index.svelte.ts";
   import { attempt } from "#lib/stores/actionError.ts";
   import { games, refreshGames } from "#lib/stores/games.ts";
-  import { storeGames } from "#lib/stores/gameStores.ts";
+  import { refreshStoreGames, storeGames } from "#lib/stores/gameStores.ts";
   import { formatPlaytime, libraryMeta, refreshLibraryMeta } from "#lib/stores/libraryMeta.ts";
   import { entriesOf } from "#lib/libraryView.ts";
-  import { gridStep, lastDays, sumOf } from "#lib/statistics.ts";
+  import { dayOf, gridStep, lastDays, longestDay, sumOf } from "#lib/statistics.ts";
 
   // To a game's page.
   let { onOpen }: { onOpen: (key: string) => void } = $props();
@@ -17,7 +18,22 @@
   const DAYS = 30;
   const TOP = 10;
 
-  onMount(() => attempt(() => Promise.all([refreshGames(), refreshLibraryMeta()])));
+  let now = $state(new Date());
+  // Changes at midnight, when the days move on.
+  let today = $derived(dayOf(now));
+
+  onMount(() => {
+    attempt(() => Promise.all([refreshGames(), refreshLibraryMeta()]));
+    // The library, which loads them, wasn't open yet after a restored backup.
+    refreshStoreGames().catch(() => {});
+    // The play time of a game that just ended is recorded by then.
+    const unlisten = listen("game-exited", () => refreshLibraryMeta().catch(() => {}));
+    const timer = setInterval(() => (now = new Date()), 10_000);
+    return () => {
+      unlisten.then((stop) => stop());
+      clearInterval(timer);
+    };
+  });
 
   let entries = $derived(entriesOf($games, $storeGames));
   let played = $derived(
@@ -27,10 +43,12 @@
       .sort((a, b) => b.secs - a.secs),
   );
   let total = $derived(Object.values($libraryMeta.activity).reduce((sum, { playtime_secs }) => sum + playtime_secs, 0));
-  let days = $derived(lastDays($libraryMeta.activity, new Date(), DAYS));
-  let best = $derived(days.reduce((a, b) => (b.secs > a.secs ? b : a)));
-  let step = $derived(gridStep(best.secs));
-  let top = $derived(Math.max(1, Math.ceil(best.secs / step)) * step);
+  let days = $derived(lastDays($libraryMeta.activity, new Date(`${today}T12:00:00`), DAYS));
+  let longest = $derived(longestDay($libraryMeta.activity));
+  // The chart's highest.
+  let highest = $derived(Math.max(...days.map(({ secs }) => secs)));
+  let step = $derived(gridStep(highest));
+  let top = $derived(Math.max(1, Math.ceil(highest / step)) * step);
   let lines = $derived(Array.from({ length: top / step }, (_, i) => (i + 1) * step));
 
   const time = (secs: number) => formatPlaytime(secs) ?? (secs > 0 ? "< 1 min" : m.statistics_nothing());
@@ -65,9 +83,11 @@
     </div>
     <div class="card-box">
       <dt>{m.statistics_bestDay()}</dt>
-      <dd>{best.secs > 0 ? time(best.secs) : "–"}</dd>
-      {#if best.secs > 0}
-        <dd class="more">{date(best.day, { day: "numeric", month: "long" })}</dd>
+      <dd>{longest ? time(longest.secs) : "–"}</dd>
+      {#if longest}
+        <dd class="more">
+          {date(longest.day, { day: "numeric", month: "long", year: longest.day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric" })}
+        </dd>
       {/if}
     </div>
     <div class="card-box">
@@ -79,7 +99,7 @@
 
   <section class="card-box">
     <h2>{m.statistics_perDay()} <span class="more">{m.statistics_lastDays({ count: DAYS })}</span></h2>
-    {#if best.secs === 0}
+    {#if highest === 0}
       <p class="muted">{m.statistics_noDays()}</p>
     {:else}
       <div class="chart" aria-hidden="true">
