@@ -1,4 +1,5 @@
 use super::*;
+use clap::Parser;
 use std::path::PathBuf;
 
 fn runner(name: &str, kind: RunnerKind) -> Runner {
@@ -115,4 +116,17 @@ fn progress_shows_every_percent_in_a_terminal_and_every_ten_otherwise() {
         progress_line("Doom", None, 0.0, true).as_deref(),
         Some("\rDoom: 0 %   ")
     );
+}
+
+#[test]
+fn the_command_proposed_for_missing_files_runs_as_it_is() {
+    let id = uuid::Uuid::new_v4();
+    let message = files_missing("/games/Jotun", id);
+    let command = message.split('`').nth(1).unwrap();
+    let cli = crate::cli::Cli::try_parse_from(command.split(' ')).unwrap();
+    assert!(matches!(
+        cli.command,
+        crate::cli::Command::Game(crate::cli::GameCommand::Remove { game, keep_files: true })
+            if game == id.to_string()
+    ));
 }

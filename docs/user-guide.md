@@ -209,7 +209,8 @@ has everything filled in:
 | **Runner** | Your newest Proton runner. |
 
 The download runs in the background; the card shows its progress and has a **Cancel** button.
-What was downloaded is kept, so installing again continues where it stopped. Games of one store
+What was downloaded is kept, so installing again into the same folder, which the dialog proposes,
+continues where it stopped. Games of one store
 install one after another; the others show **Waiting** and start by themselves. The dialog warns
 when the folder's drive has too little space. If an install fails, the card shows why, with the install's log.
 
@@ -239,7 +240,7 @@ happened.
 
 **Uninstall** removes an Epic game through Legendary, an Amazon game through Nile (the files it
 installed), and a GOG game's folder (only once it's certain to be the game's: its
-`goggame-<id>.info` is in it).
+`goggame-<id>.info` is in it). A prefix inside that folder stays.
 
 Not supported yet: updating installed games, cloud saves (use your own backup), DLC picked one by
 one (the DLC you own is installed with the game), GOG's install scripts for a few older games and

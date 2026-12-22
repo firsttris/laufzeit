@@ -197,7 +197,10 @@ pub fn register_outcome(logged_in: bool, stderr: &str) -> RegisterOutcome {
 /// no longer accepts (`Failed to refresh the token <Response [400]>`; without
 /// a connection it's an exception's text instead).
 pub fn needs_login(message: &str) -> bool {
-    message.contains("not logged in") || message.contains("refresh the token <Response [4")
+    message.contains("not logged in")
+        || ["400", "401", "403"]
+            .iter()
+            .any(|status| message.contains(&format!("refresh the token <Response [{status}]")))
 }
 
 /// The logged-in account's name from Nile's `current_user.json`
@@ -322,6 +325,11 @@ pub fn install_args(id: &str, base_dir: &Path) -> Vec<OsString> {
         base_dir.into(),
         id.into(),
     ]
+}
+
+/// The folder Nile makes for a game, its `save_directory_name`.
+pub fn folder_name(title: &str) -> String {
+    title.replace([':', '/', '*', '?', '<', '>', '\\', '|', '™', '"', '®'], "")
 }
 
 /// The install folder of game `id` from Nile's `installed.json`.

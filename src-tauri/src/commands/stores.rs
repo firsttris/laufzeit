@@ -15,6 +15,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -37,7 +38,7 @@ use crate::config::{update_config, AppConfig, ConfigState};
 use crate::error::AppError;
 use crate::host_env::xdg_open;
 use crate::lock::LockExt;
-use crate::models::{Game, PrefixInfo, StoreKind, StoreLink};
+use crate::models::{Game, PrefixInfo, StoreKind, StoreLink, StoresConfig};
 
 pub mod amazon;
 pub mod epic;
@@ -158,14 +159,63 @@ struct ActiveInstall {
     cancelled: bool,
 }
 
-/// The installs in progress, by store and game.
+/// The installs in progress, by store and game, and whether Laufzeit is
+/// quitting, from when on none starts. Only changed while the installs are
+/// locked.
 #[derive(Default)]
-pub struct StoreInstalls(Mutex<HashMap<(StoreKind, String), ActiveInstall>>);
+pub struct StoreInstalls(
+    Mutex<HashMap<(StoreKind, String), ActiveInstall>>,
+    AtomicBool,
+);
 
 impl StoreInstalls {
     /// How many installs run in this process.
     pub fn count(&self) -> usize {
         self.0.locked().len()
+    }
+
+    /// Enters an install. The error is the store's other running one, or
+    /// `None` when Laufzeit is quitting.
+    fn start(&self, key: &(StoreKind, String)) -> Result<InstallSlot<'_>, Option<String>> {
+        let mut active = self.0.locked();
+        if self.1.load(Ordering::SeqCst) {
+            return Err(None);
+        }
+        if let Some((_, other)) = active.keys().find(|(store, _)| *store == key.0) {
+            return Err(Some(other.clone()));
+        }
+        active.insert(
+            key.clone(),
+            ActiveInstall {
+                pid: None,
+                percent: 0.0,
+                cancelled: false,
+            },
+        );
+        Ok(InstallSlot {
+            installs: self,
+            key: key.clone(),
+        })
+    }
+
+    /// See `end_all_installs`.
+    async fn end_all(&self) {
+        {
+            let mut active = self.0.locked();
+            // The window starts the next one waiting as soon as one ends.
+            self.1.store(true, Ordering::SeqCst);
+            for install in active.values_mut() {
+                install.cancelled = true;
+                install.stop();
+            }
+        }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !self.0.locked().is_empty() && Instant::now() < deadline {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        for install in self.0.locked().values() {
+            install.signal(libc::SIGKILL);
+        }
     }
 }
 
@@ -935,6 +985,23 @@ fn new_prefix_path(app: &AppHandle, store: StoreKind, app_name: &str) -> Result<
         .join(format!("{}-{}", store.slug(), file_safe(app_name))))
 }
 
+/// Where a game goes unless the user says otherwise: where an unfinished
+/// install of it left its files, as it only continues there, or where the
+/// store's last game went.
+fn proposed_install_dir(
+    config: &StoresConfig,
+    partial: &BTreeMap<String, PathBuf>,
+    store: StoreKind,
+    app_name: &str,
+) -> Option<PathBuf> {
+    partial
+        .get(app_name)
+        .filter(|dir| dir.is_dir())
+        .and_then(|dir| dir.parent())
+        .or_else(|| config.install_dirs.get(&store).map(PathBuf::as_path))
+        .map(Path::to_path_buf)
+}
+
 /// What the install dialog starts with: the last install folder, where a
 /// new prefix would go, and how big the game is.
 #[tauri::command]
@@ -974,12 +1041,8 @@ pub async fn get_store_install_defaults(
                 .unwrap_or_default()
         }
     };
-    let install_dir = state
-        .locked()
-        .stores
-        .install_dirs
-        .get(&store)
-        .cloned()
+    let partial = read_partial(&partial_file(&app, store)?);
+    let install_dir = proposed_install_dir(&state.locked().stores, &partial, store, &app_name)
         .or_else(|| default_install_dir(store))
         .unwrap_or_default();
     Ok(StoreInstallDefaults {
@@ -1026,18 +1089,7 @@ pub fn cancel_store_install(
 /// downloading without a Laufzeit. Bounded: quitting doesn't wait for a tool
 /// that hangs, it's killed.
 pub async fn end_all_installs(app: &AppHandle) {
-    let installs = app.state::<StoreInstalls>();
-    for install in installs.0.locked().values_mut() {
-        install.cancelled = true;
-        install.stop();
-    }
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !installs.0.locked().is_empty() && Instant::now() < deadline {
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    for install in installs.0.locked().values() {
-        install.signal(libc::SIGKILL);
-    }
+    app.state::<StoreInstalls>().end_all().await;
 }
 
 impl ActiveInstall {
@@ -1080,12 +1132,22 @@ async fn follow_output(
     on_progress: impl Fn(f64),
 ) {
     use std::io::Write;
-    let mut lines = BufReader::new(output).lines();
-    while let Ok(Some(line)) = lines.next_line().await {
+    let mut output = BufReader::new(output);
+    let mut bytes = Vec::new();
+    // Not `lines`, which ends at the first one that isn't UTF-8: the tool
+    // would then write to a closed pipe.
+    while output
+        .read_until(b'\n', &mut bytes)
+        .await
+        .is_ok_and(|read| read > 0)
+    {
+        let line = String::from_utf8_lossy(&bytes);
+        let line = line.trim_end_matches(['\r', '\n']);
         let _ = writeln!(log.locked(), "{line}");
-        if let Some(percent) = epic::parse_progress(&line) {
+        if let Some(percent) = epic::parse_progress(line) {
             on_progress(percent);
         }
+        bytes.clear();
     }
 }
 
@@ -1265,28 +1327,17 @@ async fn install(
     }
 
     let key = (store, app_name.clone());
-    {
-        let mut active = installs.0.locked();
-        if let Some(((_, other), _)) = active.iter().find(|((s, _), _)| *s == store) {
+    let _slot = installs.start(&key).map_err(|other| match other {
+        Some(other) => {
             let title = read_library(app, store)
                 .into_iter()
-                .find(|e| &e.app_name == other)
-                .map_or_else(|| other.clone(), |e| e.title);
-            return Err(AppError::StoreInstallRunning { title });
+                .find(|e| e.app_name == other)
+                .map_or(other, |e| e.title);
+            AppError::StoreInstallRunning { title }
         }
-        active.insert(
-            key.clone(),
-            ActiveInstall {
-                pid: None,
-                percent: 0.0,
-                cancelled: false,
-            },
-        );
-    }
-    let _slot = InstallSlot {
-        installs,
-        key: key.clone(),
-    };
+        // Laufzeit is quitting.
+        None => AppError::StoreInstallCancelled,
+    })?;
     // The window and the command line each only know their own installs;
     // this lock is what keeps them from running two of a store's at once.
     let _store_lock = claim_store_install(app, store, &app_name)?;
@@ -1330,18 +1381,19 @@ async fn install(
         );
     };
     emit(0.0);
-    let before = subfolders(&install_dir);
+    let log_path = new_log_file(&store_log_dir(app, store.slug(), &app_name)?)?;
     let _partial = PartialInstall {
         app,
         key: &key,
         install_dir: &install_dir,
-        before,
+        log_path: &log_path,
+        before: subfolders(&install_dir),
     };
 
-    let log_path = new_log_file(&store_log_dir(app, store.slug(), &app_name)?)?;
     let installed = match store {
         StoreKind::Epic => {
             let legendary = legendary(app).await?;
+            forget_missing_epic(&legendary, &app_name).await;
             run_install(
                 legendary.command(epic::install_args(&app_name, &install_dir)),
                 "Legendary",
@@ -1378,6 +1430,8 @@ async fn install(
             .await?
         }
         StoreKind::Amazon => {
+            let folder = install_dir.join(amazon::folder_name(&entry.title));
+            log_install_path(&log_path, &folder);
             install_amazon(
                 app,
                 &app_name,
@@ -1463,6 +1517,7 @@ async fn install_gog(
         let manifests = gog::manifests_dir(&gogdl.config_dir);
         let _ = fs::remove_file(manifests.join(file_safe(app_name)));
     }
+    log_install_path(log_path, &install_dir.join(&plan.folder_name));
     run_install(
         gogdl.command(gog::download_args(app_name, install_dir)),
         "gogdl",
@@ -1560,6 +1615,7 @@ async fn install_amazon(
     emit: &(dyn Fn(f64) + Sync),
 ) -> Result<epic::InstalledGame, AppError> {
     let nile = nile(app).await?;
+    forget_missing_amazon(&nile, app_name).await;
     run_install(
         nile.command(amazon::install_args(app_name, install_dir)),
         "Nile",
@@ -1592,6 +1648,32 @@ async fn install_amazon(
         exe_path,
         prerequisites: amazon::post_install(&fuel),
     })
+}
+
+/// Makes Legendary forget a game whose files are gone: deleted by hand, or on
+/// a drive that isn't connected, and then only removed from the library.
+/// It would take it for installed and up to date, and download nothing.
+async fn forget_missing_epic(legendary: &Legendary, app_name: &str) {
+    let installed = legendary
+        .output(["list-installed", "--json"])
+        .await
+        .ok()
+        .and_then(|json| epic::parse_installed(&json, app_name).ok().flatten());
+    if installed.is_some_and(|game| !game.exe_path.is_file()) {
+        let _ = legendary
+            .output(["-y", "uninstall", app_name, "--keep-files"])
+            .await;
+    }
+}
+
+/// The same for Nile, whose uninstall skips files that aren't there.
+async fn forget_missing_amazon(nile: &Nile, app_name: &str) {
+    let installed = fs::read_to_string(nile.files_dir().join("installed.json"))
+        .ok()
+        .and_then(|json| amazon::parse_installed(&json, app_name).ok().flatten());
+    if installed.is_some_and(|dir| !dir.is_dir()) {
+        let _ = nile.output(["uninstall", app_name]).await;
+    }
 }
 
 /// Runs a store tool's install, its output into the log and its progress
@@ -1630,7 +1712,8 @@ async fn run_install(
     let last_emit = Mutex::new(None::<Instant>);
     let on_progress = |percent: f64| {
         if let Some(install) = installs.0.locked().get_mut(key) {
-            install.percent = percent;
+            // The redistributables' own run doesn't start over.
+            install.percent = install.percent.max(percent);
         }
         let mut last = last_emit.locked();
         if last.is_none_or(|at| at.elapsed() >= PROGRESS_INTERVAL) {
@@ -1716,17 +1799,44 @@ fn read_partial(path: &Path) -> BTreeMap<String, PathBuf> {
         .unwrap_or_default()
 }
 
+/// `path` with its symlinks followed, as far as it exists.
+fn resolved(path: &Path) -> PathBuf {
+    fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+const INSTALL_PATH: &str = "Install path: ";
+
+/// Where the game goes, from an install's log: Legendary says it, and for
+/// the others `log_install_path` does.
+fn logged_install_path(log: &str) -> Option<PathBuf> {
+    log.lines()
+        .find_map(|line| line.split_once(INSTALL_PATH))
+        .map(|(_, path)| PathBuf::from(path.trim_end()))
+}
+
+fn log_install_path(log_path: &Path, folder: &Path) {
+    if let Ok(mut log) = fs::OpenOptions::new().append(true).open(log_path) {
+        let _ = writeln!(log, "[laufzeit] {INSTALL_PATH}{}", folder.display());
+    }
+}
+
 /// Notes the folder an install made, for as long as the game isn't
-/// installed: whichever one is new in the install folder. With more than one
-/// there's no telling, so none is offered for deletion.
+/// installed: `folder`, where the tool put the game, if it (or the one it's
+/// in) is new in the install folder. Any other new one is someone else's.
 fn note_partial(
     partial: &mut BTreeMap<String, PathBuf>,
     app_name: &str,
+    folder: Option<&Path>,
     before: &BTreeSet<PathBuf>,
     after: &BTreeSet<PathBuf>,
 ) {
-    let mut new = after.difference(before);
-    if let (Some(dir), None) = (new.next(), new.next()) {
+    let Some(folder) = folder.map(resolved) else {
+        return;
+    };
+    if let Some(dir) = after
+        .difference(before)
+        .find(|dir| folder.starts_with(resolved(dir)))
+    {
         partial.insert(app_name.to_string(), dir.clone());
     }
 }
@@ -1736,6 +1846,7 @@ struct PartialInstall<'a> {
     app: &'a AppHandle,
     key: &'a (StoreKind, String),
     install_dir: &'a Path,
+    log_path: &'a Path,
     before: BTreeSet<PathBuf>,
 }
 
@@ -1758,7 +1869,15 @@ impl Drop for PartialInstall<'_> {
             partial.remove(app_name);
         } else {
             let after = subfolders(self.install_dir);
-            note_partial(&mut partial, app_name, &self.before, &after);
+            let log = fs::read(self.log_path).unwrap_or_default();
+            let folder = logged_install_path(&String::from_utf8_lossy(&log));
+            note_partial(
+                &mut partial,
+                app_name,
+                folder.as_deref(),
+                &self.before,
+                &after,
+            );
         }
         let _ = write_private(&path, &serde_json::to_vec(&partial).unwrap_or_default());
     }
@@ -1795,6 +1914,22 @@ pub fn list_partial_installs(app: AppHandle) -> Vec<StorePartialInstall> {
     all
 }
 
+/// Whether something of the library is in `dir`: a folder a game was added
+/// from meanwhile is that game's, and a prefix made in it holds saves.
+fn in_library(config: &AppConfig, dir: &Path) -> bool {
+    let dir = resolved(dir);
+    let games = config.games.iter().flat_map(|game| {
+        let install_path = game
+            .store
+            .as_ref()
+            .and_then(|link| link.install_path.as_ref());
+        std::iter::once(&game.exe_path).chain(install_path)
+    });
+    games
+        .chain(&known_prefixes(config))
+        .any(|path| resolved(path).starts_with(&dir))
+}
+
 /// Deletes what an unfinished install downloaded.
 #[tauri::command]
 pub async fn delete_partial_install(
@@ -1810,17 +1945,9 @@ pub async fn delete_partial_install(
     let Some(dir) = partial.get(&app_name).cloned() else {
         return Ok(());
     };
-    // A folder a game was added from meanwhile is that game's.
-    let in_use = state.locked().games.iter().any(|game| {
-        game.exe_path.starts_with(&dir)
-            || game.store.as_ref().is_some_and(|link| {
-                link.install_path
-                    .as_ref()
-                    .is_some_and(|path| path.starts_with(&dir))
-            })
-    });
+    let in_use = in_library(&state.locked(), &dir);
     if in_use {
-        return Err(format!("{} belongs to a game in the library", dir.display()).into());
+        return Err(format!("{} belongs to something in the library", dir.display()).into());
     }
     if dir.is_dir() {
         tokio::fs::remove_dir_all(&dir)
@@ -1951,7 +2078,8 @@ pub async fn uninstall_store_game(
                             path: info.display().to_string(),
                         });
                     }
-                    delete_game_dir(dir, &info)
+                    let prefixes = known_prefixes(&state.locked());
+                    delete_game_dir(dir, &info, &prefixes)
                         .map_err(|e| format!("Could not delete {}: {e}", dir.display()))?;
                 }
                 if let Ok(dir) = store_dir(&app, StoreKind::Gog) {
@@ -1985,9 +2113,22 @@ pub async fn uninstall_store_game(
     tokio::task::block_in_place(|| remove_game(app.clone(), launching, id))
 }
 
+/// Every prefix of the list or of a game.
+fn known_prefixes(config: &AppConfig) -> Vec<PathBuf> {
+    let listed = config.prefixes.iter().map(|prefix| &prefix.path);
+    let used = config.games.iter().map(|game| &game.prefix_path);
+    listed.chain(used).cloned().collect()
+}
+
 /// Deletes a game's folder, the file that tells whose it is last: if
 /// something can't be deleted, uninstalling again still knows the folder.
-fn delete_game_dir(dir: &Path, info: &Path) -> std::io::Result<()> {
+/// What has one of `prefixes` in it stays: an uninstall keeps prefixes.
+fn delete_game_dir(dir: &Path, info: &Path, prefixes: &[PathBuf]) -> std::io::Result<()> {
+    let prefixes: Vec<PathBuf> = prefixes.iter().map(|path| resolved(path)).collect();
+    if prefixes.contains(&resolved(dir)) {
+        return Err(std::io::Error::other("it's a prefix as well"));
+    }
+    let mut kept = false;
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
@@ -1995,10 +2136,18 @@ fn delete_game_dir(dir: &Path, info: &Path) -> std::io::Result<()> {
             continue;
         }
         if entry.file_type()?.is_dir() {
+            let real = resolved(&path);
+            if prefixes.iter().any(|prefix| prefix.starts_with(&real)) {
+                kept = true;
+                continue;
+            }
             fs::remove_dir_all(&path)?;
         } else {
             fs::remove_file(&path)?;
         }
+    }
+    if kept {
+        return fs::remove_file(info);
     }
     fs::remove_dir_all(dir)
 }

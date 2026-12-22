@@ -257,14 +257,47 @@ fn notes_the_one_folder_an_install_made() {
             .collect()
     };
     let mut partial = BTreeMap::new();
-    note_partial(&mut partial, "a", &dirs(&["Old"]), &dirs(&["Old", "New"]));
+    let own = Some(Path::new("/g/New"));
+    note_partial(
+        &mut partial,
+        "a",
+        own,
+        &dirs(&["Old"]),
+        &dirs(&["Old", "New"]),
+    );
     assert_eq!(partial["a"], Path::new("/g/New"));
     // Going on with it later makes no folder; it's still the same one.
-    note_partial(&mut partial, "a", &dirs(&["New"]), &dirs(&["New"]));
+    note_partial(&mut partial, "a", own, &dirs(&["New"]), &dirs(&["New"]));
     assert_eq!(partial["a"], Path::new("/g/New"));
-    // Two at once: whose is whose?
-    note_partial(&mut partial, "b", &dirs(&[]), &dirs(&["X", "Y"]));
-    assert!(!partial.contains_key("b"));
+}
+
+#[test]
+fn never_notes_a_folder_something_else_made_meanwhile() {
+    let dirs = |names: &[&str]| -> BTreeSet<PathBuf> {
+        names
+            .iter()
+            .map(|name| Path::new("/g").join(name))
+            .collect()
+    };
+    let mut partial = BTreeMap::new();
+    // Failed before it made its folder, while the user copied one there.
+    let own = Some(Path::new("/g/Own"));
+    note_partial(&mut partial, "a", own, &dirs(&[]), &dirs(&["Backup"]));
+    note_partial(&mut partial, "a", None, &dirs(&[]), &dirs(&["Backup"]));
+    assert!(partial.is_empty());
+    // Both made one: its own is the one to delete.
+    note_partial(
+        &mut partial,
+        "a",
+        own,
+        &dirs(&[]),
+        &dirs(&["Backup", "Own"]),
+    );
+    assert_eq!(partial["a"], Path::new("/g/Own"));
+    // A game folder two levels deep goes with the one above it.
+    let deep = Some(Path::new("/g/Studio/Game"));
+    note_partial(&mut partial, "b", deep, &dirs(&[]), &dirs(&["Studio"]));
+    assert_eq!(partial["b"], Path::new("/g/Studio"));
 }
 
 #[test]
@@ -279,7 +312,7 @@ fn a_games_folder_goes_with_everything_in_it() {
     let elsewhere = dir.join("saves");
     fs::create_dir_all(&elsewhere).unwrap();
     std::os::unix::fs::symlink(&elsewhere, game.join("saves")).unwrap();
-    delete_game_dir(&game, &info).unwrap();
+    delete_game_dir(&game, &info, &[]).unwrap();
     assert!(!game.exists());
     assert!(elsewhere.is_dir());
 }
@@ -289,4 +322,205 @@ fn tells_the_free_space_of_a_folder_yet_to_be_made() {
     let dir = TestDir::new("free-space");
     assert!(free_disk_space(dir.join("not/yet")).is_some());
     assert_eq!(free_disk_space(PathBuf::from("relative")), None);
+}
+
+/// A stand-in for a store's tool. Written by a process of its own: one this
+/// one had open for writing can't be started while another test forks.
+fn fake_tool(path: &Path, script: &str) {
+    let status = std::process::Command::new("sh")
+        .args(["-c", r#"printf %s "$1" > "$0" && chmod +x "$0""#])
+        .arg(path)
+        .arg(format!("#!/bin/sh\n{script}"))
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
+
+#[test]
+fn epic_forgets_a_game_whose_files_are_gone_before_installing_it_again() {
+    let dir = TestDir::new("epic-forget");
+    let legendary = Legendary {
+        binary: dir.join("legendary"),
+        config_dir: dir.join("config"),
+    };
+    let game_dir = dir.join("Game");
+    fs::create_dir_all(&game_dir).unwrap();
+    fs::write(game_dir.join("a.exe"), "x").unwrap();
+    let calls = dir.join("calls");
+    fake_tool(
+        &legendary.binary,
+        &format!(
+            r#"echo "$@" >> '{}'
+echo '[{{"app_name": "Lantern", "install_path": "{}", "executable": "a.exe"}}]'"#,
+            calls.display(),
+            game_dir.display()
+        ),
+    );
+    let uninstalled = || {
+        fs::read_to_string(&calls)
+            .unwrap_or_default()
+            .lines()
+            .any(|line| line.contains("uninstall Lantern") && line.contains("--keep-files"))
+    };
+    tauri::async_runtime::block_on(async {
+        forget_missing_epic(&legendary, "Lantern").await;
+        assert!(!uninstalled(), "its files are there");
+        fs::remove_dir_all(&game_dir).unwrap();
+        forget_missing_epic(&legendary, "Lantern").await;
+        assert!(uninstalled());
+    });
+}
+
+#[test]
+fn amazon_forgets_a_game_whose_files_are_gone_before_installing_it_again() {
+    let dir = TestDir::new("amazon-forget");
+    let nile = Nile {
+        binary: dir.join("nile"),
+        config_dir: dir.join("config"),
+    };
+    let game_dir = dir.join("Game");
+    fs::create_dir_all(&game_dir).unwrap();
+    fs::create_dir_all(nile.files_dir()).unwrap();
+    fs::write(
+        nile.files_dir().join("installed.json"),
+        serde_json::json!([{ "id": "amzn1", "path": game_dir }]).to_string(),
+    )
+    .unwrap();
+    let calls = dir.join("calls");
+    fake_tool(
+        &nile.binary,
+        &format!(r#"echo "$@" >> '{}'"#, calls.display()),
+    );
+    let called = || fs::read_to_string(&calls).unwrap_or_default();
+    tauri::async_runtime::block_on(async {
+        forget_missing_amazon(&nile, "amzn1").await;
+        assert_eq!(called(), "", "its files are there");
+        fs::remove_dir_all(&game_dir).unwrap();
+        forget_missing_amazon(&nile, "amzn1").await;
+        assert_eq!(called(), "uninstall amzn1\n");
+    });
+}
+
+#[test]
+fn a_leftover_folder_with_something_of_the_library_in_it_is_kept() {
+    let dir = TestDir::new("leftover-in-use");
+    let leftover = dir.join("disk/Jotun");
+    fs::create_dir_all(leftover.join("pfx")).unwrap();
+    fs::write(leftover.join("jotun.exe"), "x").unwrap();
+    std::os::unix::fs::symlink(dir.join("disk"), dir.join("Games")).unwrap();
+    let empty: AppConfig =
+        serde_json::from_value(serde_json::json!({ "runners_dir": "/r" })).unwrap();
+    assert!(!in_library(&empty, &leftover));
+
+    let mut added = empty.clone();
+    added.games.push(game(INSTALLED_ID, None));
+    added.games[0].exe_path = leftover.join("jotun.exe");
+    assert!(in_library(&added, &leftover));
+    // The same folder by another way.
+    assert!(in_library(&added, &dir.join("Games/Jotun")));
+
+    let mut prefix = empty.clone();
+    prefix.prefixes.push(PrefixInfo {
+        path: leftover.join("pfx"),
+    });
+    assert!(in_library(&prefix, &leftover));
+}
+
+#[test]
+fn uninstalling_keeps_a_prefix_inside_the_games_folder() {
+    let dir = TestDir::new("delete-game-prefix");
+    let game = dir.join("Game");
+    let saves = game.join("pfx/drive_c/users/steamuser/save.dat");
+    fs::create_dir_all(saves.parent().unwrap()).unwrap();
+    fs::write(&saves, "x").unwrap();
+    fs::write(game.join("game.exe"), "x").unwrap();
+    let info = game.join("goggame-1.info");
+    fs::write(&info, "{}").unwrap();
+    // A folder that is a prefix itself can't be told apart from the game.
+    assert!(delete_game_dir(&game, &info, std::slice::from_ref(&game)).is_err());
+    assert!(saves.is_file() && info.is_file());
+    // One around the game (installed into its drive_c) is no reason to stay.
+    delete_game_dir(&game, &info, &[game.join("pfx"), dir.to_path_buf()]).unwrap();
+    assert!(saves.is_file());
+    assert!(!info.exists() && !game.join("game.exe").exists());
+}
+
+#[test]
+fn an_unfinished_install_is_continued_where_it_is() {
+    let config: StoresConfig =
+        serde_json::from_value(serde_json::json!({ "install_dirs": { "gog": "/new" } })).unwrap();
+    let dir = TestDir::new("continue");
+    let left = dir.join("Jotun");
+    let partial = BTreeMap::from([("1".to_string(), left.clone())]);
+    let proposed = |app_name| proposed_install_dir(&config, &partial, StoreKind::Gog, app_name);
+    // Deleted by hand meanwhile: nothing to go on with.
+    assert_eq!(proposed("1"), Some("/new".into()));
+    fs::create_dir(&left).unwrap();
+    assert_eq!(proposed("1"), Some(dir.to_path_buf()));
+    assert_eq!(proposed("2"), Some("/new".into()));
+}
+
+#[test]
+fn no_install_starts_once_laufzeit_ends_them() {
+    let installs = StoreInstalls::default();
+    let slot = installs.start(&(StoreKind::Epic, "A".into())).ok().unwrap();
+    std::thread::scope(|scope| {
+        let ending = scope.spawn(|| tauri::async_runtime::block_on(installs.end_all()));
+        while !installs.0.locked().values().all(|i| i.cancelled) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        drop(slot);
+        // The window starts the next one waiting as soon as one ends.
+        assert!(installs.start(&(StoreKind::Epic, "B".into())).is_err());
+        ending.join().unwrap();
+    });
+}
+
+/// Runs `script` as a store's tool would run, and returns what became of it
+/// and the progress a reloaded window would see.
+fn install_by(script: &str, percent: f64) -> (Result<(), AppError>, f64, String) {
+    let dir = TestDir::new("run-install");
+    let log = dir.join("log");
+    fs::write(&log, "").unwrap();
+    let installs = StoreInstalls::default();
+    let key = (StoreKind::Gog, "1".to_string());
+    let _slot = installs.start(&key).ok().unwrap();
+    installs.0.locked().get_mut(&key).unwrap().percent = percent;
+    let mut command = tokio::process::Command::new("sh");
+    command.args(["-c", script]);
+    let result =
+        tauri::async_runtime::block_on(run_install(command, "sh", &log, &installs, &key, &|_| {}));
+    let percent = installs.0.locked()[&key].percent;
+    (result, percent, fs::read_to_string(&log).unwrap())
+}
+
+#[test]
+fn a_tools_output_is_followed_past_a_line_that_is_not_utf8() {
+    let (result, percent, log) = install_by(
+        r"printf 'Writing Caf\351.pak\n'; sleep 0.3; echo '= Progress: 50.00 1/2'; echo done",
+        0.0,
+    );
+    result.unwrap();
+    assert_eq!(percent, 50.0);
+    assert!(log.contains("Writing Caf\u{fffd}.pak") && log.contains("done"));
+}
+
+#[test]
+fn progress_does_not_start_over_with_the_redistributables() {
+    let (result, percent, _) = install_by("echo '= Progress: 3.00 1/30'", 100.0);
+    result.unwrap();
+    assert_eq!(percent, 100.0);
+}
+
+#[test]
+fn reads_where_a_game_goes_from_the_log() {
+    let log = "[cli] INFO: Preparing download\n[Core] INFO: Install path: /g/Hollow Lantern\n";
+    assert_eq!(logged_install_path(log), Some("/g/Hollow Lantern".into()));
+    assert_eq!(logged_install_path("[cli] ERROR: Login failed!"), None);
+    let dir = TestDir::new("log-path");
+    let log = dir.join("log");
+    fs::write(&log, "").unwrap();
+    log_install_path(&log, Path::new("/g/Jotun"));
+    let written = fs::read_to_string(&log).unwrap();
+    assert_eq!(logged_install_path(&written), Some("/g/Jotun".into()));
 }
