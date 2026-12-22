@@ -1,5 +1,6 @@
 pub mod about;
 pub mod backup;
+pub mod big_picture;
 pub mod binary_vdf;
 pub mod compatibility;
 pub mod flatpak_extensions;

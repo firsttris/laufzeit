@@ -35,9 +35,22 @@
   } = $props();
 
   const item = new GameItem(() => game);
+
+  // Play, cancel and stop take each other's place: so does the focus.
+  let actions: HTMLElement;
+  let phase = $derived(runState?.running ? "running" : runState?.initializing ? "initializing" : "idle");
+  let hadFocus = false;
+  $effect.pre(() => {
+    void phase;
+    hadFocus = actions?.querySelector(".main") === document.activeElement;
+  });
+  $effect(() => {
+    void phase;
+    if (hadFocus) actions.querySelector<HTMLElement>(".main")?.focus({ preventScroll: true });
+  });
 </script>
 
-<div class="actions">
+<div class="actions" bind:this={actions}>
   {#if runState?.running}
     <button type="button" class="danger main" onclick={() => attempt(() => killGame(game.id))}>
       <Square size="1rem" fill="currentColor" aria-hidden="true" />

@@ -63,7 +63,7 @@ In short per area; the details are on the linked page of the [documentation](htt
 
 | Area | What Laufzeit does |
 |---|---|
-| 🎮 [Library](https://firsttris.github.io/laufzeit/user-guide.html#the-library) | Grid and list with search, card size and sorting, *Continue playing*, installed and store games in their own sections, play time, a page per game with description, pictures and play time, launch arguments and environment variables |
+| 🎮 [Library](https://firsttris.github.io/laufzeit/user-guide.html#the-library) | Grid and list with search, card size and sorting, *Continue playing*, installed and store games in their own sections, play time and [statistics](https://firsttris.github.io/laufzeit/user-guide.html#statistics), a page per game with description, pictures and quick settings, [Big Picture](https://firsttris.github.io/laufzeit/user-guide.html#big-picture) for a controller, launch arguments and environment variables |
 | 🗂️ [Organizing](https://firsttris.github.io/laufzeit/user-guide.html#favorites-categories-and-hidden-games) | Your own categories (*Kids*, *Co-op*, …), favorites and hidden games as chips above the library; a game can be in several categories |
 | 🩺 [Compatibility](https://firsttris.github.io/laufzeit/user-guide.html#the-games-page) | The [ProtonDB](https://www.protondb.com) rating and whether umu-protonfixes has fixes, on every card; test results (works, with issues, broken) with a note |
 | 📦 [Installers](https://firsttris.github.io/laufzeit/user-guide.html#installing-a-game-from-its-setup-program) | Setup files and disc images run in the prefix you choose, from the app, the command line or your file manager's *Open With*; the shortcut they create becomes the game |
@@ -148,6 +148,10 @@ Store logins stay with you: you sign in in the browser and hand the agent what t
   <tr>
     <td width="50%"><a href="docs/screenshot-downloads.png?raw=true"><img src="docs/screenshot-downloads.png" alt="Downloads: two store games installing with their progress"></a><br><sub><b>Downloads</b>: store games installing</sub></td>
     <td width="50%"><a href="docs/screenshot-settings.png?raw=true"><img src="docs/screenshot-settings.png" alt="The overlay settings: MangoHud presets, a live preview, position, colors and the values to show"></a><br><sub><b>Overlay</b>: MangoHud with presets and a live preview</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/screenshot-big-picture.png?raw=true"><img src="docs/screenshot-big-picture.png" alt="Big Picture: large covers in rows, with the picture and the description of the chosen game above them"></a><br><sub><b>Big Picture</b>: for a controller, the TV and the Steam Deck</sub></td>
+    <td width="50%"><a href="docs/screenshot-statistics.png?raw=true"><img src="docs/screenshot-statistics.png" alt="Statistics: play time in total and per day, and the games played most"></a><br><sub><b>Statistics</b>: how much you played, and what</sub></td>
   </tr>
 </table>
 

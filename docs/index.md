@@ -84,6 +84,22 @@ umu-protonfixes has fixes for it.
 
 <div class="showcase-feature" markdown>
 <div markdown>
+<span class="showcase-kicker">On the couch</span>
+
+## Big Picture, for a controller
+
+Large covers, your favorites and what you played last, all with the D-pad. On the Steam Deck it starts
+by itself in Game Mode. It's the same library, with every setting still on the game's page.
+
+[Big Picture](user-guide.md#big-picture)
+</div>
+<div class="showcase-shot" markdown>
+![Big Picture: large covers in rows, with the picture and the description of the chosen game above them](screenshot-big-picture.png){ width="1280" height="800" loading="lazy" }
+</div>
+</div>
+
+<div class="showcase-feature" markdown>
+<div markdown>
 <span class="showcase-kicker">Stores</span>
 
 ## Epic, GOG and Amazon next to your own games

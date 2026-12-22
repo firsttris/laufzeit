@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ChartColumn from "@lucide/svelte/icons/chart-column";
+  import Tv from "@lucide/svelte/icons/tv";
   import CircleArrowUp from "@lucide/svelte/icons/circle-arrow-up";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
@@ -27,6 +29,7 @@
   import ArtworkPicker from "#lib/components/ArtworkPicker.svelte";
   import InstallDialog from "#lib/components/InstallDialog.svelte";
   import StoreInstallDialog from "#lib/components/StoreInstallDialog.svelte";
+  import StatisticsView from "#lib/components/StatisticsView.svelte";
   import StoresSettings from "#lib/components/StoresSettings.svelte";
   import BackupSettings from "#lib/components/BackupSettings.svelte";
   import { takeRestoredBackup } from "#lib/stores/backup.ts";
@@ -34,6 +37,7 @@
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte";
   import { actionError } from "#lib/stores/actionError.ts";
   import { followGamepads } from "#lib/gamepad.ts";
+  import { jumpShelf, setFullscreen, startsInBigPicture } from "#lib/bigPicture.ts";
   import { hasUnsaved } from "#lib/unsaved.ts";
   import Modal from "#lib/components/Modal.svelte";
   import UpdateDialog from "#lib/components/UpdateDialog.svelte";
@@ -53,7 +57,19 @@
   import { update, watchForUpdates } from "#lib/stores/updates.ts";
   import type { Game, StoreGame } from "#lib/types.ts";
 
-  type View = "library" | "prefixes" | "runners" | "performance" | "graphics" | "overlay" | "proton" | "stores" | "downloads" | "steamgriddb" | "backup";
+  type View =
+    | "library"
+    | "statistics"
+    | "prefixes"
+    | "runners"
+    | "performance"
+    | "graphics"
+    | "overlay"
+    | "proton"
+    | "stores"
+    | "downloads"
+    | "steamgriddb"
+    | "backup";
   // Right after a restore (which reloads the window), back on the Backup
   // page, saying what was restored.
   const restoredBackup = takeRestoredBackup();
@@ -70,6 +86,7 @@
       items: [
         { view: "library", label: () => m.nav_library(), icon: Library },
         { view: "downloads", label: () => m.nav_downloads(), icon: Download },
+        { view: "statistics", label: () => m.nav_statistics(), icon: ChartColumn },
         { view: "prefixes", label: () => m.nav_prefixes(), icon: Box },
         { view: "runners", label: () => m.nav_runners(), icon: Layers },
       ],
@@ -182,18 +199,56 @@
 
   // The gamepad's shoulder buttons.
   function turnPage(step: 1 | -1) {
+    if (big) {
+      if (openGameKey === null) jumpShelf(step);
+      return;
+    }
     const views = NAV.flatMap((group) => group.items.map((item) => item.view));
     show(views[(views.indexOf(view) + step + views.length) % views.length]!);
   }
 
   onMount(() => followGamepads(turnPage));
 
+  // The view for a controller: the library alone, larger and filling the screen.
+  let big = $state(false);
+
+  function enterBigPicture() {
+    leave(() => {
+      view = "library";
+      openGameKey = null;
+      big = true;
+      setFullscreen(true).catch(() => {});
+    });
+  }
+
+  function exitBigPicture() {
+    big = false;
+    openGameKey = null;
+    setFullscreen(false).catch(() => {});
+  }
+
+  $effect(() => {
+    document.documentElement.classList.toggle("big-picture", big);
+  });
+
+  onMount(() => {
+    // Gamescope fills the screen with it already.
+    startsInBigPicture()
+      .then((starts) => {
+        if (!starts || restoredBackup) return;
+        // It shows the library, whatever was opened until the answer.
+        view = "library";
+        big = true;
+      })
+      .catch(() => {});
+  });
+
   let updatesOpen = $state(false);
   onMount(watchForUpdates);
 </script>
 
 <div class="shell">
-  <nav class="sidebar">
+  <nav class="sidebar" hidden={big}>
     <div class="brand"><img src="/favicon.png" alt="">Laufzeit</div>
     {#each NAV as group (group.items[0].view)}
       {#if group.label}
@@ -216,6 +271,10 @@
       {/each}
     {/each}
     <div class="nav-spacer"></div>
+    <button type="button" class="nav-item" title={m.nav_bigPictureTitle()} onclick={enterBigPicture}>
+      <Tv size="1.15rem" aria-hidden="true" />
+      {m.nav_bigPicture()}
+    </button>
     <div class="lang-switch segmented" role="group" aria-label={m.nav_languageSwitcher()}>
       {#each ["de", "en"] as const as lng (lng)}
         <button type="button" class:active={getLocale() === lng} aria-pressed={getLocale() === lng} onclick={() => setLocale(lng as Locale)}>
@@ -248,10 +307,13 @@
         }}
         onInstallStoreGame={(game) => (installingStoreGame = game)}
         onShowPrefix={(path) => {
+          // Its page is only in the desktop view.
+          if (big) exitBigPicture();
           prefixFocus = path;
           view = "prefixes";
         }}
         bind:openKey={openGameKey}
+        onExitBig={big ? exitBigPicture : undefined}
       >
         {#snippet header()}
           <div class="page-header">
@@ -280,6 +342,13 @@
           </div>
         {/snippet}
       </GameList>
+    {:else if view === "statistics"}
+      <StatisticsView
+        onOpen={(key) => {
+          show("library");
+          openGameKey = key;
+        }}
+      />
     {:else if view === "prefixes"}
       <PrefixManager
         focusPath={prefixFocus}
@@ -395,6 +464,10 @@
     padding: 1.1rem 0.8rem 0.9rem;
     gap: 2px;
     overflow-y: auto;
+  }
+
+  .sidebar[hidden] {
+    display: none;
   }
 
   .brand {

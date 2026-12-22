@@ -184,6 +184,16 @@ pub(crate) fn runtime() -> tauri_runtime_cef::Cef {
     })
 }
 
+/// What of the window is as it was left on the next start: the size, position
+/// and maximized state. Not its visibility: quitting from the tray while the
+/// window is hidden must not make the next start hidden too. Nor that it
+/// filled the screen: that's Big Picture's, and the next start may well be in
+/// the desktop view, which has no way out of it.
+fn remembered_window_state() -> tauri_plugin_window_state::StateFlags {
+    use tauri_plugin_window_state::StateFlags;
+    StateFlags::all() - StateFlags::VISIBLE - StateFlags::FULLSCREEN
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let args: Vec<String> = std::env::args().collect();
@@ -251,15 +261,9 @@ pub fn run() {
             None => single_instance,
         };
         builder = builder.plugin(single_instance.build());
-        // Reopens the window at the size, position and maximized state it
-        // was left in. Not its visibility: quitting from the tray while the
-        // window is hidden must not make the next start hidden too.
         builder = builder.plugin(
             tauri_plugin_window_state::Builder::default()
-                .with_state_flags(
-                    tauri_plugin_window_state::StateFlags::all()
-                        - tauri_plugin_window_state::StateFlags::VISIBLE,
-                )
+                .with_state_flags(remembered_window_state())
                 .build(),
         );
     }
@@ -465,6 +469,8 @@ pub fn run() {
             set_ui_locale,
             open_log,
             open_release_notes,
+            commands::big_picture::starts_in_big_picture,
+            commands::big_picture::set_fullscreen,
             commands::updates::check_for_update,
             commands::updates::open_update_page,
             commands::updates::install_update,

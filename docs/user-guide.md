@@ -76,6 +76,16 @@ How well it runs:
 The ProtonDB rating also shows on the cards, and both in the list view, so you can see before installing a store game whether
 it's likely to run. Play time is counted for every launch, also from Steam.
 
+**Quick settings** on the page switch what's changed most, for this game only and from its next start:
+the runner, the FPS display, GameMode and Gamescope. *All settings* opens the rest, such as
+environment variables; see [Game settings](#game-settings).
+
+### Statistics
+
+**Statistics** in the sidebar shows how long you played: in total, in the last 7 days, on each of the
+last 30 days, and which games most. Play time is counted by day since the version that brought this
+page; what you played before is only in the totals.
+
 ### Updating Laufzeit
 
 When there is a new version, a button for it appears at the bottom of the sidebar. It shows what's new
@@ -99,6 +109,19 @@ for the newest version on start and once a day; switch that off in the same wind
 - **Gamepad**: the D-pad or the left stick moves, **A** presses, **B** goes back, and the shoulder
   buttons switch between the pages in the sidebar. Laufzeit only listens while its window has the
   focus, so it leaves a running game alone. Text needs a keyboard.
+
+### Big Picture
+
+**Big Picture** at the bottom of the sidebar turns Laufzeit into a view for the couch: it fills the
+screen, with large covers in rows (*Continue playing*, your favorites, everything installed, and what
+your stores still have for you) and the picture of the chosen game behind them. **A** opens a game's
+page with everything on it, **B** goes back, and the shoulder buttons jump from row to row. *Desktop
+view* at the top leads back.
+
+It's the same library, not a second one. In the **Steam Deck's Game Mode**, and in any other Gamescope
+session, Laufzeit starts in this view by itself: add Laufzeit to Steam as a non-Steam game to have it
+there. To type something, such as in the search of the desktop view, open Steam's keyboard with
+**Steam + X**.
 
 ### Downloads
 

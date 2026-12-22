@@ -89,6 +89,23 @@ fn activity_keeps_the_first_added_time_and_sums_sessions() {
 }
 
 #[test]
+fn playtime_is_kept_by_day() {
+    // Noon, so that it's the same day in most of the world.
+    const NOON: u64 = 1_798_113_600;
+    const DAY: u64 = 24 * 60 * 60;
+    let mut library = LibraryConfig::default();
+    library.record_session("a", NOON, Duration::from_secs(60));
+    library.record_session("a", NOON + 60, Duration::from_secs(90));
+    library.record_session("a", NOON + DAY, Duration::from_secs(30));
+    library.record_session("a", NOON + 2 * DAY, Duration::ZERO);
+    let days: Vec<_> = library.activity["a"].days.clone().into_iter().collect();
+    assert_eq!(days.len(), 2);
+    assert_eq!((days[0].1, days[1].1), (150, 30));
+    assert!(days[0].0 < days[1].0);
+    assert!(days[0].0.starts_with("2026-12-2"), "{}", days[0].0);
+}
+
+#[test]
 fn forgetting_a_game_drops_it_everywhere() {
     let mut library = LibraryConfig::default();
     library.create_category("Kinder").unwrap();

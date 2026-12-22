@@ -51,6 +51,7 @@
   import GamePageActions from "./GamePageActions.svelte";
   import GameFallbackIcon from "./GameFallbackIcon.svelte";
   import Play from "@lucide/svelte/icons/play";
+  import QuickSettings from "./QuickSettings.svelte";
   import TrailerPlayer from "./TrailerPlayer.svelte";
   import StoreInstallError from "./StoreInstallError.svelte";
 
@@ -79,7 +80,11 @@
 
   // The keyboard goes on from here: what opened the page is hidden now.
   let page: HTMLElement;
-  onMount(() => page.focus({ preventScroll: true }));
+  // With a controller (BigPicture.svelte), straight at the button to play or install.
+  onMount(() => {
+    const play = document.documentElement.classList.contains("big-picture") ? page.querySelector<HTMLElement>("button.main, button.install") : null;
+    (play ?? page).focus({ preventScroll: true });
+  });
 
   let key = $derived(entry.key);
   let game = $derived(entry.kind === "game" ? entry.game : null);
@@ -467,6 +472,10 @@
             </a>
           {/if}
         </section>
+      {/if}
+
+      {#if game}
+        <QuickSettings {game} onMore={() => onEdit(game)} />
       {/if}
 
       <section class="card-box">

@@ -100,6 +100,10 @@ pub struct GameActivity {
     pub last_played: Option<u64>,
     #[serde(default)]
     pub playtime_secs: u64,
+    /// Seconds played by day (`2026-12-24`, in local time). What was played
+    /// before this was recorded is only in `playtime_secs`.
+    #[serde(default)]
+    pub days: BTreeMap<String, u64>,
 }
 
 /// The key the library's organization uses for a store's game:
@@ -121,6 +125,26 @@ pub fn now_secs() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs())
+}
+
+/// The day `secs` since the Unix epoch falls on here, as `2026-12-24`.
+fn local_day(secs: u64) -> Option<String> {
+    let time = libc::time_t::try_from(secs).ok()?;
+    let mut day = std::mem::MaybeUninit::<libc::tm>::uninit();
+    // SAFETY: both pointers are valid, and `day` is only read once
+    // localtime_r says it filled it in.
+    let day = unsafe {
+        if libc::localtime_r(&time, day.as_mut_ptr()).is_null() {
+            return None;
+        }
+        day.assume_init()
+    };
+    Some(format!(
+        "{:04}-{:02}-{:02}",
+        day.tm_year + 1900,
+        day.tm_mon + 1,
+        day.tm_mday
+    ))
 }
 
 fn toggle(list: &mut Vec<String>, key: &str, on: bool) {
@@ -240,11 +264,15 @@ impl LibraryConfig {
         activity.added_at.get_or_insert(at);
     }
 
-    /// Adds a played session ending at `ended`.
+    /// Adds a played session ending at `ended`; all of it counts for that
+    /// day, since a running game's time is added every few minutes.
     pub fn record_session(&mut self, key: &str, ended: u64, played: Duration) {
         let activity = self.activity.entry(key.to_string()).or_default();
         activity.last_played = Some(ended);
         activity.playtime_secs += played.as_secs();
+        if let Some(day) = local_day(ended).filter(|_| played.as_secs() > 0) {
+            *activity.days.entry(day).or_default() += played.as_secs();
+        }
     }
 
     /// After `game` was removed from the library: a store game stays in it

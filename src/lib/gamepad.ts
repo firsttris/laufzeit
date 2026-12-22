@@ -97,7 +97,8 @@ function move(direction: Direction) {
   // opened: start at what's most likely wanted there.
   if (!active || !targets.includes(active)) {
     const inside = targets.filter((el) => !el.closest("nav"));
-    const start = [".cover-hit", ".main", ".primary"].map((kind) => inside.find((el) => el.matches(kind))).find(Boolean) ?? inside[0] ?? targets[0];
+    const start =
+      ["[data-start]", ".cover-hit", ".main", ".primary"].map((kind) => inside.find((el) => el.matches(kind))).find(Boolean) ?? inside[0] ?? targets[0];
     start?.focus();
     return;
   }
