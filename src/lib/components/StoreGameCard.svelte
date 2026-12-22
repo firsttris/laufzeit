@@ -106,6 +106,11 @@
   .card {
     display: flex;
     flex-direction: column;
+    /* Off the screen it isn't drawn at all; the margin keeps the shadow and
+       the lift when it is. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 270px;
+    overflow-clip-margin: 2rem;
   }
 
   .cover-wrap {

@@ -5,7 +5,7 @@
   import ProtonEditor from "#lib/components/ProtonEditor.svelte";
   import SettingsPanel from "#lib/components/SettingsPanel.svelte";
   import { listProtonOptions, protonConfig, refreshProtonConfig, saveProtonConfig } from "#lib/stores/proton.ts";
-  import { refreshRunners, runners } from "#lib/stores/runners.ts";
+  import { newestFirst, refreshRunners, runners } from "#lib/stores/runners.ts";
   import type { Fsr4Model, ProtonOption } from "#lib/types.ts";
   import { guardUnsaved, sameSettings } from "#lib/unsaved.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
@@ -18,9 +18,9 @@
 
   // Which switches exist depends on the Proton version, so the list comes
   // from one installed runner — the newest by name unless picked otherwise.
-  const protonRunners = $derived($runners.filter((r) => r.kind === "proton"));
+  const protonRunners = $derived(newestFirst($runners.filter((r) => r.kind === "proton")));
   let pickedRunnerId = $state("");
-  const runnerId = $derived(protonRunners.some((r) => r.id === pickedRunnerId) ? pickedRunnerId : (protonRunners.at(-1)?.id ?? ""));
+  const runnerId = $derived(protonRunners.some((r) => r.id === pickedRunnerId) ? pickedRunnerId : (protonRunners[0]?.id ?? ""));
   let options = $state<ProtonOption[]>([]);
   let optionsError = $state<unknown>(null);
 

@@ -4,6 +4,7 @@
   to try again or dismiss.
 -->
 <script lang="ts">
+  import { attempt } from "#lib/stores/actionError.ts";
   import Download from "@lucide/svelte/icons/download";
   import * as m from "#lib/paraglide/messages.js";
   import { onMount, untrack } from "svelte";
@@ -150,7 +151,7 @@
             {/if}
           </div>
         </div>
-        <button type="button" onclick={() => game && cancelStoreInstall(game.store, game.app_name)} disabled={!game}>{m.common_cancel()}</button>
+        <button type="button" onclick={() => game && attempt(() => cancelStoreInstall(game.store, game.app_name))} disabled={!game}>{m.common_cancel()}</button>
       </li>
     {/each}
   </ul>

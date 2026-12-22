@@ -115,7 +115,9 @@ code {
 }
 
 /* One focus ring for everything reached by keyboard, so it's always clear where focus is. */
-:focus-visible {
+:focus-visible,
+/* With a gamepad, wherever the focus is. */
+[data-gamepad] :focus {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -664,8 +666,14 @@ button.chip.active:hover:not(:disabled) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1.5rem;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
   margin-bottom: 1.5rem;
+}
+
+.page-header > :first-child {
+  min-width: min(20rem, 100%);
+  flex: 1;
 }
 
 .page-header .subtitle {

@@ -1,5 +1,6 @@
 <!-- An installed game's buttons on its page: play or stop, edit, and the ⋮ menu with the rest. -->
 <script lang="ts">
+  import { attempt } from "#lib/stores/actionError.ts";
   import * as m from "#lib/paraglide/messages.js";
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
@@ -38,12 +39,12 @@
 
 <div class="actions">
   {#if runState?.running}
-    <button type="button" class="danger main" onclick={() => killGame(game.id)}>
+    <button type="button" class="danger main" onclick={() => attempt(() => killGame(game.id))}>
       <Square size="1rem" fill="currentColor" aria-hidden="true" />
       {m.details_stop()}
     </button>
   {:else if runState?.initializing}
-    <button type="button" class="main" title={m.gameCard_playCancel()} onclick={() => cancelLaunch(game.id)}>
+    <button type="button" class="main" title={m.gameCard_playCancel()} onclick={() => attempt(() => cancelLaunch(game.id))}>
       <span class="spin"><LoaderCircle size="1.1rem" aria-hidden="true" /></span>
       {m.gameCard_initializing()}
       <X size="1.05rem" aria-hidden="true" />

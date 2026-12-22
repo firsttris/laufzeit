@@ -54,6 +54,15 @@
     };
   });
 
+  /**
+   * Moves the dialog to the page's body: a card that isn't drawn off the
+   * screen (`content-visibility`) would hold it, and cut it off.
+   */
+  function onBody(node: HTMLElement) {
+    document.body.appendChild(node);
+    return { destroy: () => node.remove() };
+  }
+
   function handleKeydown(event: KeyboardEvent) {
     if (!layer || !isTopLayer(layer.id)) return;
     if (event.key === "Escape") {
@@ -74,6 +83,7 @@
   <!-- Only a click on the backdrop itself closes: neither one inside the panel, nor one that began
        there (selecting text and letting go outside counts as a click on the backdrop). -->
   <div
+    use:onBody
     class="backdrop"
     onpointerdown={(e) => (pressedBackdrop = e.target === e.currentTarget)}
     onclick={(e) => e.target === e.currentTarget && pressedBackdrop && close()}

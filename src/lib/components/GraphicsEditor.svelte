@@ -41,10 +41,10 @@
     compact?: boolean;
   } = $props();
 
-  const monitorChoices: { value: LaunchMonitor; label: string }[] = [
+  const monitorChoices = $derived<{ value: LaunchMonitor; label: string }[]>([
     { value: "primary", label: m.graphicsEditor_monitorPrimary() },
     { value: "laufzeit", label: m.graphicsEditor_monitorLaufzeit() },
-  ];
+  ]);
 
   const filters: GamescopeFilter[] = ["fsr", "nis", "linear", "nearest", "pixel", "integer"];
   const makoModes: MakoMode[] = ["quality", "balanced", "performance", "extra-performance"];

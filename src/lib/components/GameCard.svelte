@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { attempt } from "#lib/stores/actionError.ts";
   import Square from "@lucide/svelte/icons/square";
   import X from "@lucide/svelte/icons/x";
   import Play from "@lucide/svelte/icons/play";
@@ -110,7 +111,7 @@
           type="button"
           class="play-btn"
           class:running={runState?.running}
-          onclick={() => (runState?.running ? killGame(game.id) : runState?.initializing ? cancelLaunch(game.id) : launchGame(game.id))}
+          onclick={() => attempt(() => (runState?.running ? killGame(game.id) : runState?.initializing ? cancelLaunch(game.id) : launchGame(game.id)))}
           class:starting={runState?.initializing}
           aria-label={runState?.running ? m.gameCard_playKill() : runState?.initializing ? m.gameCard_playCancel() : m.gameCard_playStart()}
           title={runState?.running ? m.gameCard_playKill() : runState?.initializing ? m.gameCard_playCancel() : m.gameCard_playStart()}
@@ -135,6 +136,11 @@
   .card {
     display: flex;
     flex-direction: column;
+    /* Off the screen it isn't drawn at all; the margin keeps the shadow and
+       the lift when it is. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 270px;
+    overflow-clip-margin: 2rem;
   }
 
   .cover-wrap {

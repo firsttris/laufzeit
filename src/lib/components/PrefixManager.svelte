@@ -59,6 +59,7 @@
   let loadError = $state<unknown>(null);
   let loaded = $state(false);
   let winetricksFor = $state<PrefixEntry | null>(null);
+  let winetricksRunning = $state(false);
   let wineToolsFor = $state<PrefixEntry | null>(null);
   let deleting = $state<string | null>(null);
   let deleteBusy = $state(false);
@@ -459,10 +460,11 @@
 <Modal
   open={winetricksFor !== null}
   title={winetricksFor ? `${m.prefixManager_installDeps()} · ${entryLabel(winetricksFor)}` : m.prefixManager_installDeps()}
+  closable={!winetricksRunning}
   onClose={() => (winetricksFor = null)}
 >
   {#if winetricksFor}
-    <WinetricksInstaller prefixPath={winetricksFor.path} onShowLog={showLog} />
+    <WinetricksInstaller prefixPath={winetricksFor.path} bind:installing={winetricksRunning} onShowLog={showLog} />
   {/if}
 </Modal>
 

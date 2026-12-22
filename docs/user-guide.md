@@ -76,6 +76,14 @@ How well it runs:
 The ProtonDB rating also shows on the cards, and both in the list view, so you can see before installing a store game whether
 it's likely to run. Play time is counted for every launch, also from Steam.
 
+### Keyboard and gamepad
+
+- **Keyboard**: `/` goes to the search, the arrow keys move from cover to cover, Enter opens a game's
+  page, and Esc goes back.
+- **Gamepad**: the D-pad or the left stick moves, **A** presses, **B** goes back, and the shoulder
+  buttons switch between the pages in the sidebar. Laufzeit only listens while its window has the
+  focus, so it leaves a running game alone. Text needs a keyboard.
+
 ### Downloads
 
 **Downloads** in the sidebar lists the store installs that are running, with their speed and the

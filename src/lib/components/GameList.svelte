@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { attempt } from "#lib/stores/actionError.ts";
+  import { handleGridKey } from "#lib/spatial.ts";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Gamepad2 from "@lucide/svelte/icons/gamepad-2";
@@ -360,7 +362,7 @@
       onShowNotes: () => (showingNotes = game),
       favorite,
       compat,
-      onToggleFavorite: () => setFavorite(entry.key, !favorite),
+      onToggleFavorite: () => attempt(() => setFavorite(entry.key, !favorite)),
       onOpenDetails: () => openGame(entry.key),
       test: testOf($libraryMeta, entry.key, game),
     }}
@@ -376,11 +378,11 @@
       progress: $storeInstalls[entry.key],
       error: $storeInstallErrors[entry.key],
       onInstall: () => onInstallStoreGame(game),
-      onCancel: () => cancelStoreInstall(game.store, game.app_name),
+      onCancel: () => attempt(() => cancelStoreInstall(game.store, game.app_name)),
       onDismissError: () => dismissStoreInstallError(game.store, game.app_name),
       favorite,
       compat,
-      onToggleFavorite: () => setFavorite(entry.key, !favorite),
+      onToggleFavorite: () => attempt(() => setFavorite(entry.key, !favorite)),
       onOpenDetails: () => openGame(entry.key),
     }}
     {#if asRow}
@@ -439,7 +441,8 @@
   {/key}
 {/if}
 
-<div bind:this={list} hidden={openEntry !== null}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div bind:this={list} hidden={openEntry !== null} onkeydown={(event) => list && handleGridKey(event, list)}>
   {@render header()}
   {#if hasAnything}
     <div class="toolbar">

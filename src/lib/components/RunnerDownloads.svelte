@@ -105,9 +105,9 @@
             <span class="meta">{formatDate(release.published_at)} · {formatSize(release.size)}</span>
           </div>
 
-          {#if installed || state?.done}
+          {#if installed}
             <span class="badge">{m.runnerDownloads_installed()}</span>
-          {:else if state && !state.error}
+          {:else if state && !state.error && !state.done}
             <div class="progress">
               <div class="bar" style:width={state.total ? `${Math.min(100, (state.downloaded / state.total) * 100)}%` : "30%"}></div>
             </div>
