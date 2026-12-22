@@ -47,4 +47,11 @@ describe("messages/*.json", () => {
     expect(keys.filter((k) => !used.has(k) && !k.startsWith("backendErrors_"))).toEqual([]);
     expect([...called, ...rust].filter((k) => !(k in de))).toEqual([]);
   });
+
+  it("the description of FSR 4 on RDNA 3 names the switch it refers to as it's labelled", () => {
+    for (const messages of [de, en]) {
+      const [, name] = String(messages.protonOptions_fsr4rdna3_description).match(/[„“](.+?)[“”]/) ?? [];
+      expect(name).toBe(messages.protonOptions_fsr4_label);
+    }
+  });
 });
