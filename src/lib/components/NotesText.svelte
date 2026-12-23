@@ -30,10 +30,10 @@
     {#if block.kind === "heading"}
       <h4>{@render line(block.text)}</h4>
     {:else if block.kind === "list"}
-      <svelte:element this={block.ordered ? "ol" : "ul"} class="list">
+      <svelte:element this={block.numbers ? "ol" : "ul"} class="list">
         {#each block.items as item, j (j)}
           {@const { done, text } = parseItem(item)}
-          <li class:check={done !== null} class:done>
+          <li value={block.numbers?.[j]} class:check={done !== null} class:done>
             {#if done !== null}
               <span class="box">
                 {#if done}
@@ -86,6 +86,11 @@
     gap: 0.3em;
     margin: 0;
     padding-left: 1.2em;
+  }
+
+  /* Room for "17.", which the box on the game's page would cut off. */
+  ol.list {
+    padding-left: 1.9em;
   }
 
   .check {
