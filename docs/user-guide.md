@@ -71,7 +71,11 @@ have the rest:
 mouse's back button lead back to where you were in the library.
 
 For a game on Steam, the first pictures below the description are its trailers. A click plays one,
-with sound; nothing plays by itself.
+with sound.
+
+**About the game** has the pictures and short clips its makers put between the texts on Steam. It
+starts folded; **Show more** shows all of it. They load as you scroll to them, and the silent clips
+play while you see them, unless your desktop is set to reduce animations.
 
 The description, the pictures and what's in *Info* come from Steam's store, or, for a game Steam doesn't have, from GOG
 or Epic if you have it there. For this, opening the page asks Steam (and GOG for a GOG game) about

@@ -6,6 +6,7 @@
   games still to install.
 -->
 <script lang="ts">
+  import AboutGame from "./AboutGame.svelte";
   import { onMount } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
@@ -162,9 +163,8 @@
   let playing = $state<string | null>(null);
   let trailer = $derived(trailers.find(({ manifest }) => manifest === playing));
 
-  let allText = $state(false);
   let about = $derived(info?.about ?? []);
-  let longText = $derived(about.length > 6);
+  let besideHeight = $state(0);
   let needs = $derived(!!info?.features && info.features.minimum.length + info.features.recommended.length > 0);
   // Epic may only tell who made a game: then there's nothing beside the boxes.
   let bare = $derived((asked || !game) && !info?.summary && !picture && trailers.length === 0 && about.length === 0 && !needs);
@@ -339,77 +339,65 @@
         <p class="summary">{info.summary}</p>
       {/if}
 
-      {#if picture || trailers.length > 0}
-        <section class="gallery" aria-label={m.details_screenshots()}>
-          {#if trailer}
-            {#key trailer.manifest}
-              <TrailerPlayer {trailer} />
-            {/key}
-          {:else if picture}
-            <img
-              class="picture"
-              src={picture.full}
-              onerror={() => brokenShots.push(picture.full)}
-              alt={m.details_screenshotOf({ n: shot + 1, count: screenshots.length })}
-            >
-          {/if}
-          {#if trailers.length > 0 || screenshots.length > 1}
-            <div class="strip">
-              {#each trailers as { name, thumb, manifest } (manifest)}
-                <button
-                  type="button"
-                  class="video"
-                  class:active={manifest === playing}
-                  aria-pressed={manifest === playing}
-                  aria-label={m.trailer_open({ name })}
-                  title={name}
-                  onclick={() => (playing = manifest)}
-                >
-                  <img class="fill-box" src={thumb} alt="" loading="lazy">
-                  <span class="play"><Play size="1.1rem" fill="currentColor" aria-hidden="true" /></span>
-                </button>
-              {/each}
-              {#each screenshots as { thumb, full }, i (full)}
-                <button
-                  type="button"
-                  class:active={!trailer && i === shot}
-                  aria-pressed={!trailer && i === shot}
-                  aria-label={m.details_screenshotOf({ n: i + 1, count: screenshots.length })}
-                  onclick={() => {
-                    chosen = full;
-                    playing = null;
-                  }}
-                >
-                  <img class="fill-box" src={thumb} alt="" loading="lazy">
-                </button>
-              {/each}
-            </div>
-          {/if}
-        </section>
-      {/if}
+      <div class="beside" bind:clientHeight={besideHeight} style:--height="{besideHeight}px">
+        {#if picture || trailers.length > 0}
+          <section class="gallery" aria-label={m.details_screenshots()}>
+            {#if trailer}
+              {#key trailer.manifest}
+                <TrailerPlayer {trailer} />
+              {/key}
+            {:else if picture}
+              <img
+                class="picture"
+                src={picture.full}
+                onerror={() => brokenShots.push(picture.full)}
+                alt={m.details_screenshotOf({ n: shot + 1, count: screenshots.length })}
+              >
+            {/if}
+            {#if trailers.length > 0 || screenshots.length > 1}
+              <div class="strip">
+                {#each trailers as { name, thumb, manifest } (manifest)}
+                  <button
+                    type="button"
+                    class="video"
+                    class:active={manifest === playing}
+                    aria-pressed={manifest === playing}
+                    aria-label={m.trailer_open({ name })}
+                    title={name}
+                    onclick={() => (playing = manifest)}
+                  >
+                    <img class="fill-box" src={thumb} alt="" loading="lazy">
+                    <span class="play"><Play size="1.1rem" fill="currentColor" aria-hidden="true" /></span>
+                  </button>
+                {/each}
+                {#each screenshots as { thumb, full }, i (full)}
+                  <button
+                    type="button"
+                    class:active={!trailer && i === shot}
+                    aria-pressed={!trailer && i === shot}
+                    aria-label={m.details_screenshotOf({ n: i + 1, count: screenshots.length })}
+                    onclick={() => {
+                      chosen = full;
+                      playing = null;
+                    }}
+                  >
+                    <img class="fill-box" src={thumb} alt="" loading="lazy">
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </section>
+        {/if}
+
+        {#if needs && info?.features}
+          <Requirements minimum={info.features.minimum} recommended={info.features.recommended} />
+        {/if}
+      </div>
 
       {#if about.length > 0}
-        <section class="about">
-          <h2>{m.details_about()}</h2>
-          {#each allText || !longText ? about : about.slice(0, 5) as block, i (i)}
-            {#if block.kind === "heading"}
-              <h3>{block.text}</h3>
-            {:else if block.kind === "item"}
-              <p class="item">{block.text}</p>
-            {:else}
-              <p>{block.text}</p>
-            {/if}
-          {/each}
-          {#if longText}
-            <button type="button" class="ghost more" aria-expanded={allText} onclick={() => (allText = !allText)}>
-              {allText ? m.details_less() : m.details_more()}
-            </button>
-          {/if}
-        </section>
-      {/if}
-
-      {#if needs && info?.features}
-        <Requirements minimum={info.features.minimum} recommended={info.features.recommended} />
+        <div class="about">
+          <AboutGame blocks={about} />
+        </div>
       {/if}
     </div>
 
@@ -684,29 +672,40 @@
     }
   }
 
+  /* On most windows the text comes between the two. */
+  .beside {
+    display: contents;
+  }
+
+  .beside > :global(.requirements) {
+    order: 1;
+  }
+
   /*
    * On a very wide window the text stands beside the pictures and what the
-   * game needs, so those stay where they are however long it gets.
+   * game needs. Those stay in sight while a long text scrolls by; if they're
+   * higher than the window, their end does.
    */
   @container game-page (min-width: 1700px) {
     .story:has(.gallery):has(.about) {
       display: grid;
       grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-      grid-template-rows: auto 1fr;
+      column-gap: 2.4rem;
       align-items: start;
-    }
-
-    .story:has(.summary):has(.gallery):has(.about) {
-      grid-template-rows: auto auto 1fr;
     }
 
     .story:has(.gallery) > .summary {
       grid-column: 1 / -1;
     }
 
-    .story:has(.gallery) > .about {
-      grid-column: 2;
-      grid-row: span 2;
+    .story:has(.gallery):has(.about) > .beside {
+      position: sticky;
+      /* It counts from below main's padding: 1.9rem, and 1.4rem to the window's end. */
+      top: min(1.4rem, 100vh - var(--height) - 3.3rem);
+      display: flex;
+      flex-direction: column;
+      gap: 1.4rem;
+      min-width: 0;
     }
   }
 
@@ -780,29 +779,9 @@
     font-size: 1.05rem;
   }
 
-  h3 {
-    margin: 1.1rem 0 0.6rem;
-    font-size: 0.95rem;
-    color: var(--text-strong);
-  }
-
   .about {
     max-width: 80ch;
-    line-height: 1.65;
-  }
-
-  .about p {
-    margin-bottom: 0.8rem;
-  }
-
-  .about .item {
-    margin: 0 0 0.35rem 1.2rem;
-    display: list-item;
-    list-style: disc;
-  }
-
-  .more {
-    margin-left: -0.8rem;
+    min-width: 0;
   }
 
   .card-box {

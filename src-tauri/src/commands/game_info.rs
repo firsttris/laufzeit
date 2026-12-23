@@ -37,7 +37,7 @@ const GOG_URL: &str = "https://api.gog.com/v2/games/";
 const CACHE_MAX_AGE_SECS: u64 = 30 * 24 * 60 * 60;
 /// Raised when `GameInfo` tells more: what was kept before is asked for again,
 /// and still shown offline.
-const CACHE_VERSION: u8 = 1;
+const CACHE_VERSION: u8 = 2;
 /// A game no store told about is looked for again after a few days.
 const MISSING_MAX_AGE_SECS: u64 = 3 * 24 * 60 * 60;
 /// The page shows what's there meanwhile; a slow answer isn't worth more.
@@ -70,14 +70,29 @@ pub enum TextKind {
     Heading,
     Paragraph,
     Item,
+    /// A picture or clip between the texts.
+    Media,
 }
 
-/// A piece of the long description, as plain text.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct Media {
+    /// The picture, or what a clip shows until it plays.
+    pub image: Option<String>,
+    /// A short clip without sound.
+    pub video: Option<String>,
+    /// Its size, so the text around it doesn't move once it's there.
+    pub size: Option<(u32, u32)>,
+}
+
+/// A piece of the long description, as plain text, or what's shown between.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct TextBlock {
     pub kind: TextKind,
     pub text: String,
+    #[serde(default)]
+    pub media: Option<Media>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -362,7 +377,7 @@ fn parse_details(answer: &Value, app_id: u32) -> Option<GameInfo> {
         source: "Steam".into(),
         page_url: Some(format!("https://store.steampowered.com/app/{app_id}")),
         summary: decode_entities(summary).trim().to_string(),
-        about: text_blocks(data["about_the_game"].as_str().unwrap_or_default()),
+        about: blocks(data["about_the_game"].as_str().unwrap_or_default()),
         developers: texts(&data["developers"], None),
         publishers: texts(&data["publishers"], None),
         genres: texts(&data["genres"], Some("description")),
@@ -527,17 +542,50 @@ fn decode_entities(text: &str) -> String {
 /// The store's HTML as plain text in pieces. The window never gets to see
 /// the HTML itself: it comes from whoever sells the game.
 pub(super) fn text_blocks(html: &str) -> Vec<TextBlock> {
+    let mut blocks = blocks(html);
+    blocks.retain(|block| block.media.is_none());
+    blocks
+}
+
+/// An attribute's value: `width=600` or `src="…"`.
+fn attribute(tag: &str, name: &str) -> Option<String> {
+    let (_, value) = tag.split_once(&format!(" {name}="))?;
+    let value = match value.strip_prefix('"') {
+        Some(quoted) => quoted.split('"').next(),
+        None => value.split([' ', '/']).next(),
+    };
+    value.map(decode_entities)
+}
+
+/// What an `img` or `video` tag shows; a clip's `source` comes after it.
+fn media(tag: &str, image: &str) -> Media {
+    let url = |name| store_url(&Value::from(attribute(tag, name)?));
+    let side = |name| attribute(tag, name)?.parse().ok().filter(|n| *n > 0);
+    Media {
+        image: url(image),
+        video: None,
+        size: side("width").zip(side("height")),
+    }
+}
+
+/// Like `text_blocks`, with the pictures and clips from the store's own servers
+/// where they stand.
+fn blocks(html: &str) -> Vec<TextBlock> {
     let mut blocks = Vec::new();
     let mut kind = TextKind::Paragraph;
     // Steam writes some lists' items as paragraphs: they stay items.
     let mut in_item = false;
     let mut text = String::new();
-    let mut end_block = |kind: TextKind, text: &mut String| {
+    let end_block = |blocks: &mut Vec<TextBlock>, kind: TextKind, text: &mut String| {
         let decoded = decode_entities(text);
         let line = decoded.split_whitespace().collect::<Vec<_>>().join(" ");
         text.clear();
         if !line.is_empty() {
-            blocks.push(TextBlock { kind, text: line });
+            blocks.push(TextBlock {
+                kind,
+                text: line,
+                media: None,
+            });
         }
     };
     let mut rest = html;
@@ -577,12 +625,33 @@ pub(super) fn text_blocks(html: &str) -> Vec<TextBlock> {
             _ => None,
         };
         if let Some(next) = next {
-            end_block(kind, &mut text);
+            end_block(&mut blocks, kind, &mut text);
             kind = if closing { plain } else { next };
+        }
+        let shown = match name.as_str() {
+            "img" => Some(media(tag, "src")),
+            "video" if !closing => Some(media(tag, "poster")),
+            _ => None,
+        };
+        if let Some(media) = shown {
+            blocks.push(TextBlock {
+                kind: TextKind::Media,
+                text: String::new(),
+                media: Some(media),
+            });
+        } else if name == "source" && tag.contains("video/webm") {
+            // The other one is MP4, which the window can't play.
+            if let Some(media) = blocks.last_mut().and_then(|block| block.media.as_mut()) {
+                media.video = attribute(tag, "src").and_then(|url| store_url(&url.into()));
+            }
         }
     }
     text.push_str(rest);
-    end_block(kind, &mut text);
+    end_block(&mut blocks, kind, &mut text);
+    blocks.retain(|block| {
+        let media = block.media.as_ref();
+        media.is_none_or(|media| media.image.is_some() || media.video.is_some())
+    });
     blocks
 }
 

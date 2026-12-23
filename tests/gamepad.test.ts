@@ -99,3 +99,39 @@ describe("coming back to the window", () => {
     stop();
   });
 });
+
+describe("pressing", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // A click from a script does nothing to the browser's own controls.
+  it("plays and pauses a clip with controls", () => {
+    class Clip {
+      controls = true;
+      paused = true;
+      click = () => {};
+      play = async () => {
+        this.paused = false;
+      };
+      pause = () => {
+        this.paused = true;
+      };
+    }
+    const clip = new Clip();
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false }));
+    const frames: ((now: number) => void)[] = [];
+    vi.stubGlobal("HTMLVideoElement", Clip);
+    vi.stubGlobal("navigator", { getGamepads: () => [{ axes: [0, 0], buttons }] });
+    vi.stubGlobal("window", { addEventListener: () => {}, removeEventListener: () => {} });
+    vi.stubGlobal("document", { hasFocus: () => true, activeElement: clip, documentElement: { dataset: {} } });
+    vi.stubGlobal("requestAnimationFrame", (fn: (now: number) => void) => frames.push(fn));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const stop = followGamepads(() => {});
+    const states = [true, false, true].map((pressed, i) => {
+      buttons[0]!.pressed = pressed;
+      frames.at(-1)!(i * 16);
+      return clip.paused;
+    });
+    expect(states).toEqual([false, false, true]);
+    stop();
+  });
+});
