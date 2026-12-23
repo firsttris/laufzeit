@@ -101,6 +101,9 @@ export function categoryIdsOf(meta: LibraryConfig, key: string): string[] {
 // The games already looked up, found or not, so a game nothing is known
 // about isn't asked about again on every change of the library.
 const asked = new Set<string>();
+// Each game's latest lookup: an earlier one still on its way (a whole
+// library's ratings take a while) says nothing about it anymore.
+const latest = new Map<string, symbol>();
 
 /**
  * Looks up how well these games run; only the ones not looked up yet, unless
@@ -113,15 +116,21 @@ export async function refreshCompatibility(keys: string[], again = false): Promi
   const known = get(compatibility);
   const missing = again ? keys : keys.filter((key) => !(key in known) && !asked.has(key));
   if (missing.length === 0) return;
-  for (const key of missing) asked.add(key);
+  const lookup = Symbol("lookup");
+  for (const key of missing) {
+    asked.add(key);
+    latest.set(key, lookup);
+  }
   const lookUp = async (protondb: boolean) => {
     const found = await invoke<Record<string, Compatibility>>("get_compatibility", {
       keys: missing,
       protondb,
     });
     compatibility.update((current) => {
-      const others = Object.entries(current).filter(([key]) => !missing.includes(key));
-      return { ...Object.fromEntries(others), ...found };
+      const ours = (key: string) => latest.get(key) === lookup;
+      const others = Object.entries(current).filter(([key]) => !ours(key));
+      const answers = Object.entries(found).filter(([key]) => ours(key));
+      return Object.fromEntries([...others, ...answers]);
     });
   };
   try {

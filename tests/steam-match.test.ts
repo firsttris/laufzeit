@@ -67,4 +67,22 @@ describe("which game on Steam it is", () => {
     await meta.setSteamGame("a", null);
     expect(get(meta.compatibility)).toEqual({ b: compat(5) });
   });
+
+  it("keeps the picked game's rating when an earlier lookup answers late", async () => {
+    let answerLate = (_: unknown) => {};
+    const late = new Promise((resolve) => (answerLate = resolve));
+    // The whole library's ratings, asked for before the choice.
+    invoke.mockImplementation(async (_: string, args: { protondb?: boolean }) => (args.protondb ? late : { c: compat(1), d: compat(5) }));
+    const wholeLibrary = meta.refreshCompatibility(["c", "d"]);
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
+
+    const found: Record<string, unknown> = { set_steam_game: library({ c: 2 }), list_games: [], get_compatibility: { c: compat(2) } };
+    invoke.mockImplementation(async (command: string) => found[command]);
+    await meta.setSteamGame("c", 2);
+
+    const rated = { ...compat(5), protondb_tier: "gold" };
+    answerLate({ c: compat(1), d: rated });
+    await wholeLibrary;
+    expect(get(meta.compatibility)).toEqual({ c: compat(2), d: rated });
+  });
 });
