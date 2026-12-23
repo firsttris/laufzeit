@@ -16,10 +16,24 @@ use crate::host_env::{host_data_home, is_flatpak};
 /// the same size.
 type Replacement = (&'static str, &'static [u8]);
 
-/// The icons in Laufzeit's packages up to 0.2.x. When the icon changes again,
+/// The icons in Laufzeit's packages before 0.3.0. When the icon changes again,
 /// add the ones it has now: only a file that is exactly one of these is
 /// replaced, never an icon somebody chose.
 const REPLACEMENTS: &[Replacement] = &[
+    // Up to 0.2.5
+    (
+        "a86787101bf5a539666fe18358c2d37bee826577a186347ed553c11f71b4cf0e",
+        include_bytes!("../../icons/32x32.png"),
+    ),
+    (
+        "427bb11a00495c94ff257cc545ceec8ba0e9495d49aca79a580fbfe837b1a79e",
+        include_bytes!("../../icons/128x128.png"),
+    ),
+    (
+        "d2adc58ae6dd0c80872cd98a19d777dce2749b08ffa8b45ea442f54efc68313c",
+        include_bytes!("../../icons/128x128@2x.png"),
+    ),
+    // 0.2.6 to 0.2.9
     (
         "9ec9090dd141391228a9da0229defbaca19328edd80b4b5720514ba8139ce8a2",
         include_bytes!("../../icons/32x32.png"),

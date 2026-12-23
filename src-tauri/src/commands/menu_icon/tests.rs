@@ -32,11 +32,15 @@ impl Menu {
     }
 
     fn refresh(&self) {
+        self.refresh_with(&[(OLD_SHA256, NEW)]);
+    }
+
+    fn refresh_with(&self, replacements: &[Replacement]) {
         let home = self.root.path().join("home");
         refresh(
             &fake(&[("HOME", home.to_str().unwrap())]),
             &self.root.path().join("system"),
-            &[(OLD_SHA256, NEW)],
+            replacements,
         );
     }
 }
@@ -133,5 +137,22 @@ fn the_icons_of_today_are_not_old() {
     for (_, new) in REPLACEMENTS {
         let digest = hex::encode(Sha256::digest(new));
         assert!(REPLACEMENTS.iter().all(|(old, _)| *old != digest));
+    }
+}
+
+#[test]
+fn knows_every_icon_laufzeit_had_before() {
+    for old in [
+        &include_bytes!("fixtures/icon-0.2.5.png")[..],
+        include_bytes!("fixtures/icon-0.2.9.png"),
+    ] {
+        let menu = Menu::new();
+        let icon = menu.write("icons/laufzeit.png", old);
+        menu.entry(ENTRY, "laufzeit", icon.to_str().unwrap());
+        menu.refresh_with(REPLACEMENTS);
+        assert_eq!(
+            fs::read(icon).unwrap(),
+            include_bytes!("../../../icons/32x32.png")
+        );
     }
 }
