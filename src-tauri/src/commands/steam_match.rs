@@ -13,7 +13,7 @@ use tauri::AppHandle;
 
 use crate::commands::compatibility::steam_app_id;
 use crate::commands::game_info::{
-    get_json, steam_language, store_url, texts, DETAILS_URL, SEARCH_URL,
+    get_json, search_term, steam_language, store_url, texts, DETAILS_URL, SEARCH_URL,
 };
 use crate::commands::library::{game_key, LibraryConfig};
 use crate::config::{edit_config, AppConfig};
@@ -41,6 +41,15 @@ fn id_in_address(query: &str) -> Option<u32> {
     let (_, rest) = query.split_once("store.steampowered.com/app/")?;
     let end = rest.find(|c: char| !c.is_ascii_digit());
     rest[..end.unwrap_or(rest.len())].parse().ok()
+}
+
+/// What to search the store for, one after the other until something is
+/// found: the name as it is, then as `search_term` has it.
+fn search_terms(query: &str) -> Vec<String> {
+    let mut terms = vec![query.to_string(), search_term(query)];
+    terms.dedup();
+    terms.retain(|term| !term.is_empty());
+    terms
 }
 
 /// The apps a store search found.
@@ -104,9 +113,16 @@ pub async fn search_steam_games(query: String, locale: String) -> Result<Vec<Ste
     if query.is_empty() {
         return Ok(Vec::new());
     }
-    let search = [("term", query), ("l", "english"), ("cc", "US")];
-    let answer = get_json(SEARCH_URL, &search).await.map_err(unreachable)?;
-    let mut games: Vec<SteamGame> = stream::iter(parse_search(&answer))
+    let mut apps = Vec::new();
+    for term in search_terms(query) {
+        let search = [("term", term.as_str()), ("l", "english"), ("cc", "US")];
+        let answer = get_json(SEARCH_URL, &search).await.map_err(unreachable)?;
+        apps = parse_search(&answer);
+        if !apps.is_empty() {
+            break;
+        }
+    }
+    let mut games: Vec<SteamGame> = stream::iter(apps)
         .map(|found| async move {
             // With no answer it's still one to pick, by its name and picture.
             look_up(found.app_id, locale).await.unwrap_or(Some(found))

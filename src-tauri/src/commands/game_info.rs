@@ -191,7 +191,7 @@ fn without_edition(plain: &str) -> &str {
 
 /// What to search for: the store finds nothing for a name with signs or an
 /// edition it doesn't write the same way.
-fn search_term(name: &str) -> String {
+pub(super) fn search_term(name: &str) -> String {
     let words: Vec<&str> = name
         .split(|c: char| !c.is_alphanumeric() && c != '\'')
         .filter(|word| !word.is_empty())

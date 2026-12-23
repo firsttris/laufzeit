@@ -109,3 +109,15 @@ fn only_games_are_offered() {
         None
     );
 }
+
+#[test]
+fn a_name_steam_writes_differently_is_searched_without_signs_and_edition() {
+    // Steam finds nothing for these as the other stores write them.
+    assert_eq!(
+        search_terms("Dishonored - Definitive Edition"),
+        ["Dishonored - Definitive Edition", "Dishonored"]
+    );
+    // Once is enough, and there's nothing to look for in signs alone.
+    assert_eq!(search_terms("Dispatch"), ["Dispatch"]);
+    assert_eq!(search_terms("™"), ["™"]);
+}
