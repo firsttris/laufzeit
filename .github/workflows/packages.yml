@@ -3,7 +3,19 @@ name: Packages
 # Builds the Tauri bundles (AppImage, .deb, .rpm) and starts the first two once. Runs on pull requests that
 # touch what goes into them besides the code itself (ci.yml builds that), by hand, and from
 # release.yml, which publishes them. No secrets: they are signed in release.yml.
+# On main it runs when the dependencies change and twice a week, only for its cache: a release runs
+# on its tag and can read no other cache than main's. Without it, it compiles the patched Tauri CLI
+# and every dependency anew. GitHub removes a cache that nobody used for 7 days.
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "patches/**"
+      - "src-tauri/Cargo.lock"
+      - ".github/workflows/packages.yml"
+  schedule:
+    - cron: "37 3 * * 1,4"
   pull_request:
     branches:
       - main
@@ -66,6 +78,8 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
+          # A tag's or pull request's copy would push main's out of the repository's 10 GB
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # GTK 4 (4.14 or newer), which the Chromium (CEF) runtime builds against. Chromium itself is
       # downloaded by the Rust build, about 1 GB, into CEF_PATH and kept in the Actions cache.
@@ -82,11 +96,19 @@ jobs:
             patchelf
             xvfb
 
+      # Not the hash of Cargo.lock: every release changes that, and each time stored another 700 MB
+      - name: Chromium (CEF) version
+        id: cef
+        run: |
+          version=$(grep -A1 '^name = "cef-dll-sys"$' src-tauri/Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Cache Chromium (CEF)
         uses: actions/cache@v6
         with:
           path: .cef
-          key: cef-linux-${{ hashFiles('src-tauri/Cargo.lock') }}
+          key: cef-linux-${{ steps.cef.outputs.version }}
           restore-keys: cef-linux-
 
       # The patched Tauri CLI (patches/README.md), built once per CLI version and patch set.

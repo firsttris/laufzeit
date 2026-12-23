@@ -77,11 +77,19 @@ jobs:
             librsvg2-dev
             patchelf
 
+      # Not the hash of Cargo.lock: every release changes that, and each time stored another 700 MB
+      - name: Chromium (CEF) version
+        id: cef
+        run: |
+          version=$(grep -A1 '^name = "cef-dll-sys"$' src-tauri/Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Cache Chromium (CEF)
         uses: actions/cache@v6
         with:
           path: .cef
-          key: cef-linux-${{ hashFiles('src-tauri/Cargo.lock') }}
+          key: cef-linux-${{ steps.cef.outputs.version }}
           restore-keys: cef-linux-
 
       - name: Install frontend dependencies

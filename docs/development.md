@@ -376,6 +376,9 @@ Releases are built by CI from a tag `vX.Y.Z`, with the shared workflows from
    a [build attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
    (`gh attestation verify <file> -R firsttris/laufzeit`).
 
+A release can read only `main`'s cache, so `packages.yml` also runs on `main` when `Cargo.lock` changes
+and twice a week. It keeps the patched Tauri CLI and the compiled dependencies there.
+
 **Signing.** Laufzeit installs an update only if it's signed with the key whose public half is
 `PUBLIC_KEY` in `src-tauri/src/commands/updates.rs`, for exactly the version and kind of
 package it's offered as (the file name counts, so sign the packages under their final names). The
