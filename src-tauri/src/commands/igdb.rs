@@ -186,6 +186,7 @@ fn parse_game(game: &Value) -> Option<GameInfo> {
             .filter_map(|video| {
                 VideoLink::youtube(video["name"].as_str(), video["video_id"].as_str()?)
             })
+            .filter(only_once(|video: &VideoLink| &video.url))
             .take(MAX_TRAILERS)
             .collect(),
         screenshots,
