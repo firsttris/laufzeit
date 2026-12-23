@@ -46,7 +46,12 @@ async fn new_token(url: &str, key: &Key) -> Result<String, SourceError> {
         ("grant_type", "client_credentials"),
     ];
     let request = crate::http::client().post(url).timeout(TIMEOUT);
-    let response = request.form(&form).send().await?;
+    let form = reqwest::Url::parse_with_params(url, &form).map_err(|_| SourceError::Unreachable)?;
+    let response = request
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .body(form.query().unwrap_or_default().to_string())
+        .send()
+        .await?;
     // An unknown client id is a 400 here, a wrong secret a 403.
     if response.status() == reqwest::StatusCode::BAD_REQUEST {
         return Err(SourceError::KeyRefused);
