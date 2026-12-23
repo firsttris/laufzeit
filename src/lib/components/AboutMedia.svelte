@@ -14,18 +14,27 @@
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function whenNear(element: HTMLElement) {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        const inSight = entry!.isIntersecting;
-        if (inSight) near = true;
-        if (!(element instanceof HTMLVideoElement)) return;
-        if (!inSight) element.pause();
-        // It has its address only after `near` is applied.
-        else if (!still) requestAnimationFrame(() => element.play().catch(() => {}));
+    // The page scrolls inside the window: `rootMargin` wouldn't reach past its edge.
+    const loader = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        near = true;
+        loader.disconnect();
       },
-      { rootMargin: "300px" },
+      { scrollMargin: "300px" },
     );
-    observer.observe(element);
+    loader.observe(element);
+    return () => loader.disconnect();
+  }
+
+  function whileInSight(clip: HTMLVideoElement) {
+    const observer = new IntersectionObserver((entries) => {
+      // On a busy page it came and went by now: only the last one counts.
+      if (!entries.at(-1)!.isIntersecting) clip.pause();
+      // It has its address only after `near` is applied.
+      else if (!still) requestAnimationFrame(() => clip.play().catch(() => {}));
+    });
+    observer.observe(clip);
     return () => observer.disconnect();
   }
 </script>
@@ -35,6 +44,7 @@
   {#if media.video && !clipFailed}
     <video
       {@attach whenNear}
+      {@attach whileInSight}
       {width}
       {height}
       style:aspect-ratio={width && height ? `${width} / ${height}` : undefined}
