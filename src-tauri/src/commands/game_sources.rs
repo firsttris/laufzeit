@@ -4,6 +4,7 @@
 //! about a game that Steam knows.
 
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use tauri::{AppHandle, State};
 
 use crate::commands::game_info::{is_thin, plain_name, without_edition, GameInfo};
@@ -120,11 +121,18 @@ impl Keys {
         Self::of(&state.locked().game_sources)
     }
 
-    /// Which sources there are to ask, to look again once there's another.
+    /// Which sources there are to ask, and a mark of each key: with another
+    /// one, what was missing is looked for again.
     pub fn sources(&self) -> Vec<String> {
-        let igdb = self.igdb.as_ref().map(|_| "igdb".to_string());
+        let igdb = self.igdb.as_ref();
+        let igdb = igdb.map(|key| ("igdb", format!("{}:{}", key.client_id, key.secret)));
+        let rawg = self.rawg.clone().map(|key| ("rawg", key));
         igdb.into_iter()
-            .chain(self.rawg.as_ref().map(|_| "rawg".to_string()))
+            .chain(rawg)
+            .map(|(source, key)| {
+                let mark = hex::encode(&Sha256::digest(key)[..4]);
+                format!("{source}:{mark}")
+            })
             .collect()
     }
 }

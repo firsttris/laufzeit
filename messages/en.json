@@ -576,6 +576,7 @@
   "steamGridDbSettings_apiKeyPlaceholder": "Paste API key…",
   "gameSources_hint": "A game's description, pictures and trailers come from Steam or the store it's from. What neither has, Laufzeit looks for here. Both are optional and free.",
   "gameSources_igdbHint": "Twitch's game database, also with games that aren't out yet, in English. You need a Twitch account with two-factor authentication. Register an application there, with “http://localhost” as the redirect URL and the client type “Confidential”:",
+  "gameSources_igdbBoth": "IGDB needs both the client ID and the client secret.",
   "gameSources_clientId": "Client ID",
   "gameSources_clientSecret": "Client secret",
   "gameSources_rawgHint": "Another game database in English, for when IGDB doesn't have the game either. With an account, you get the key at",

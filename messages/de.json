@@ -576,6 +576,7 @@
   "steamGridDbSettings_apiKeyPlaceholder": "API-Key einfügen…",
   "gameSources_hint": "Beschreibung, Bilder und Trailer eines Spiels kommen von Steam oder aus seinem Store. Was beide nicht haben, sucht Laufzeit hier. Beides ist freiwillig und kostenlos.",
   "gameSources_igdbHint": "Die Spieledatenbank von Twitch, auch mit Spielen, die noch nicht erschienen sind, auf Englisch. Du brauchst ein Twitch-Konto mit Zwei-Faktor-Anmeldung. Registriere dort eine Anwendung mit „http://localhost“ als Weiterleitungs-URL und dem Client-Typ „Vertraulich“:",
+  "gameSources_igdbBoth": "IGDB braucht beides: Client-ID und Client-Secret.",
   "gameSources_clientId": "Client-ID",
   "gameSources_clientSecret": "Client-Secret",
   "gameSources_rawgHint": "Eine weitere Spieledatenbank auf Englisch, falls auch IGDB das Spiel nicht hat. Den Schlüssel bekommst du mit einem Konto auf",

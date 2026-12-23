@@ -38,6 +38,11 @@
   guardUnsaved(() => changed);
 
   async function handleSave() {
+    const { igdb_client_id, igdb_client_secret } = filled(config);
+    if (!igdb_client_id !== !igdb_client_secret) {
+      error = m.gameSources_igdbBoth();
+      return;
+    }
     saving = true;
     error = null;
     saved = false;

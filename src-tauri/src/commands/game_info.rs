@@ -42,6 +42,9 @@ const CACHE_MAX_AGE_SECS: u64 = 30 * 24 * 60 * 60;
 const CACHE_VERSION: u8 = 3;
 /// A game no store told about is looked for again after a few days.
 const MISSING_MAX_AGE_SECS: u64 = 3 * 24 * 60 * 60;
+/// While IGDB or RAWG doesn't answer, the stores aren't asked again on every
+/// visit either.
+const UNANSWERED_MAX_AGE_SECS: u64 = 60 * 60;
 /// The page shows what's there meanwhile; a slow answer isn't worth more.
 pub(super) const TIMEOUT: Duration = Duration::from_secs(20);
 pub(super) const MAX_SCREENSHOTS: usize = 12;
@@ -164,9 +167,12 @@ struct Cached {
     /// Something was out of reach, so it's looked for again soon.
     #[serde(default)]
     partial: bool,
-    /// The sources with a key that could be asked (`Keys::sources`).
+    /// The keys there were to ask with (`Keys::sources`).
     #[serde(default)]
     sources: Vec<String>,
+    /// One of those didn't answer.
+    #[serde(default)]
+    unanswered: bool,
 }
 
 /// Which game to tell about.
@@ -185,7 +191,9 @@ pub(super) fn is_thin(info: &GameInfo) -> bool {
 }
 
 fn fresh(cached: &Cached, sources: &[String], now: u64) -> bool {
-    let max_age = if cached.info.is_some() && !cached.partial {
+    let max_age = if cached.unanswered {
+        UNANSWERED_MAX_AGE_SECS
+    } else if cached.info.is_some() && !cached.partial {
         CACHE_MAX_AGE_SECS
     } else {
         MISSING_MAX_AGE_SECS
@@ -823,13 +831,18 @@ pub async fn get_game_info(
         _ => None,
     };
     let mut info = best(steam, own);
+    let mut unanswered = false;
     // With a store out of reach, it may well be the one that has it.
     if answered && info.as_ref().is_none_or(is_thin) {
         let (found, failed) = game_sources::look_up(&keys, &game.name, game.on_steam).await;
         // Steam may have it soon, and tells more.
         partial |= found.is_some();
         info = game_sources::fuller(info, found);
-        answered = !failed || info.as_ref().is_some_and(|info| !is_thin(info));
+        if failed && info.as_ref().is_none_or(is_thin) {
+            unanswered = true;
+            // An old description is as good as a new one.
+            info = game_sources::fuller(info, cached.as_ref().and_then(|old| old.info.clone()));
+        }
     }
     if answered {
         let cached = Cached {
@@ -838,11 +851,11 @@ pub async fn get_game_info(
             version: CACHE_VERSION,
             partial,
             sources,
+            unanswered,
         };
         write_cache(&path, &cached);
         return Ok(cached.info);
     }
-    // An old description is as good as a new one.
     Ok(cached.and_then(|cached| cached.info).or(info))
 }
 

@@ -81,13 +81,22 @@ fn config(id: &str, secret: &str, rawg: &str) -> GameSourcesConfig {
 
 #[test]
 fn a_source_is_asked_only_with_its_whole_key() {
-    let sources = |id, secret, rawg| Keys::of(&config(id, secret, rawg)).sources();
+    let marked = |id, secret, rawg| Keys::of(&config(id, secret, rawg)).sources();
+    let sources = |id, secret, rawg| -> Vec<String> {
+        let marked = marked(id, secret, rawg).into_iter();
+        marked
+            .map(|source| source.split(':').next().unwrap().to_string())
+            .collect()
+    };
     assert!(Keys::of(&GameSourcesConfig::default()).sources().is_empty());
     assert!(sources("id", " ", "").is_empty());
     assert!(sources("", "secret", "").is_empty());
     assert_eq!(sources(" id ", "secret", ""), ["igdb"]);
     assert_eq!(sources("", "", "key"), ["rawg"]);
     assert_eq!(sources("id", "secret", "key"), ["igdb", "rawg"]);
+    // Another key is another try, and the kept mark doesn't give it away.
+    assert_ne!(marked("", "", "key"), marked("", "", "new"));
+    assert!(!marked("id", "secret", "key").concat().contains("key"));
 }
 
 #[test]
