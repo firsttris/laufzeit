@@ -20,4 +20,10 @@ hidden: Array<string>, activity: { [key in string]: GameActivity },
  * What testing a game found, by the user or an agent (`laufzeit library
  * test-status`). Untested games have no entry.
  */
-tested: { [key in string]: TestResult }, };
+tested: { [key in string]: TestResult }, 
+/**
+ * The Steam app the user said a game is, or `None` for one that isn't
+ * on Steam, where the one found for it was another game (see
+ * `commands::steam_match`).
+ */
+steam_apps: { [key in string]: number | null }, };

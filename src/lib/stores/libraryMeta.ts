@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { get, writable } from "svelte/store";
 import type { Compatibility, Game, LibraryConfig, StoreGame, TestResult, TestStatus } from "#lib/types.ts";
+import { refreshGames } from "#lib/stores/games.ts";
 import { storeGameKey } from "#lib/stores/gameStores.ts";
 
 // How the library is organized (categories, favorites, hidden games),
@@ -13,6 +14,7 @@ const EMPTY: LibraryConfig = {
   hidden: [],
   activity: {},
   tested: {},
+  steam_apps: {},
 };
 
 export const libraryMeta = writable<LibraryConfig>(EMPTY);
@@ -62,6 +64,13 @@ export const TEST_STATUSES: TestStatus[] = ["works", "issues", "broken"];
 /** Notes how a library game ran when tested; `null` takes the result away. */
 export const setTestStatus = (gameId: string, status: TestStatus | null, note = "") => change("set_test_status", { gameId, status, note });
 
+/** Says which Steam app the game is, `null` for none: its description, rating and fixes are that one's then. */
+export async function setSteamGame(key: string, appId: number | null): Promise<void> {
+  await change("set_steam_game", { key, appId });
+  // Best-effort: the choice itself is saved.
+  await Promise.allSettled([refreshGames(), refreshCompatibility([key], true)]);
+}
+
 export interface GameTest {
   result: TestResult;
   /** False once the game has another runner or exe than it was tested with. */
@@ -94,14 +103,15 @@ export function categoryIdsOf(meta: LibraryConfig, key: string): string[] {
 const asked = new Set<string>();
 
 /**
- * Looks up how well these games run; only the ones not looked up yet. What
+ * Looks up how well these games run; only the ones not looked up yet, unless
+ * it's to be done `again` as what tells them apart changed. What
  * the umu-database knows comes first and fast, the ProtonDB ratings after
  * (a request per game not cached yet). Best-effort: nothing known is simply
  * nothing shown.
  */
-export async function refreshCompatibility(keys: string[]): Promise<void> {
+export async function refreshCompatibility(keys: string[], again = false): Promise<void> {
   const known = get(compatibility);
-  const missing = keys.filter((key) => !(key in known) && !asked.has(key));
+  const missing = again ? keys : keys.filter((key) => !(key in known) && !asked.has(key));
   if (missing.length === 0) return;
   for (const key of missing) asked.add(key);
   const lookUp = async (protondb: boolean) => {
@@ -109,7 +119,10 @@ export async function refreshCompatibility(keys: string[]): Promise<void> {
       keys: missing,
       protondb,
     });
-    compatibility.update((current) => ({ ...current, ...found }));
+    compatibility.update((current) => {
+      const others = Object.entries(current).filter(([key]) => !missing.includes(key));
+      return { ...Object.fromEntries(others), ...found };
+    });
   };
   try {
     await lookUp(false);

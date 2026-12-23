@@ -45,3 +45,19 @@ fn store_keys_split_into_store_and_app_name() {
         None
     );
 }
+
+#[test]
+fn the_users_word_on_the_steam_app_comes_before_the_umu_id() {
+    let umu = |id: &str| Some((id.to_string(), Some("gog".to_string())));
+    let app = |umu, chosen| known(umu, chosen).and_then(|compat| compat.steam_app_id);
+    assert_eq!(app(umu("umu-1208740"), None), Some(1208740));
+    assert_eq!(app(umu("umu-1208740"), Some(Some(2592160))), Some(2592160));
+    assert_eq!(app(umu("umu-1208740"), Some(None)), None);
+    assert_eq!(app(None, Some(Some(2592160))), Some(2592160));
+    // Its fixes are still known without a Steam app; nothing at all isn't told.
+    let kept = known(umu("umu-1208740"), Some(None)).unwrap();
+    assert_eq!(kept.umu_id.as_deref(), Some("umu-1208740"));
+    assert_eq!(kept.umu_store.as_deref(), Some("gog"));
+    assert_eq!(known(None, Some(None)), None);
+    assert_eq!(known(None, None), None);
+}

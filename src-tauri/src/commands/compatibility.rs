@@ -162,6 +162,22 @@ fn parse_store_key(key: &str) -> Option<(StoreKind, String)> {
     Some((store, app_name.to_string()))
 }
 
+/// What a UMU id and the user's word on the Steam app (`LibraryConfig::steam_apps`)
+/// tell about a game, before its rating; `None` for nothing.
+fn known(
+    umu: Option<(String, Option<String>)>,
+    chosen: Option<Option<u32>>,
+) -> Option<Compatibility> {
+    let (umu_id, umu_store) = umu.unzip();
+    let steam_app_id = chosen.unwrap_or_else(|| steam_app_id(umu_id.as_deref()?));
+    (umu_id.is_some() || steam_app_id.is_some()).then(|| Compatibility {
+        umu_id,
+        umu_store: umu_store.flatten(),
+        protondb_tier: None,
+        steam_app_id,
+    })
+}
+
 /// The compatibility of the games with these library keys. A game's own
 /// UMU id wins over the umu-database's entry for its store game. Best-effort:
 /// a game nothing is known about is left out.
@@ -187,6 +203,7 @@ pub async fn get_compatibility(
             ))
         })
         .collect();
+    let chosen = state.locked().library.steam_apps.clone();
     let store_games: Vec<(StoreKind, String)> = keys
         .iter()
         .filter(|key| !own.contains_key(*key))
@@ -203,16 +220,8 @@ pub async fn get_compatibility(
             let (umu_id, store) = database.get(&parse_store_key(key)?)?.clone();
             Some((umu_id, Some(store)))
         });
-        if let Some((umu_id, umu_store)) = umu {
-            result.insert(
-                key.clone(),
-                Compatibility {
-                    steam_app_id: steam_app_id(&umu_id),
-                    umu_id: Some(umu_id),
-                    umu_store,
-                    protondb_tier: None,
-                },
-            );
+        if let Some(compatibility) = known(umu, chosen.get(key).copied()) {
+            result.insert(key.clone(), compatibility);
         }
     }
 

@@ -14,6 +14,7 @@
   import { runners, refreshRunners } from "#lib/stores/runners.ts";
   import { prefixes, refreshPrefixes } from "#lib/stores/prefixes.ts";
   import { addGame, updateGame } from "#lib/stores/games.ts";
+  import { gameKey, refreshCompatibility, refreshLibraryMeta } from "#lib/stores/libraryMeta.ts";
   import { performanceConfig, refreshPerformanceConfig } from "#lib/stores/performance.ts";
   import { graphicsConfig, refreshGraphicsConfig } from "#lib/stores/graphics.ts";
   import { mangoHudConfig, refreshMangoHudConfig } from "#lib/stores/mangohud.ts";
@@ -325,6 +326,10 @@
     try {
       if (existingGame) {
         await updateGame(existingGame.id, input());
+        if (umuId !== existingGame.umu_id) {
+          // It says which game it is, for the badges and the description too.
+          Promise.allSettled([refreshLibraryMeta(), refreshCompatibility([gameKey(existingGame)], true)]);
+        }
       } else {
         await addGame(input());
       }

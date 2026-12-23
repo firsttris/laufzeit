@@ -67,10 +67,16 @@ the game by its number or name. Laufzeit sends nothing else with it, and the ans
 none of them knows has its page without a description. A hero picture you picked under
 [Artwork](#artwork) is shown instead of the store's.
 
+Two games can have the same name. If the page describes another game than yours, click **Wrong game?**
+in the *Info* box and pick yours: each one Steam finds shows its picture, developer and release date.
+You can also paste the link to its Steam page. The description, pictures and trailers are that
+game's then, and so are the ProtonDB rating and the [protonfixes match](#proton), if one with a Steam
+app ID was set. **None of these, not on Steam** takes Steam's description away.
+
 How well it runs:
 
 - **ProtonDB**: the game's rating on [ProtonDB](https://www.protondb.com), from Platinum to Borked,
-  for a game whose UMU ID is a Steam app ID.
+  for a game whose UMU ID is a Steam app ID, or that you picked under **Wrong game?**.
 - **umu fix**: umu-protonfixes has fixes for the game and applies them at launch.
 
 The ProtonDB rating also shows on the cards, and both in the list view, so you can see before installing a store game whether

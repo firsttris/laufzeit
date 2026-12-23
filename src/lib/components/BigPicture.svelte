@@ -14,7 +14,7 @@
   import type { Entry } from "#lib/libraryView.ts";
   import { handleGridKey } from "#lib/spatial.ts";
   import { storeName } from "#lib/stores/gameStores.ts";
-  import { getGameInfo } from "#lib/stores/gameInfo.ts";
+  import { getGameInfo, steamAppOf } from "#lib/stores/gameInfo.ts";
   import { compatibility, formatPlaytime, libraryMeta } from "#lib/stores/libraryMeta.ts";
   import type { GameInfo } from "#lib/types.ts";
   import BigPictureTile from "./BigPictureTile.svelte";
@@ -56,11 +56,11 @@
   let info = $state<{ key: string; info: GameInfo | null } | null>(null);
   let key = $derived(chosen?.key ?? null);
   // Known a while after the start; what was found without it may be nothing.
-  let steamAppId = $derived(key ? ($compatibility[key]?.steam_app_id ?? null) : null);
+  let steamApp = $derived(key ? steamAppOf($libraryMeta, $compatibility[key], key) : undefined);
   $effect(() => {
     if (!key || !active) return;
     const asked = key;
-    const steamId = steamAppId;
+    const steamId = steamApp;
     let stale = false;
     const timer = setTimeout(() => {
       if (!chosen) return;

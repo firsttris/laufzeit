@@ -119,6 +119,7 @@ src-tauri/
 | `graphics_layers` | DXVK, VKD3D-Proton and wine-mono for Wine runners |
 | `winetricks`, `wine_tools` | Installing dependencies, and Wine's own tools |
 | `performance`, `graphics`, `mangohud`, `proton_options` | The settings categories, and the config files and environment they turn into |
+| `game_info`, `steam_match` | What a game is about for its page, and which game on Steam it is |
 | `steamgriddb` | Artwork search, download and cache |
 | `stores` (`epic`, `gog`, `amazon`, `helpers`) | Store accounts: the pinned store tools, the library cache and covers, installs, and the command line a store game starts with |
 | `steam`, `binary_vdf` | Adding games to Steam through its binary `shortcuts.vdf` |

@@ -27,6 +27,7 @@ const meta: LibraryConfig = {
     "epic:doom": { added_at: 20, last_played: 500, playtime_secs: 7200, days: {} },
   },
   tested: {},
+  steam_apps: {},
 };
 
 const view = (options: Partial<Parameters<typeof libraryView>[1]>) =>

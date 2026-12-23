@@ -32,7 +32,7 @@
     storeName,
   } from "#lib/stores/gameStores.ts";
   import { getGameCover } from "#lib/stores/steamgriddb.ts";
-  import { getGameInfo } from "#lib/stores/gameInfo.ts";
+  import { getGameInfo, steamAppOf } from "#lib/stores/gameInfo.ts";
   import {
     categoryIdsOf,
     compatibility,
@@ -48,6 +48,7 @@
   import { backendError, getLocale } from "#lib/i18n/index.svelte.ts";
   import CompatBadges, { tierName } from "./CompatBadges.svelte";
   import FavoriteStar from "./FavoriteStar.svelte";
+  import GameInfoBox from "./GameInfoBox.svelte";
   import GamePageActions from "./GamePageActions.svelte";
   import GameFallbackIcon from "./GameFallbackIcon.svelte";
   import Play from "@lucide/svelte/icons/play";
@@ -104,20 +105,24 @@
 
   // The page of another game starts over.
   let name = $derived(entry.name);
-  let steamAppId = $derived(compat?.steam_app_id ?? null);
+  let steamApp = $derived(steamAppOf($libraryMeta, compat, key));
   let store = $derived(storeGame?.store ?? game?.store?.store ?? null);
   let appName = $derived(storeGame?.app_name ?? game?.store?.app_name ?? null);
-  let info = $state<GameInfo | null>(null);
+  // What there is stays until the next answer about the same game, so nothing
+  // moves when it's looked for again (as another one on Steam).
+  let answer = $state<{ key: string; info: GameInfo | null } | null>(null);
+  let asked = $derived(answer?.key === key);
+  let info = $derived(answer?.key === key ? answer.info : null);
   $effect(() => {
+    const about = key;
     let stale = false;
-    getGameInfo(name, steamAppId, store, appName, getLocale())
+    getGameInfo(name, steamApp, store, appName, getLocale())
+      .catch(() => null)
       .then((found) => {
-        if (!stale) info = found;
-      })
-      .catch(() => {});
+        if (!stale) answer = { key: about, info: found };
+      });
     return () => {
       stale = true;
-      info = null;
     };
   });
 
@@ -157,13 +162,6 @@
   let trailers = $derived(info?.trailers ?? []);
   let playing = $state<string | null>(null);
   let trailer = $derived(trailers.find(({ manifest }) => manifest === playing));
-
-  // GOG gives a plain date; Steam has written it out already.
-  let released = $derived.by(() => {
-    const text = info?.release_date ?? null;
-    if (!text || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
-    return new Date(`${text}T12:00:00`).toLocaleDateString(getLocale(), { dateStyle: "long" });
-  });
 
   const TEST_ICON: Record<TestStatus, typeof Check> = { works: CircleCheck, issues: CircleAlert, broken: CircleX };
 
@@ -445,36 +443,8 @@
     </div>
 
     <aside class="side">
-      {#if info}
-        <section class="card-box">
-          <h2>{m.details_info()}</h2>
-          <dl class="facts">
-            {#each [
-              [m.details_developer(), info.developers],
-              [m.details_publisher(), info.publishers],
-              [m.details_genres(), info.genres],
-            ] as const as [label, values] (label)}
-              {#if values.length > 0}
-                <dt>{label}</dt>
-                <dd>{values.join(", ")}</dd>
-              {/if}
-            {/each}
-            {#if released}
-              <dt>{m.details_release()}</dt>
-              <dd>{released}</dd>
-            {/if}
-            {#if info.metacritic}
-              <dt>Metacritic</dt>
-              <dd>{info.metacritic} / 100</dd>
-            {/if}
-          </dl>
-          {#if info.page_url}
-            <a class="out" href={info.page_url} target="_blank" rel="noreferrer">
-              {m.details_storePage({ store: info.source })}
-              <ExternalLink size="0.9rem" aria-hidden="true" />
-            </a>
-          {/if}
-        </section>
+      {#if asked}
+        <GameInfoBox {key} {name} {info} />
       {/if}
 
       {#if game}
@@ -483,7 +453,7 @@
 
       <section class="card-box">
         <h2>{m.details_compatibility()}</h2>
-        {#if compat?.umu_id || compat?.protondb_tier}
+        {#if compat}
           {#if compat.protondb_tier}
             <p>{m.details_protondb({ tier: tierName(compat.protondb_tier) })}</p>
           {/if}

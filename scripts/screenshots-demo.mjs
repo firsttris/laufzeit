@@ -144,6 +144,7 @@ const library = {
       exe_path: games[6].exe_path,
     },
   },
+  steam_apps: {},
 };
 
 const compat = (tier, umu, steam = null) => ({

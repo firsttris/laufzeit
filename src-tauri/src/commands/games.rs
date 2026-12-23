@@ -1162,7 +1162,12 @@ pub fn update_game(
         existing.env_vars = game.env_vars;
         existing.launch_args = game.launch_args;
         existing.notes = game.notes;
-        (existing.umu_id, existing.umu_store) = umu_fields(game.umu_id, game.umu_store);
+        let (umu_id, umu_store) = umu_fields(game.umu_id, game.umu_store);
+        // Another id says anew which game it is.
+        if existing.umu_id != umu_id {
+            config.library.steam_apps.remove(&game_key(existing));
+        }
+        (existing.umu_id, existing.umu_store) = (umu_id, umu_store);
         existing.overrides = game.overrides;
         Ok(existing.clone())
     })
