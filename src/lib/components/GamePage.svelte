@@ -9,11 +9,7 @@
   import { onMount } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
-  import CircleAlert from "@lucide/svelte/icons/circle-alert";
-  import CircleCheck from "@lucide/svelte/icons/circle-check";
-  import CircleX from "@lucide/svelte/icons/circle-x";
   import Download from "@lucide/svelte/icons/download";
-  import ExternalLink from "@lucide/svelte/icons/external-link";
   import Eye from "@lucide/svelte/icons/eye";
   import EyeOff from "@lucide/svelte/icons/eye-off";
   import * as m from "#lib/paraglide/messages.js";
@@ -44,15 +40,18 @@
     setTestStatus,
     testOf,
   } from "#lib/stores/libraryMeta.ts";
-  import { TEST_STATUSES, testLabel, testedOn } from "#lib/testStatus.ts";
   import { backendError, getLocale } from "#lib/i18n/index.svelte.ts";
-  import CompatBadges, { tierName } from "./CompatBadges.svelte";
+  import CompatBadges from "./CompatBadges.svelte";
+  import CompatBox from "./CompatBox.svelte";
   import FavoriteStar from "./FavoriteStar.svelte";
   import GameInfoBox from "./GameInfoBox.svelte";
   import GamePageActions from "./GamePageActions.svelte";
   import GameFallbackIcon from "./GameFallbackIcon.svelte";
   import Play from "@lucide/svelte/icons/play";
+  import NotesBox from "./NotesBox.svelte";
   import QuickSettings from "./QuickSettings.svelte";
+  import Requirements from "./Requirements.svelte";
+  import SetupBox from "./SetupBox.svelte";
   import TrailerPlayer from "./TrailerPlayer.svelte";
   import StoreInstallError from "./StoreInstallError.svelte";
 
@@ -163,11 +162,12 @@
   let playing = $state<string | null>(null);
   let trailer = $derived(trailers.find(({ manifest }) => manifest === playing));
 
-  const TEST_ICON: Record<TestStatus, typeof Check> = { works: CircleCheck, issues: CircleAlert, broken: CircleX };
-
   let allText = $state(false);
   let about = $derived(info?.about ?? []);
   let longText = $derived(about.length > 6);
+  let needs = $derived(!!info?.features && info.features.minimum.length + info.features.recommended.length > 0);
+  // Epic may only tell who made a game: then there's nothing beside the boxes.
+  let bare = $derived((asked || !game) && !info?.summary && !picture && trailers.length === 0 && about.length === 0 && !needs);
 
   // A store game's size, asked of the store's tool when the page opens.
   let sizes = $state<StoreInstallInfo | "loading" | null>(null);
@@ -333,93 +333,60 @@
     </div>
   </header>
 
-  <div class="columns-page" class:bare={!info && !game}>
+  <div class="columns-page" class:bare>
     <div class="story">
       {#if info?.summary}
         <p class="summary">{info.summary}</p>
       {/if}
 
-      <div class="shown">
-        {#if picture || trailers.length > 0}
-          <section class="gallery" aria-label={m.details_screenshots()}>
-            {#if trailer}
-              {#key trailer.manifest}
-                <TrailerPlayer {trailer} />
-              {/key}
-            {:else if picture}
-              <img
-                class="picture"
-                src={picture.full}
-                onerror={() => brokenShots.push(picture.full)}
-                alt={m.details_screenshotOf({ n: shot + 1, count: screenshots.length })}
-              >
-            {/if}
-            {#if trailers.length > 0 || screenshots.length > 1}
-              <div class="strip">
-                {#each trailers as { name, thumb, manifest } (manifest)}
-                  <button
-                    type="button"
-                    class="video"
-                    class:active={manifest === playing}
-                    aria-pressed={manifest === playing}
-                    aria-label={m.trailer_open({ name })}
-                    title={name}
-                    onclick={() => (playing = manifest)}
-                  >
-                    <img class="fill-box" src={thumb} alt="" loading="lazy">
-                    <span class="play"><Play size="1.1rem" fill="currentColor" aria-hidden="true" /></span>
-                  </button>
-                {/each}
-                {#each screenshots as { thumb, full }, i (full)}
-                  <button
-                    type="button"
-                    class:active={!trailer && i === shot}
-                    aria-pressed={!trailer && i === shot}
-                    aria-label={m.details_screenshotOf({ n: i + 1, count: screenshots.length })}
-                    onclick={() => {
-                      chosen = full;
-                      playing = null;
-                    }}
-                  >
-                    <img class="fill-box" src={thumb} alt="" loading="lazy">
-                  </button>
-                {/each}
-              </div>
-            {/if}
-          </section>
-        {/if}
-
-        {#if game}
-          <div class="own">
-            {#if game.notes}
-              <section class="card-box">
-                <h2>{m.details_notes()}</h2>
-                <p class="notes">{game.notes}</p>
-              </section>
-            {/if}
-            <section class="card-box">
-              <h2>{m.details_setup()}</h2>
-              <dl class="facts">
-                <dt>{m.details_runner()}</dt>
-                <dd>{game.runner_id}</dd>
-                <dt>{m.details_prefix()}</dt>
-                <dd>
-                  <span class="path">{game.prefix_path}</span>
-                  {#if onShowPrefix}
-                    <button type="button" class="link" onclick={() => onShowPrefix(game.prefix_path)}>{m.details_showPrefix()}</button>
-                  {/if}
-                </dd>
-                <dt>{m.details_exe()}</dt>
-                <dd><span class="path">{game.exe_path}</span></dd>
-                {#if activity?.added_at}
-                  <dt>{m.details_added()}</dt>
-                  <dd>{date(activity.added_at)}</dd>
-                {/if}
-              </dl>
-            </section>
-          </div>
-        {/if}
-      </div>
+      {#if picture || trailers.length > 0}
+        <section class="gallery" aria-label={m.details_screenshots()}>
+          {#if trailer}
+            {#key trailer.manifest}
+              <TrailerPlayer {trailer} />
+            {/key}
+          {:else if picture}
+            <img
+              class="picture"
+              src={picture.full}
+              onerror={() => brokenShots.push(picture.full)}
+              alt={m.details_screenshotOf({ n: shot + 1, count: screenshots.length })}
+            >
+          {/if}
+          {#if trailers.length > 0 || screenshots.length > 1}
+            <div class="strip">
+              {#each trailers as { name, thumb, manifest } (manifest)}
+                <button
+                  type="button"
+                  class="video"
+                  class:active={manifest === playing}
+                  aria-pressed={manifest === playing}
+                  aria-label={m.trailer_open({ name })}
+                  title={name}
+                  onclick={() => (playing = manifest)}
+                >
+                  <img class="fill-box" src={thumb} alt="" loading="lazy">
+                  <span class="play"><Play size="1.1rem" fill="currentColor" aria-hidden="true" /></span>
+                </button>
+              {/each}
+              {#each screenshots as { thumb, full }, i (full)}
+                <button
+                  type="button"
+                  class:active={!trailer && i === shot}
+                  aria-pressed={!trailer && i === shot}
+                  aria-label={m.details_screenshotOf({ n: i + 1, count: screenshots.length })}
+                  onclick={() => {
+                    chosen = full;
+                    playing = null;
+                  }}
+                >
+                  <img class="fill-box" src={thumb} alt="" loading="lazy">
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </section>
+      {/if}
 
       {#if about.length > 0}
         <section class="about">
@@ -440,6 +407,10 @@
           {/if}
         </section>
       {/if}
+
+      {#if needs && info?.features}
+        <Requirements minimum={info.features.minimum} recommended={info.features.recommended} />
+      {/if}
     </div>
 
     <aside class="side">
@@ -447,61 +418,13 @@
         <GameInfoBox {key} {name} {info} />
       {/if}
 
+      <CompatBox {compat} {test} onTest={game ? setTest : undefined} />
+
       {#if game}
         <QuickSettings {game} onMore={() => onEdit(game)} />
+        <NotesBox {game} />
+        <SetupBox {game} added={activity?.added_at ? date(activity.added_at) : null} {onShowPrefix} />
       {/if}
-
-      <section class="card-box">
-        <h2>{m.details_compatibility()}</h2>
-        {#if compat}
-          {#if compat.protondb_tier}
-            <p>{m.details_protondb({ tier: tierName(compat.protondb_tier) })}</p>
-          {/if}
-          {#if compat.umu_id}
-            <p class="muted">{m.details_umuFix({ id: compat.umu_id })}</p>
-          {/if}
-          {#if compat.steam_app_id}
-            <a class="out" href="https://www.protondb.com/app/{compat.steam_app_id}" target="_blank" rel="noreferrer">
-              {m.details_protondbLink()}
-              <ExternalLink size="0.9rem" aria-hidden="true" />
-            </a>
-          {/if}
-        {:else}
-          <p class="muted">{m.details_noUmuFix()}</p>
-        {/if}
-
-        {#if game}
-          <h3>{m.details_test()}</h3>
-          <div class="chips" role="group" aria-label={m.details_test()}>
-            {#each TEST_STATUSES as status (status)}
-              {@const chosen = test?.result.status === status}
-              {@const Icon = TEST_ICON[status]}
-              <button
-                type="button"
-                class="chip"
-                class:active={chosen}
-                aria-pressed={chosen}
-                title={chosen ? m.details_testClear() : undefined}
-                onclick={() => setTest(chosen ? null : status)}
-              >
-                <span class="test {status}"><Icon size="0.95rem" aria-hidden="true" /></span>
-                {testLabel(status)}
-              </button>
-            {/each}
-          </div>
-          {#if test}
-            <p class="muted">{testedOn(test.result.tested_at)}</p>
-            {#if test.result.note}
-              <p class="notes">{test.result.note}</p>
-            {/if}
-            {#if !test.current}
-              <p class="muted">{m.details_testOutdated({ runner: test.result.runner_id })}</p>
-            {/if}
-          {:else}
-            <p class="muted">{m.details_untested()}</p>
-          {/if}
-        {/if}
-      </section>
 
       <section class="card-box">
         <h2>{m.details_categories()}</h2>
@@ -716,7 +639,6 @@
   }
 
   .story,
-  .shown,
   .side {
     display: flex;
     flex-direction: column;
@@ -762,26 +684,29 @@
     }
   }
 
-  /* The notes and the setup, in a row as wide as the pictures. */
-  .own {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
-    gap: 1rem;
-  }
-
   /*
-   * On a very wide window the text stands beside the pictures and the boxes,
-   * so they stay where they are however long it gets.
+   * On a very wide window the text stands beside the pictures and what the
+   * game needs, so those stay where they are however long it gets.
    */
   @container game-page (min-width: 1700px) {
     .story:has(.gallery):has(.about) {
       display: grid;
       grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
       align-items: start;
+    }
+
+    .story:has(.summary):has(.gallery):has(.about) {
+      grid-template-rows: auto auto 1fr;
     }
 
     .story:has(.gallery) > .summary {
       grid-column: 1 / -1;
+    }
+
+    .story:has(.gallery) > .about {
+      grid-column: 2;
+      grid-row: span 2;
     }
   }
 
@@ -884,46 +809,6 @@
     padding: 1.1rem 1.2rem;
   }
 
-  .facts {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.5rem 1.2rem;
-    margin: 0;
-    font-size: 0.93rem;
-  }
-
-  .path {
-    font-family: var(--mono);
-    font-size: 0.87rem;
-    user-select: text;
-  }
-
-  .link {
-    display: block;
-    min-height: 0;
-    margin-top: 0.2rem;
-    padding: 0;
-    border: none;
-    background: none;
-    font-size: 0.87rem;
-    color: var(--text-muted);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
-  .link:hover {
-    background: none;
-    color: var(--text-strong);
-  }
-
-  .out {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin-top: 0.8rem;
-    font-size: 0.9rem;
-  }
-
   .muted {
     margin-top: 0.4rem;
     color: var(--text-muted);
@@ -932,29 +817,6 @@
 
   .source {
     text-align: right;
-  }
-
-  .test {
-    display: inline-flex;
-  }
-
-  .chip:not(.active) .test.works {
-    color: var(--success);
-  }
-
-  .chip:not(.active) .test.issues {
-    color: var(--warning);
-  }
-
-  .chip:not(.active) .test.broken {
-    color: var(--danger);
-  }
-
-  .notes {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    user-select: text;
-    font-size: 0.93rem;
   }
 
   .hide {

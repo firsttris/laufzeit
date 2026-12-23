@@ -24,6 +24,8 @@ use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager};
 
 use crate::commands::library::now_secs;
+use crate::commands::steam_features::{parse_features, Features};
+use crate::commands::steam_opinion::{opinion, Opinion, Reviews};
 use crate::commands::stores::epic_metadata_file;
 use crate::error::AppError;
 use crate::locale::Locale;
@@ -33,6 +35,9 @@ pub(super) const SEARCH_URL: &str = "https://store.steampowered.com/api/storesea
 pub(super) const DETAILS_URL: &str = "https://store.steampowered.com/api/appdetails";
 const GOG_URL: &str = "https://api.gog.com/v2/games/";
 const CACHE_MAX_AGE_SECS: u64 = 30 * 24 * 60 * 60;
+/// Raised when `GameInfo` tells more: what was kept before is asked for again,
+/// and still shown offline.
+const CACHE_VERSION: u8 = 1;
 /// A game no store told about is looked for again after a few days.
 const MISSING_MAX_AGE_SECS: u64 = 3 * 24 * 60 * 60;
 /// The page shows what's there meanwhile; a slow answer isn't worth more.
@@ -90,6 +95,18 @@ pub struct GameInfo {
     /// As Steam writes it, in the page's language.
     pub release_date: Option<String>,
     pub metacritic: Option<u32>,
+    /// The game's page on Metacritic.
+    #[serde(default)]
+    pub metacritic_url: Option<String>,
+    /// What Steam's users think of it.
+    #[serde(default)]
+    pub reviews: Option<Reviews>,
+    /// What Steam's users call it, the most used first; finer than `genres`.
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// What it offers and needs, as far as Steam says.
+    #[serde(default)]
+    pub features: Option<Features>,
     /// Wide pictures for the top of the page, best first. The first one is
     /// missing for some games, so the page tries them in turn.
     pub heroes: Vec<String>,
@@ -101,6 +118,12 @@ pub struct GameInfo {
 struct Cached {
     info: Option<GameInfo>,
     fetched_at: u64,
+    /// `CACHE_VERSION` when it was kept.
+    #[serde(default)]
+    version: u8,
+    /// Something was out of reach, so it's looked for again soon.
+    #[serde(default)]
+    partial: bool,
 }
 
 /// Which game to tell about.
@@ -114,12 +137,12 @@ struct Wanted {
 }
 
 fn fresh(cached: &Cached, now: u64) -> bool {
-    let max_age = if cached.info.is_some() {
+    let max_age = if cached.info.is_some() && !cached.partial {
         CACHE_MAX_AGE_SECS
     } else {
         MISSING_MAX_AGE_SECS
     };
-    now.saturating_sub(cached.fetched_at) < max_age
+    cached.version == CACHE_VERSION && now.saturating_sub(cached.fetched_at) < max_age
 }
 
 fn cache_file(dir: &Path, game: &Wanted, locale: Locale) -> PathBuf {
@@ -284,6 +307,14 @@ pub(super) fn texts(value: &Value, field: Option<&str>) -> Vec<String> {
         .collect()
 }
 
+/// The game's page on Metacritic, without what Steam adds to count clicks.
+fn metacritic_url(value: &Value) -> Option<String> {
+    let mut url = reqwest::Url::parse(value.as_str()?).ok()?;
+    url.set_query(None);
+    (url.scheme() == "https" && url.host_str() == Some("www.metacritic.com"))
+        .then(|| url.to_string())
+}
+
 /// What `appdetails` says about an app; `None` for one that isn't in the
 /// store (any more) or isn't a game.
 fn parse_details(answer: &Value, app_id: u32) -> Option<GameInfo> {
@@ -343,6 +374,10 @@ fn parse_details(answer: &Value, app_id: u32) -> Option<GameInfo> {
         metacritic: data["metacritic"]["score"]
             .as_u64()
             .and_then(|score| score.try_into().ok()),
+        metacritic_url: metacritic_url(&data["metacritic"]["url"]),
+        reviews: None,
+        tags: Vec::new(),
+        features: Some(parse_features(data)),
         heroes,
         trailers,
         screenshots,
@@ -396,6 +431,10 @@ fn parse_gog(answer: &Value) -> Option<GameInfo> {
             .and_then(|date| date.get(..10))
             .map(String::from),
         metacritic: None,
+        metacritic_url: None,
+        reviews: None,
+        tags: Vec::new(),
+        features: None,
         heroes,
         trailers: Vec::new(),
         screenshots,
@@ -433,6 +472,10 @@ fn parse_epic(file: &Value) -> Option<GameInfo> {
         genres: Vec::new(),
         release_date: None,
         metacritic: None,
+        metacritic_url: None,
+        reviews: None,
+        tags: Vec::new(),
+        features: None,
         heroes: Vec::new(),
         trailers: Vec::new(),
         screenshots: Vec::new(),
@@ -483,7 +526,7 @@ fn decode_entities(text: &str) -> String {
 
 /// The store's HTML as plain text in pieces. The window never gets to see
 /// the HTML itself: it comes from whoever sells the game.
-fn text_blocks(html: &str) -> Vec<TextBlock> {
+pub(super) fn text_blocks(html: &str) -> Vec<TextBlock> {
     let mut blocks = Vec::new();
     let mut kind = TextKind::Paragraph;
     // Steam writes some lists' items as paragraphs: they stay items.
@@ -543,24 +586,31 @@ fn text_blocks(html: &str) -> Vec<TextBlock> {
     blocks
 }
 
-pub(super) async fn get_json(url: &str, query: &[(&str, &str)]) -> Result<Value, reqwest::Error> {
+async fn get(url: &str, query: &[(&str, &str)]) -> Result<reqwest::Response, reqwest::Error> {
     let url = reqwest::Url::parse_with_params(url, query).expect("a fixed address");
     crate::http::client()
         .get(url)
         .timeout(TIMEOUT)
         .send()
         .await?
-        .error_for_status()?
-        .json()
-        .await
+        .error_for_status()
+}
+
+pub(super) async fn get_json(url: &str, query: &[(&str, &str)]) -> Result<Value, reqwest::Error> {
+    get(url, query).await?.json().await
+}
+
+pub(super) async fn get_text(url: &str, query: &[(&str, &str)]) -> Result<String, reqwest::Error> {
+    get(url, query).await?.text().await
 }
 
 /// What Steam says, and whether it's surely this game (`is_sure_match`).
 /// `Ok(None)`: Steam answered, and doesn't have the game.
+/// With it, what its users think of it (see `opinion`).
 async fn from_steam(
     game: &Wanted,
     locale: Locale,
-) -> Result<Option<(GameInfo, bool)>, reqwest::Error> {
+) -> Result<Option<(GameInfo, bool, bool)>, reqwest::Error> {
     if !game.on_steam {
         return Ok(None);
     }
@@ -579,8 +629,18 @@ async fn from_steam(
     };
     let id = app_id.to_string();
     let query = [("appids", id.as_str()), ("l", steam_language(locale))];
-    let info = parse_details(&get_json(DETAILS_URL, &query).await?, app_id);
-    Ok(info.map(|info| (info, sure)))
+    let (details, opinion) =
+        futures_util::join!(get_json(DETAILS_URL, &query), opinion(app_id, locale));
+    let partial = opinion.is_err();
+    let Opinion { reviews, tags } = opinion.unwrap_or_default();
+    Ok(parse_details(&details?, app_id).map(|info| {
+        let info = GameInfo {
+            reviews,
+            tags,
+            ..info
+        };
+        (info, sure, partial)
+    }))
 }
 
 async fn from_gog(id: &str, locale: Locale) -> Result<Option<GameInfo>, reqwest::Error> {
@@ -635,6 +695,8 @@ pub async fn get_game_info(
     // out of reach, the next look should try it again.
     let mut answered = steam.is_ok();
     let steam = steam.ok().flatten();
+    let partial = matches!(steam, Some((_, _, true)));
+    let steam = steam.map(|(info, sure, _)| (info, sure));
     let own = match &game.store {
         _ if matches!(steam, Some((_, true))) => None,
         Some((StoreKind::Gog, id)) => {
@@ -652,6 +714,8 @@ pub async fn get_game_info(
         let cached = Cached {
             info,
             fetched_at: now,
+            version: CACHE_VERSION,
+            partial,
         };
         write_cache(&path, &cached);
         return Ok(cached.info);

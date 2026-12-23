@@ -53,17 +53,30 @@ test results (once a game has one), and **Hidden** (once you've hidden a game). 
 ### The game's page
 
 A click on a game's cover (or a right-click on a card or row) opens its page: its artwork, what it's
-about with pictures, developer, genres and release date, and **Play** or **Install**. Next to that are
-its play time, runner, prefix (with **Show in prefixes**, see [The prefixes page](#the-prefixes-page))
-and program, its categories and notes, and how well it runs. **Library** at the top, `Esc` or the
+about with pictures and trailers, what it needs, and **Play** or **Install**. The boxes on the right
+have the rest:
+
+- **Info**: how Steam's users rate it and its Metacritic score, its tags, who made it, how it's
+  played, and whether it supports a controller or HDR. If it asks for another account or has a copy
+  protection such as Denuvo, that's there too. Ratings, tags and studios are links.
+- **Compatibility**: how well it runs, see below.
+- **Quick settings**: what's changed most, for this game only and from its next start: the runner,
+  the FPS display, GameMode and Gamescope. *All settings* opens the rest, such as environment
+  variables; see [Game settings](#game-settings).
+- **Notes**: click the pencil to write; see [Notes](#notes).
+- **Setup**: opens the game's folder and its prefix in the file manager. **Show in prefixes** leads
+  to [the prefixes page](#the-prefixes-page).
+
+**Library** at the top, `Esc` or the
 mouse's back button lead back to where you were in the library.
 
 For a game on Steam, the first pictures below the description are its trailers. A click plays one,
 with sound; nothing plays by itself.
 
-The description and the pictures come from Steam's store, or, for a game Steam doesn't have, from GOG
+The description, the pictures and what's in *Info* come from Steam's store, or, for a game Steam doesn't have, from GOG
 or Epic if you have it there. For this, opening the page asks Steam (and GOG for a GOG game) about
-the game by its number or name. Laufzeit sends nothing else with it, and the answer is kept for 30 days. A game that
+the game by its number or name. Laufzeit sends nothing else with it, and the answer is kept for 30 days,
+so Steam isn't asked again each time. A game that
 none of them knows has its page without a description. A hero picture you picked under
 [Artwork](#artwork) is shown instead of the store's.
 
@@ -82,9 +95,15 @@ How well it runs:
 The ProtonDB rating also shows on the cards, and both in the list view, so you can see before installing a store game whether
 it's likely to run. Play time is counted for every launch, also from Steam.
 
-**Quick settings** on the page switch what's changed most, for this game only and from its next start:
-the runner, the FPS display, GameMode and Gamescope. *All settings* opens the rest, such as
-environment variables; see [Game settings](#game-settings).
+#### Notes
+
+Anything worth remembering about a game: an offline login, why a setting is needed, where its config
+file lives. The buttons above the text make headings, bold text, lists, lists to tick off and code;
+next to it you see how it will look. It's Markdown, so you can type it too: `# Heading`, `**bold**`,
+`- item`, `- [ ] to do`, `` `code` ``, `[text](https://…)`. A line ending in `:` is a heading as well.
+`Ctrl+S` saves.
+
+Notes are stored as plain text in `config.json`, so keep real passwords out.
 
 ### Statistics
 
@@ -157,7 +176,7 @@ A game whose launcher starts it and then closes itself counts as running until t
 
 The **⋮** menu on a card (while you point at it) or in a list row has:
 
-- **Show notes**: only for a game with notes; see [Adding and editing games](#adding-and-editing-games).
+- **Show notes**: only for a game with notes; see [Notes](#notes).
 - **Select artwork**: see [Artwork](#artwork).
 - **Edit game**: the same dialog as when adding it.
 - **Show in file manager**: opens the game's folder in your file manager, its `.exe` selected.
@@ -182,7 +201,7 @@ The **⋮** menu on a card (while you point at it) or in a list row has:
 | **Runner** | Proton or Wine build to run it with. See [Runners](#runners). |
 | **Environment variables** | `KEY=VALUE`, one per line. These win over every switch in the other tabs. `WINEDLLOVERRIDES` and `LD_PRELOAD` are added to what Laufzeit sets, not replaced. |
 | **Launch arguments** | Passed to the game's `.exe`, for example `--launcher-skip -dx11`. Quote arguments with spaces: `-path "C:\My Game"`. |
-| **Notes** (own tab) | Anything worth remembering about the game: an offline login, why a setting is needed, where its config file lives. **Show notes** in the game's **⋮** menu opens them to read in full, copy from, or go on to edit. A line ending in `:` shows as a heading, lines starting with `- ` as a list. They're stored as plain text in `config.json`, so keep real passwords out. |
+| **Notes** (own tab) | Anything worth remembering about the game: an offline login, why a setting is needed, where its config file lives. They're on the game's page too, with buttons to format them; see [Notes](#notes). They're stored as plain text in `config.json`, so keep real passwords out. |
 
 The other tabs (**Performance**, **Graphics**, **Overlay**, and **Proton** for a Proton runner)
 override the global settings for this game only. See [Game settings](#game-settings).
