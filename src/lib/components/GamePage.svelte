@@ -487,13 +487,13 @@
   }
 
   /*
-   * At most a fifth of the picture's height is cut off, most of it at the
-   * bottom, where it fades out. In a window too wide for that it stays
-   * narrower, and its sides fade into a blurred copy.
+   * At most a quarter of the picture's height is cut off, most of it at the
+   * bottom, where it fades out: enough for a 16:9 window to be filled. In a
+   * wider one it stays narrower, and its sides fade into a blurred copy.
    */
   .wide {
     position: relative;
-    width: min(100%, 387cqh);
+    width: min(100%, 415cqh);
     height: 100%;
     margin: 0 auto;
     object-fit: cover;
@@ -505,7 +505,7 @@
     display: none;
   }
 
-  @container hero (min-aspect-ratio: 387 / 100) {
+  @container hero (min-aspect-ratio: 415 / 100) {
     .hero:not(.blurred) .wide {
       mask-image: linear-gradient(to right, transparent, #000 15%, #000 85%, transparent);
     }
