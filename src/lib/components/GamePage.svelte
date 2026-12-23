@@ -549,9 +549,17 @@
     outline: none;
   }
 
+  /*
+   * As wide and high as Steam's hero pictures (1920 × 620), so all of one
+   * shows; only a very flat window cuts some off, more of it at the bottom,
+   * where it fades out. The same for any picture, so nothing moves when it comes.
+   */
   .hero {
     position: relative;
-    height: clamp(13rem, 42vh, 30rem);
+    aspect-ratio: 1920 / 620;
+    width: 100%;
+    min-height: 13rem;
+    max-height: 58vh;
     overflow: hidden;
     background: var(--surface-raised);
   }
@@ -560,7 +568,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center 25%;
+    object-position: center 15%;
     display: block;
   }
 
@@ -597,7 +605,7 @@
     display: flex;
     align-items: flex-end;
     gap: 1.8rem;
-    margin-top: -7.5rem;
+    margin-top: -9rem;
     padding: 0 2.2rem;
   }
 
