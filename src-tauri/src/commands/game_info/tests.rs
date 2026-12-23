@@ -77,7 +77,7 @@ fn reads_the_details_and_only_steams_own_pictures() {
         "publishers": ["Valve", ""],
         "genres": [{ "id": "1", "description": "Action" }],
         "release_date": { "coming_soon": false, "date": "18 Apr, 2011" },
-        "metacritic": { "score": 95, "url": "x" },
+        "metacritic": { "score": 95, "url": "https://www.metacritic.com/game/pc/portal-2?ftag=MCD" },
         "header_image": "https://shared.akamai.steamstatic.com/header.jpg",
         "movies": [
             { "name": "Old", "thumbnail": "https://shared.akamai.steamstatic.com/o.jpg", "webm": {} },
@@ -93,6 +93,10 @@ fn reads_the_details_and_only_steams_own_pictures() {
     assert_eq!(info.genres, ["Action"]);
     assert_eq!(info.release_date.as_deref(), Some("18 Apr, 2011"));
     assert_eq!(info.metacritic, Some(95));
+    assert_eq!(
+        info.metacritic_url.as_deref(),
+        Some("https://www.metacritic.com/game/pc/portal-2")
+    );
     assert_eq!(info.screenshots.len(), 1);
     assert_eq!(info.trailers.len(), 1);
     assert_eq!(info.trailers[0].name, "Launch");
@@ -197,10 +201,22 @@ fn a_missing_game_is_asked_about_again_sooner() {
     let cached = |info| Cached {
         info,
         fetched_at: 0,
+        version: CACHE_VERSION,
+        partial: false,
     };
     let week = 7 * 24 * 60 * 60;
     let info = parse_details(&json!({ "1": { "success": true, "data": {} } }), 1);
     assert!(info.is_some());
+    let old = Cached {
+        version: 0,
+        ..cached(info.clone())
+    };
+    let partial = Cached {
+        partial: true,
+        ..cached(info.clone())
+    };
+    assert!(!fresh(&old, 0));
+    assert!(fresh(&partial, 0) && !fresh(&partial, week));
     assert!(fresh(&cached(info), week));
     assert!(!fresh(&cached(None), week));
 }

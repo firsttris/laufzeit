@@ -67,7 +67,6 @@
   import LibraryChips from "./LibraryChips.svelte";
   import GamePage from "./GamePage.svelte";
   import type { Game, StoreGame, StoreKind } from "#lib/types.ts";
-  import type { GameFormTab } from "./GameForm.svelte";
 
   let {
     onEdit,
@@ -79,7 +78,7 @@
     onExitBig,
     header,
   }: {
-    onEdit: (game: Game, tab?: GameFormTab) => void;
+    onEdit: (game: Game) => void;
     onEditArtwork: (game: Game) => void;
     onAddNew?: () => void;
     onInstallStoreGame: (game: StoreGame) => void;
@@ -584,14 +583,7 @@
   <div class="notice {steamNotice.kind}" role="status">{steamNotice.text}</div>
 {/if}
 
-<NotesDialog
-  game={showingNotes}
-  onClose={() => (showingNotes = null)}
-  onEdit={(game) => {
-    showingNotes = null;
-    onEdit(game, "notes");
-  }}
-/>
+<NotesDialog game={showingNotes} onClose={() => (showingNotes = null)} />
 
 <ConfirmDialog
   open={filesMissing !== null}

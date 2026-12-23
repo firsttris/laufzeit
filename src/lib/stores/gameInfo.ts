@@ -15,6 +15,22 @@ export function steamAppAt(url: string | null | undefined): number | null {
   return id ? Number(id) : null;
 }
 
+/** Everything a studio made or published, as Steam lists it. */
+export function steamStudioUrl(role: "developer" | "publisher", name: string): string {
+  return `https://store.steampowered.com/search/?${new URLSearchParams({ [role]: name })}`;
+}
+
+/** The games Steam's users gave this tag; its name is in `locale`. */
+export function steamTagUrl(tag: string, locale: string): string {
+  return `https://store.steampowered.com/tags/${locale}/${encodeURIComponent(tag)}/`;
+}
+
+/** Good, mixed or bad, with Metacritic's own limits. */
+export function scoreGrade(score: number): "good" | "mixed" | "bad" {
+  if (score >= 75) return "good";
+  return score >= 50 ? "mixed" : "bad";
+}
+
 /** The games on Steam of this name, or the one with this id or store page. */
 export async function searchSteamGames(query: string, locale: string): Promise<SteamGame[]> {
   return await invoke<SteamGame[]>("search_steam_games", { query, locale });

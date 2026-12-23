@@ -18,7 +18,7 @@
   import * as m from "#lib/paraglide/messages.js";
   import { onMount } from "svelte";
   import GameList from "#lib/components/GameList.svelte";
-  import GameForm, { type GameFormTab } from "#lib/components/GameForm.svelte";
+  import GameForm from "#lib/components/GameForm.svelte";
   import RunnerList from "#lib/components/RunnerList.svelte";
   import PrefixManager from "#lib/components/PrefixManager.svelte";
   import PerformanceSettings from "#lib/components/PerformanceSettings.svelte";
@@ -119,7 +119,6 @@
   // The game whose page is open in the library.
   let openGameKey = $state<string | null>(null);
   let editing = $state<Game | "new" | null>(null);
-  let editingTab = $state<GameFormTab | undefined>(undefined);
   let pickingArtworkFor = $state<Game | null>(null);
   // As it is now: the dialog stays open and shows what was chosen
   const artworkGame = $derived($games.find((game) => game.id === pickingArtworkFor?.id) ?? pickingArtworkFor);
@@ -298,13 +297,11 @@
   <main bind:this={mainEl}>
     {#if view === "library"}
       <GameList
-        onEdit={(game, tab) => {
-          editingTab = tab;
+        onEdit={(game) => {
           editing = game;
         }}
         onEditArtwork={(game) => (pickingArtworkFor = game)}
         onAddNew={() => {
-          editingTab = undefined;
           editing = "new";
         }}
         onInstallStoreGame={(game) => (installingStoreGame = game)}
@@ -334,7 +331,6 @@
               type="button"
               class="primary"
               onclick={() => {
-                editingTab = undefined;
                 editing = "new";
               }}
             >
@@ -355,14 +351,12 @@
       <PrefixManager
         focusPath={prefixFocus}
         onEditGame={(game) => {
-          editingTab = undefined;
           editing = game;
         }}
       />
     {:else if view === "runners"}
       <RunnerList
         onEditGame={(game) => {
-          editingTab = undefined;
           editing = game;
         }}
       />
@@ -390,7 +384,7 @@
 </div>
 
 <Modal open={editing !== null} title={modalTitle} wide onClose={() => leave(() => (editing = null))}>
-  <GameForm existingGame={modalGame} initialTab={editingTab} onSuccess={() => (editing = null)} />
+  <GameForm existingGame={modalGame} onSuccess={() => (editing = null)} />
 </Modal>
 
 <Modal

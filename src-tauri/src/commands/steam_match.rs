@@ -6,6 +6,9 @@
 //! picture, developer and release. That's kept in `LibraryConfig::steam_apps`,
 //! so it holds for a store's games before they're installed too.
 
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+
 use futures_util::stream::{self, StreamExt};
 use serde::Serialize;
 use serde_json::Value;
@@ -19,6 +22,7 @@ use crate::commands::library::{game_key, LibraryConfig};
 use crate::config::{edit_config, AppConfig};
 use crate::error::AppError;
 use crate::locale::Locale;
+use crate::lock::LockExt;
 
 /// Each one found is asked about, and Steam only answers so many requests.
 const MAX_RESULTS: usize = 10;
@@ -93,10 +97,20 @@ fn parse_game(answer: &Value, app_id: u32) -> Option<SteamGame> {
     })
 }
 
+/// What was looked up since the start, so searching again doesn't ask Steam
+/// about the same games once more.
+static LOOKED_UP: Mutex<BTreeMap<(u32, &str), Option<SteamGame>>> = Mutex::new(BTreeMap::new());
+
 async fn look_up(app_id: u32, locale: Locale) -> Result<Option<SteamGame>, reqwest::Error> {
+    let language = steam_language(locale);
+    if let Some(known) = LOOKED_UP.locked().get(&(app_id, language)) {
+        return Ok(known.clone());
+    }
     let id = app_id.to_string();
-    let query = [("appids", id.as_str()), ("l", steam_language(locale))];
-    Ok(parse_game(&get_json(DETAILS_URL, &query).await?, app_id))
+    let query = [("appids", id.as_str()), ("l", language)];
+    let game = parse_game(&get_json(DETAILS_URL, &query).await?, app_id);
+    LOOKED_UP.locked().insert((app_id, language), game.clone());
+    Ok(game)
 }
 
 fn unreachable(error: reqwest::Error) -> AppError {

@@ -9,7 +9,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
 const meta = await import("#lib/stores/libraryMeta.ts");
-const { getGameInfo, steamAppAt, steamAppOf } = await import("#lib/stores/gameInfo.ts");
+const { getGameInfo, scoreGrade, steamAppAt, steamAppOf, steamStudioUrl, steamTagUrl } = await import("#lib/stores/gameInfo.ts");
 import type { Compatibility, LibraryConfig } from "#lib/types.ts";
 
 const library = (steam_apps: Record<string, number | null>): LibraryConfig => ({
@@ -84,5 +84,16 @@ describe("which game on Steam it is", () => {
     answerLate({ c: compat(1), d: rated });
     await wholeLibrary;
     expect(get(meta.compatibility)).toEqual({ c: compat(2), d: rated });
+  });
+});
+
+describe("what's thought of a game", () => {
+  it("is graded with Metacritic's limits", () => {
+    expect([75, 74, 50, 49].map(scoreGrade)).toEqual(["good", "mixed", "mixed", "bad"]);
+  });
+
+  it("links to studios and tags whatever is in their names", () => {
+    expect(steamStudioUrl("developer", "Thick & Thin")).toBe("https://store.steampowered.com/search/?developer=Thick+%26+Thin");
+    expect(steamTagUrl("Hack & Slash", "de")).toBe("https://store.steampowered.com/tags/de/Hack%20%26%20Slash/");
   });
 });

@@ -1,7 +1,3 @@
-<script lang="ts" module>
-  export type GameFormTab = "general" | "performance" | "graphics" | "overlay" | "proton" | "notes";
-</script>
-
 <script lang="ts">
   import * as m from "#lib/paraglide/messages.js";
   import RunnerSelect from "#lib/components/RunnerSelect.svelte";
@@ -52,7 +48,6 @@
     initialExePath,
     initialPrefixPath,
     initialRunnerId,
-    initialTab,
     onSuccess,
   }: {
     existingGame?: Game;
@@ -62,8 +57,6 @@
     initialExePath?: string;
     initialPrefixPath?: string;
     initialRunnerId?: string;
-    // The tab to open on, e.g. "notes" from the notes dialog's Edit.
-    initialTab?: GameFormTab;
     onSuccess?: () => void;
   } = $props();
 
@@ -272,8 +265,8 @@
 
   // --- Tabs ---
 
-  type Tab = GameFormTab;
-  let tab = $state<Tab>(untrack(() => initialTab ?? "general"));
+  type Tab = "general" | "performance" | "graphics" | "overlay" | "proton" | "notes";
+  let tab = $state<Tab>("general");
   const tabs = $derived(
     [
       { id: "general" as Tab, label: m.gameForm_tabGeneral(), count: 0 },
