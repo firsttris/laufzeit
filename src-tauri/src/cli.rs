@@ -1554,6 +1554,10 @@ async fn runner_command(app: &AppHandle, out: Out, command: RunnerCommand) -> Re
             out.print(&release.tag, || format!("Installed {}", release.tag))
         }
         RunnerCommand::UseLatest { keep } => {
+            let runners = scan_runners(&config(app).runners_dir)?;
+            if let Some(unknown) = keep.iter().find(|id| !runners.iter().any(|r| r.id == **id)) {
+                return Err(store::runner_not_found(&runners, unknown));
+            }
             let count = use_latest_runners(app.clone(), keep)?;
             out.print(&count, || format!("Set {count} games to the newest Proton"))
         }

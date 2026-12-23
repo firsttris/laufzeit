@@ -14,7 +14,7 @@ use tauri::{AppHandle, Listener, Manager};
 use super::library::{all_entries, find_entry, LibraryEntry};
 use super::{absolute, config, table, Out};
 use crate::commands::games::LaunchingGames;
-use crate::commands::runners::{natural_cmp, scan_runners};
+use crate::commands::runners::{scan_runners, version_cmp};
 use crate::commands::stores::{
     cancel_store_install, connect_store, disconnect_store, get_store_install_defaults,
     install_store_game, list_store_accounts, prepare_store_login, sync_store_library,
@@ -88,13 +88,23 @@ pub(crate) fn default_runner(runners: &[Runner]) -> Option<&Runner> {
         runners
             .iter()
             .filter(|r| kind.is_none_or(|kind| r.kind == kind))
-            .max_by(|a, b| natural_cmp(&a.name, &b.name))
+            .max_by(|a, b| version_cmp(&a.name, &b.name))
     };
     newest(Some(RunnerKind::Proton)).or_else(|| newest(None))
 }
 
 /// What `--runner` takes for the newest installed one, now and later.
 pub(super) const LATEST: &str = "latest";
+
+pub(super) fn runner_not_found(runners: &[Runner], id: &str) -> AppError {
+    let installed: Vec<&str> = runners.iter().map(|r| r.id.as_str()).collect();
+    let installed = if installed.is_empty() {
+        "none (see `laufzeit runner download`)".to_string()
+    } else {
+        installed.join(", ")
+    };
+    format!("Runner '{id}' not found. Installed: {installed}").into()
+}
 
 /// The runner given, checked to be installed, or the default one, which the
 /// game then follows to newer versions.
@@ -104,18 +114,7 @@ pub(super) fn runner_or_default(
 ) -> Result<(String, RunnerChoice), AppError> {
     match runner.filter(|id| id != LATEST) {
         Some(id) if runners.iter().any(|r| r.id == id) => Ok((id, RunnerChoice::Fixed)),
-        Some(id) => {
-            let installed: Vec<&str> = runners.iter().map(|r| r.id.as_str()).collect();
-            Err(format!(
-                "Runner '{id}' not found. Installed: {}",
-                if installed.is_empty() {
-                    "none (see `laufzeit runner download`)".to_string()
-                } else {
-                    installed.join(", ")
-                }
-            )
-            .into())
-        }
+        Some(id) => Err(runner_not_found(runners, &id)),
         None => {
             let runner = default_runner(runners).ok_or_else(|| {
                 "No runner installed yet; download one with `laufzeit runner download proton-ge`"

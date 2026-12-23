@@ -347,7 +347,7 @@
       name,
       exe_path: exePath,
       prefix_path: prefixPath,
-      ...runnerFields(runner, existingGame),
+      ...runnerFields(runner),
       env_vars: parseEnvVars(envVarsText),
       launch_args: launchArgs.trim(),
       notes: notes.trim(),

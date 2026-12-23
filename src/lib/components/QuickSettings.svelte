@@ -56,7 +56,7 @@
   <h2>{m.quick_title()}</h2>
   <label class="runner">
     <span>{m.details_runner()}</span>
-    <RunnerSelect withLatest bind:value={() => runnerValue(shown.game), (value) => save((now) => ({ ...inputOf(now), ...runnerFields(value, now) }))} />
+    <RunnerSelect withLatest bind:value={() => runnerValue(shown.game), (value) => save((now) => ({ ...inputOf(now), ...runnerFields(value) }))} />
   </label>
   {#if all}
     {#each TOGGLES as { id, label } (id)}

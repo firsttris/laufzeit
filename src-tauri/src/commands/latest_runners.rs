@@ -14,7 +14,7 @@ use std::path::Path;
 use tauri::{AppHandle, Manager};
 use uuid::Uuid;
 
-use crate::commands::games::game_processes_visible;
+use crate::commands::games::{games_with_processes, launch_locked_elsewhere};
 use crate::commands::runners::{family_of, newest_of, scan_runners};
 use crate::config::{edit_config, update_config, ConfigState};
 use crate::error::AppError;
@@ -64,7 +64,7 @@ fn moves(
                     .then(|| (game.id, newest.id.clone()))
             })
             .collect();
-        // Looked up last: it goes through all processes.
+        // Asked last: it tries the game's lock file.
         if !here.is_empty() && !indexes.iter().any(|&index| is_running(games[index].id)) {
             moves.extend(here);
         }
@@ -98,7 +98,15 @@ pub fn follow_latest(app: &AppHandle, starting: Option<Uuid>) {
     let Ok(runners) = scan_runners(&runners_dir) else {
         return;
     };
-    let is_running = |id| Some(id) != starting && game_processes_visible(id);
+    // Without looking for running games first: mostly nothing would move.
+    if moves(&games, &runners, |_| false).is_empty() {
+        return;
+    }
+    // The processes show a game that outlived its Laufzeit, the lock one
+    // that is still starting, or runs outside of what can be seen here.
+    let visible = games_with_processes();
+    let is_running =
+        |id| Some(id) != starting && (visible.contains(&id) || launch_locked_elsewhere(id));
     // The config is only written when something changes.
     if moves(&games, &runners, is_running).is_empty() {
         return;

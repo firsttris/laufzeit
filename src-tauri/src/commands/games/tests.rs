@@ -625,6 +625,9 @@ fn marked_processes_are_found_by_their_environment() {
     pids.sort();
     assert_eq!(pids, vec![10, 11]);
     assert!(marked_processes_in(&proc_dir.join("missing"), id).is_empty());
+    let mut all = all_marked_processes_in(&proc_dir);
+    all.sort_by_key(|(_, pid)| *pid);
+    assert_eq!(all, vec![(id, 10), (id, 11), (other, 13)]);
 }
 
 /// Review of #51: with a hung wineserver and a game that ignores SIGTERM,
@@ -1172,4 +1175,14 @@ fn quitting_waits_for_a_setup_that_ignores_sigterm() {
         let (_, left) = tokio::join!(launch, quit);
         assert_eq!(left, Vec::<u32>::new());
     });
+}
+
+#[test]
+fn a_launch_of_this_process_holds_the_games_lock_too() {
+    let launching = LaunchingGames::default();
+    let id = Uuid::new_v4();
+    let guard = launching.claim(id).unwrap();
+    assert!(launch_locked_elsewhere(id));
+    drop(guard);
+    assert!(!launch_locked_elsewhere(id));
 }

@@ -348,6 +348,7 @@
   ],
   "runnerSelect_latestGroup": "Immer die neueste",
   "runnerSelect_latest": "Neueste {family} (zurzeit {name})",
+  "runnerSelect_undecided": "{name} (wie bisher)",
   "runnerSelect_fixedGroup": "Feste Version",
   "runnerList_empty": "Keine Runner gefunden. Lege Proton- oder Wine-Builds im Runner-Verzeichnis ab.",
   "runnerList_used": "Verwendet",

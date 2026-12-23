@@ -576,10 +576,18 @@ async fn outlasting_programs_end(id: Uuid) -> bool {
     any
 }
 
-/// `marked_processes`, with `/proc` at `proc_dir`. Zombies don't count: a
-/// process that exited but wasn't reaped yet is gone for the game.
+/// `marked_processes`, with `/proc` at `proc_dir`.
 fn marked_processes_in(proc_dir: &Path, id: Uuid) -> Vec<u32> {
-    let marker = format!("{GAME_ID_VAR}={id}");
+    all_marked_processes_in(proc_dir)
+        .into_iter()
+        .filter_map(|(game, pid)| (game == id).then_some(pid))
+        .collect()
+}
+
+/// The running processes of all games, each with its game. Zombies don't
+/// count: a process that exited but wasn't reaped yet is gone for the game.
+fn all_marked_processes_in(proc_dir: &Path) -> Vec<(Uuid, u32)> {
+    let prefix = format!("{GAME_ID_VAR}=");
     let Ok(entries) = fs::read_dir(proc_dir) else {
         return Vec::new();
     };
@@ -588,16 +596,26 @@ fn marked_processes_in(proc_dir: &Path, id: Uuid) -> Vec<u32> {
         .filter_map(|entry| {
             let pid = entry.file_name().to_str()?.parse::<u32>().ok()?;
             let environ = fs::read(entry.path().join("environ")).ok()?;
-            let marked = environ
-                .split(|&b| b == 0)
-                .any(|var| var == marker.as_bytes());
+            let game = environ.split(|&b| b == 0).find_map(|var| {
+                let id = var.strip_prefix(prefix.as_bytes())?;
+                Uuid::try_parse_ascii(id).ok()
+            })?;
             let stat = fs::read_to_string(entry.path().join("stat")).ok()?;
             let zombie = stat
                 .rsplit_once(')')
                 .is_some_and(|(_, rest)| rest.trim_start().starts_with('Z'));
             let browser = fs::read_link(entry.path().join("exe")).is_ok_and(|exe| is_browser(&exe));
-            (marked && !zombie && !browser).then_some(pid)
+            (!zombie && !browser).then_some((game, pid))
         })
+        .collect()
+}
+
+/// The games with processes this process can see, by going through all
+/// processes once. The limits of `game_processes_visible` apply.
+pub(crate) fn games_with_processes() -> HashSet<Uuid> {
+    all_marked_processes_in(Path::new("/proc"))
+        .into_iter()
+        .map(|(game, _)| game)
         .collect()
 }
 
@@ -795,9 +813,9 @@ pub async fn game_wine_session(
     })
 }
 
-/// Whether another Laufzeit process holds the game's lock file, i.e. is
-/// launching or running it.
-fn launch_locked_elsewhere(id: Uuid) -> bool {
+/// Whether a launch holds the game's lock file, i.e. is starting or running
+/// it: one of another Laufzeit process, or of this one.
+pub(crate) fn launch_locked_elsewhere(id: Uuid) -> bool {
     lock_launch_file(id).is_err()
 }
 

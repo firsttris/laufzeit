@@ -58,16 +58,13 @@ export interface LatestPlan {
 }
 
 /** What `use_latest_runners` would do (see `commands::latest_runners`). */
-export function latestPlan(entries: RunnerEntry[], keep: ReadonlySet<string>): LatestPlan {
+export function latestPlan(entries: RunnerEntry[], games: Game[], keep: ReadonlySet<string>): LatestPlan {
   const groups = entries
     .filter((entry) => entry.runner.kind === "proton")
     .map(({ runner, games }) => ({ runner, games: games.filter((game) => game.runner_choice === "unknown") }))
     .filter((group) => group.games.length > 0);
-  const fixed = new Set(
-    entries.flatMap(({ runner, games }) =>
-      games.filter((g) => g.runner_choice === "fixed" || (g.runner_choice === "unknown" && keep.has(runner.id))).map((g) => g.prefix_path),
-    ),
-  );
+  // Of all games: one set to a runner that was deleted holds its prefix too.
+  const fixed = new Set(games.filter((g) => g.runner_choice === "fixed" || (g.runner_choice === "unknown" && keep.has(g.runner_id))).map((g) => g.prefix_path));
   const candidates = groups.filter((group) => !keep.has(group.runner.id)).flatMap((group) => group.games);
   const held = candidates.filter((game) => fixed.has(game.prefix_path)).length;
   return { groups, changing: candidates.length - held, held };

@@ -8,17 +8,17 @@
   import * as m from "#lib/paraglide/messages.js";
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import { latestPlan, type RunnerEntry } from "#lib/runnerView.ts";
-  import { refreshGames } from "#lib/stores/games.ts";
+  import { games as allGames, refreshGames } from "#lib/stores/games.ts";
   import { useLatestRunners } from "#lib/stores/runners.ts";
   import GameNames from "./GameNames.svelte";
 
   let { entries, onClose }: { entries: RunnerEntry[]; onClose: () => void } = $props();
 
   const keep = new SvelteSet<string>();
-  let plan = $derived(latestPlan(entries, keep));
+  let plan = $derived(latestPlan(entries, $allGames, keep));
   // Only games that share a prefix can hold each other.
   let shared = $derived.by(() => {
-    const prefixes = entries.flatMap((entry) => entry.games.map((game) => game.prefix_path));
+    const prefixes = $allGames.map((game) => game.prefix_path);
     return new Set(prefixes).size < prefixes.length;
   });
   let busy = $state(false);

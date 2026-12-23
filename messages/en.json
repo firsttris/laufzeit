@@ -348,6 +348,7 @@
   ],
   "runnerSelect_latestGroup": "Always the newest",
   "runnerSelect_latest": "Newest {family} (currently {name})",
+  "runnerSelect_undecided": "{name} (as before)",
   "runnerSelect_fixedGroup": "Fixed version",
   "runnerList_empty": "No runners found. Place Proton or Wine builds in the runner directory.",
   "runnerList_used": "In use",

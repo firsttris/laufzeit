@@ -1,7 +1,7 @@
 <!-- The runner picker, as every form that runs something in a prefix has it. -->
 <script lang="ts">
   import * as m from "#lib/paraglide/messages.js";
-  import { isLatestValue, latestValue, runnerIdOf } from "#lib/runnerChoice.ts";
+  import { isLatestValue, isUndecidedValue, latestValue, runnerIdOf } from "#lib/runnerChoice.ts";
   import { runners, runnersLoaded } from "#lib/stores/runners.ts";
 
   let {
@@ -16,6 +16,9 @@
     disabled?: boolean;
     invalid?: boolean;
   } = $props();
+
+  // For runners named by their version alone.
+  const KIND_NAMES = { proton: "Proton", wine: "Wine" };
 
   let current = $derived($runners.find((runner) => runner.id === runnerIdOf(value)));
   // A runner that was deleted: the game still names it, and saving other
@@ -42,10 +45,13 @@
   {#if missing}
     <option {value}>{m.runnerSelect_missing({ name: runnerIdOf(value) })}</option>
   {/if}
+  {#if isUndecidedValue(value) && !missing}
+    <option {value}>{m.runnerSelect_undecided({ name: runnerIdOf(value) })}</option>
+  {/if}
   {#if withLatest}
     <optgroup label={m.runnerSelect_latestGroup()}>
       {#each $runners.filter((r) => r.latest) as runner (runner.id)}
-        <option value={latestValue(runner.id)}>{m.runnerSelect_latest({ family: runner.family, name: runner.name })}</option>
+        <option value={latestValue(runner.id)}>{m.runnerSelect_latest({ family: runner.family || KIND_NAMES[runner.kind], name: runner.name })}</option>
       {/each}
     </optgroup>
     <optgroup label={m.runnerSelect_fixedGroup()}>{@render versions()}</optgroup>

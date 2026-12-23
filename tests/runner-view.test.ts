@@ -44,31 +44,34 @@ test("Proton and Wine are apart, and the most used can come first", () => {
 const chosen = (name: string, runner_id: string, prefix_path: string, runner_choice: Game["runner_choice"] = "unknown") =>
   ({ id: name, name, runner_id, prefix_path, runner_choice }) as Game;
 
+const planOf = (runners: Runner[], games: Game[], keep: string[] = []) => latestPlan(runnerEntries(runners, games), games, new Set(keep));
+
 test("all Proton games nobody chose a runner for go to the newest", () => {
-  const all = runnerEntries(
-    [runner("GE-Proton9-27"), runner("GE-Proton10-4"), runner("wine-10.12", "wine")],
-    [
-      chosen("a", "GE-Proton9-27", "/a"),
-      chosen("b", "GE-Proton10-4", "/b"),
-      chosen("mine", "GE-Proton9-27", "/shared", "fixed"),
-      chosen("beside mine", "GE-Proton10-4", "/shared"),
-      chosen("already", "GE-Proton10-4", "/c", "latest"),
-      chosen("wine", "wine-10.12", "/d"),
-    ],
-  );
-  const plan = latestPlan(all, new Set());
+  const runners = [runner("GE-Proton9-27"), runner("GE-Proton10-4"), runner("wine-10.12", "wine")];
+  const games = [
+    chosen("a", "GE-Proton9-27", "/a"),
+    chosen("b", "GE-Proton10-4", "/b"),
+    chosen("mine", "GE-Proton9-27", "/shared", "fixed"),
+    chosen("beside mine", "GE-Proton10-4", "/shared"),
+    chosen("already", "GE-Proton10-4", "/c", "latest"),
+    chosen("wine", "wine-10.12", "/d"),
+  ];
+  const plan = planOf(runners, games);
   expect(plan.groups.map((g) => [g.runner.id, g.games.map((game) => game.name)])).toEqual([
     ["GE-Proton10-4", ["b", "beside mine"]],
     ["GE-Proton9-27", ["a"]],
   ]);
   expect([plan.changing, plan.held]).toEqual([2, 1]);
-  expect(latestPlan(all, new Set(["GE-Proton9-27"])).changing).toBe(1);
+  expect(planOf(runners, games, ["GE-Proton9-27"]).changing).toBe(1);
 });
 
 test("a kept version holds the other games of its prefixes too", () => {
-  const all = runnerEntries(
-    [runner("GE-Proton9-27"), runner("GE-Proton10-4")],
-    [chosen("a", "GE-Proton9-27", "/shared"), chosen("b", "GE-Proton10-4", "/shared")],
-  );
-  expect(latestPlan(all, new Set(["GE-Proton9-27"]))).toMatchObject({ changing: 0, held: 1 });
+  const games = [chosen("a", "GE-Proton9-27", "/shared"), chosen("b", "GE-Proton10-4", "/shared")];
+  const plan = planOf([runner("GE-Proton9-27"), runner("GE-Proton10-4")], games, ["GE-Proton9-27"]);
+  expect(plan).toMatchObject({ changing: 0, held: 1 });
+});
+
+test("a game fixed to a deleted runner holds its prefix as well", () => {
+  const games = [chosen("a", "GE-Proton9-27", "/shared"), chosen("mine", "GE-Proton8-32", "/shared", "fixed")];
+  expect(planOf([runner("GE-Proton9-27")], games)).toMatchObject({ changing: 0, held: 1 });
 });

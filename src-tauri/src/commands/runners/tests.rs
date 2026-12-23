@@ -47,7 +47,11 @@ fn a_family_is_the_name_without_its_version() {
             "proton-cachyos-10.0-20260102-slr-x86_64_v3",
             "proton-cachyos-slr-x86_64_v3",
         ),
+        ("cachyos-11.0-20261204-slr", "cachyos-slr"),
         ("wine-11.18-staging-amd64-wow64", "wine-staging-amd64-wow64"),
+        // Kron4ek's builds are named by their tag.
+        ("11.23", ""),
+        ("12.0-rc2", ""),
     ] {
         assert_eq!(family_of(name), family);
     }
@@ -67,4 +71,11 @@ fn the_newest_of_each_family_is_marked() {
         .map(|r| r.id)
         .collect();
     assert_eq!(latest, ["GE-Proton10-4", "proton-cachyos-9.0"]);
+}
+
+#[test]
+fn a_release_is_newer_than_its_release_candidates() {
+    let mut names = ["12.1", "12.0", "12.0-rc10", "11.23", "12.0-rc2"];
+    names.sort_by(|a, b| version_cmp(a, b));
+    assert_eq!(names, ["11.23", "12.0-rc2", "12.0-rc10", "12.0", "12.1"]);
 }

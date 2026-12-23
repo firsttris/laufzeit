@@ -59,7 +59,7 @@
   let shown = $derived(entries.filter((e) => matchesRunnerFilter(e, filter) && matchesRunnerQuery(e, query)));
   let groups = $derived(groupByKind(shown, sort));
   // Of all games, whatever the search shows.
-  let canChange = $derived(latestPlan(entries, new Set()).changing > 0);
+  let canChange = $derived(latestPlan(entries, $games, new Set()).changing > 0);
   let filters = $derived([
     ["all", m.prefixManager_filterAll()],
     ["used", m.runnerList_used()],

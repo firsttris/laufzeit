@@ -63,12 +63,37 @@ pub(crate) fn natural_cmp(a: &str, b: &str) -> Ordering {
     }
 }
 
+/// Whether a part of a runner's name says it came before the release:
+/// `rc2` in `12.0-rc2`.
+fn is_prerelease(part: &str) -> bool {
+    ["alpha", "beta", "rc"].iter().any(|word| {
+        part.strip_prefix(word)
+            .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit() || c == '.'))
+    })
+}
+
+/// `natural_cmp`, with a pre-release before its release: 12.0-rc2 is older
+/// than 12.0.
+pub(crate) fn version_cmp(a: &str, b: &str) -> Ordering {
+    let split = |name: &str| {
+        let (pre, release): (Vec<_>, Vec<_>) =
+            name.split('-').partition(|part| is_prerelease(part));
+        (release.join("-"), pre.join("-"))
+    };
+    let ((a, a_pre), (b, b_pre)) = (split(a), split(b));
+    natural_cmp(&a, &b)
+        .then_with(|| a_pre.is_empty().cmp(&b_pre.is_empty()))
+        .then_with(|| natural_cmp(&a_pre, &b_pre))
+}
+
 /// What a runner's versions have in common: its name without the numbers.
 /// `GE-Proton10-4` is a `GE-Proton`, `proton-cachyos-10.0-20260102-slr-x86_64`
 /// a `proton-cachyos-slr-x86_64`. The part for the processor stays whole, as
-/// a build for another one may not run here.
+/// a build for another one may not run here. Empty for a name that is only a
+/// version, as Kron4ek's Wine builds have it.
 pub(crate) fn family_of(name: &str) -> String {
     name.split('-')
+        .filter(|part| !is_prerelease(part))
         .map(|part| {
             if part.starts_with("x86") || part.starts_with("amd64") || part.starts_with("wow64") {
                 part
@@ -86,7 +111,7 @@ pub(crate) fn newest_of<'a>(runners: &'a [Runner], family: &str) -> Option<&'a R
     runners
         .iter()
         .filter(|r| r.family == family)
-        .max_by(|a, b| natural_cmp(&a.name, &b.name))
+        .max_by(|a, b| version_cmp(&a.name, &b.name))
 }
 
 /// Scans `runners_dir` for valid runner folders. Shared by `list_runners` and
