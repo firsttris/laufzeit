@@ -337,7 +337,7 @@
   </header>
 
   <div class="columns-page" class:bare>
-    <div class="story">
+    <div class="story" data-column>
       {#if info?.summary}
         <p class="summary">{info.summary}</p>
       {/if}
@@ -410,7 +410,7 @@
       {/if}
     </div>
 
-    <aside class="side">
+    <aside class="side" data-column>
       {#if asked}
         <GameInfoBox {key} {name} {info} />
       {/if}
