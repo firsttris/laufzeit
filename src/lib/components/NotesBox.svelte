@@ -1,5 +1,6 @@
 <!-- A game's notes on its page: the start of long ones, and writing them. -->
 <script lang="ts">
+  import { tick } from "svelte";
   import Pencil from "@lucide/svelte/icons/pencil";
   import * as m from "#lib/paraglide/messages.js";
   import type { Game } from "#lib/types.ts";
@@ -9,14 +10,23 @@
   let { game }: { game: Game } = $props();
 
   let writing = $state(false);
+  let section: HTMLElement;
   let all = $state(false);
   let height = $state(0);
   let shown = $state(0);
   // The few pixels are for rounding, and not worth a button.
   let long = $derived(all || height > shown + 8);
+
+  // The first note replaces the button that opened the dialog, and so does
+  // taking the last one away: the keyboard goes on from the new one.
+  async function close() {
+    writing = false;
+    await tick();
+    if (document.activeElement === document.body) section.querySelector("button")?.focus();
+  }
 </script>
 
-<section class="card-box">
+<section bind:this={section} class="card-box">
   <header>
     <h2>{m.details_notes()}</h2>
     {#if game.notes}
@@ -42,7 +52,7 @@
   {/if}
 </section>
 
-<NotesDialog game={writing ? game : null} startEditing onClose={() => (writing = false)} />
+<NotesDialog game={writing ? game : null} startEditing onClose={close} />
 
 <style>
   section {
