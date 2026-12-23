@@ -81,8 +81,21 @@ The description, the pictures and what's in *Info* come from Steam's store, or, 
 or Epic if you have it there. For this, opening the page asks Steam (and GOG for a GOG game) about
 the game by its number or name. Laufzeit sends nothing else with it, and the answer is kept for 30 days,
 so Steam isn't asked again each time. A game that
-none of them knows has its page without a description. A hero picture you picked under
+none of them knows has its page without a description, unless one of these sources has it. A hero picture you picked under
 [Artwork](#artwork) is shown instead of the store's.
+
+**More sources.** Some games aren't on Steam, or not yet. On the **Game info** page you can enter free
+keys for two game databases, in English only:
+
+- **IGDB**, Twitch's database. It needs a Twitch account with two-factor authentication: register an
+  application in the [developer console](https://dev.twitch.tv/console/apps) with `http://localhost` as
+  the redirect URL and the client type *Confidential*, then enter its client ID and client secret.
+  Trailers from here open on YouTube in your browser.
+- **RAWG**, asked when IGDB doesn't have the game either. Get the key at
+  [rawg.io/apidocs](https://rawg.io/apidocs).
+
+They're only asked, by the game's name, about games that neither Steam nor GOG or Epic tells about, and
+only a game of the same name counts. Laufzeit then looks again after 3 days, as Steam may have the game by then.
 
 Two games can have the same name. If the page describes another game than yours, click **Wrong game?**
 in the *Info* box and pick yours: each one Steam finds shows its picture, developer and release date.
@@ -629,7 +642,7 @@ and the games' own files stay where they are and aren't in it (save games live i
 back those up separately), nor are your store logins.
 
 - **Create backup…** saves one to a file you pick, to keep or to take to another computer. The
-  SteamGridDB API key and the GitHub token only go in when you tick the box.
+  API keys and the GitHub token only go in when you tick the box.
 - **Restore from file…** replaces the library and all settings with a backup's. Laufzeit shows what's
   in it first and asks.
 - **Automatic backups** are off by default. Turned on, Laufzeit backs up by itself when it starts,

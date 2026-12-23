@@ -818,6 +818,17 @@ pub struct SteamGridDbConfig {
     pub api_key: Option<String>,
 }
 
+/// Keys for the databases that describe games Steam doesn't have — see
+/// `commands::game_sources`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(default)]
+pub struct GameSourcesConfig {
+    pub igdb_client_id: Option<String>,
+    pub igdb_client_secret: Option<String>,
+    pub rawg_api_key: Option<String>,
+}
+
 /// Store settings — see `commands::stores`.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]

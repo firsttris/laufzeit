@@ -10,6 +10,6 @@ export type BackupInfo = { path: string, file_name: string,
  */
 created_at: number, reason: BackupReason, app_version: string, games: number, categories: number, 
 /**
- * Whether it holds the SteamGridDB API key and the GitHub token.
+ * Whether it holds the API keys and the GitHub token.
  */
 secrets_included: boolean, size_bytes: number, };

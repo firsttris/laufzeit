@@ -15,7 +15,7 @@ name.
 ## Configuration file
 
 `~/.config/com.tristan.laufzeit/config.json` holds the library and all settings: the games, the prefix
-list, the global Performance, Graphics, Overlay and Proton settings, the SteamGridDB API key, the
+list, the global Performance, Graphics, Overlay and Proton settings, the API keys, the
 GitHub token, under `library` your categories, favorites, hidden games and play times, and under
 `backup` the automatic backups' settings.
 
@@ -98,11 +98,13 @@ game's shortcuts.
 
 ## API keys
 
-Both are optional and stored in `config.json`.
+All are optional and stored in `config.json`.
 
 | Key | Where to enter it | What it's for |
 | --- | --- | --- |
 | [SteamGridDB API key](https://www.steamgriddb.com/profile/preferences/api) | **SteamGridDB** page | Searching artwork, and finding a game's Steam app ID for the protonfixes match |
+| [IGDB client ID and secret](https://dev.twitch.tv/console/apps) | **Game info** page | The description, pictures and trailers of games that neither Steam nor their store tells about |
+| [RAWG API key](https://rawg.io/apidocs) | **Game info** page | The same, for games IGDB doesn't have either |
 | [GitHub personal access token](https://github.com/settings/tokens), no scopes | **Runners** page, *GitHub* section | Raising GitHub's API limit from 60 to 5000 requests per hour for runner, umu and DXVK downloads |
 
 ## What a launch sets up

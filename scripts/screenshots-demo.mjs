@@ -399,6 +399,7 @@ export function demoData(version, today = new Date()) {
       list_proton_options: PROTON_OPTIONS,
       get_github_config: { token: null },
       check_for_update: null,
+      get_game_sources_config: { igdb_client_id: null, igdb_client_secret: null, rawg_api_key: null },
       get_steamgriddb_config: { api_key: "demo-key" },
       get_umu_status: { installed: true, version: "1.2.9" },
       latest_umu_version: "1.2.9",

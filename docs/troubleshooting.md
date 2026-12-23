@@ -99,7 +99,7 @@ to play them in Game Mode.
 **Does Laufzeit send any data anywhere?**
 Only what its features need: release lookups and downloads from GitHub (runners, umu, DXVK,
 VKD3D-Proton, winetricks), wine-mono from WineHQ, the umu database for the protonfixes search, and
-SteamGridDB searches and images when you set an API key. There is no telemetry.
+SteamGridDB, IGDB and RAWG searches and images when you set their API keys. There is no telemetry.
 
 **Where are my save games?**
 Inside the game's prefix, usually in `drive_c/users/steamuser/` (`Documents`, `AppData`,

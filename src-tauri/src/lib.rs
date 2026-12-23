@@ -32,6 +32,7 @@ use commands::backup::{
 use commands::compatibility::get_compatibility;
 use commands::flatpak_extensions::missing_flatpak_extensions;
 use commands::game_info::get_game_info;
+use commands::game_sources::{get_game_sources_config, save_game_sources_config};
 use commands::games::{
     add_game, create_desktop_shortcut, create_menu_shortcut, end_games_on_sigterm,
     ensure_install_desktop_entry, kill_game, launch_game, launch_game_headless, list_active_games,
@@ -448,6 +449,8 @@ pub fn run() {
             list_installed_winetricks_verbs,
             launch_wine_tool,
             get_steamgriddb_config,
+            get_game_sources_config,
+            save_game_sources_config,
             save_steamgriddb_config,
             search_steamgriddb_games,
             list_steamgriddb_grids,

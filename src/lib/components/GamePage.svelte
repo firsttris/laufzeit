@@ -48,6 +48,7 @@
   import GameInfoBox from "./GameInfoBox.svelte";
   import GamePageActions from "./GamePageActions.svelte";
   import GameFallbackIcon from "./GameFallbackIcon.svelte";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
   import Play from "@lucide/svelte/icons/play";
   import NotesBox from "./NotesBox.svelte";
   import QuickSettings from "./QuickSettings.svelte";
@@ -160,6 +161,8 @@
   let picture = $derived(screenshots[shot]);
   // A trailer only starts when it's picked: nothing plays by itself.
   let trailers = $derived(info?.trailers ?? []);
+  // IGDB's are on YouTube, and play there.
+  let videos = $derived(info?.videos ?? []);
   let playing = $state<string | null>(null);
   let trailer = $derived(trailers.find(({ manifest }) => manifest === playing));
 
@@ -167,7 +170,7 @@
   let besideHeight = $state(0);
   let needs = $derived(!!info?.features && info.features.minimum.length + info.features.recommended.length > 0);
   // Epic may only tell who made a game: then there's nothing beside the boxes.
-  let bare = $derived((asked || !game) && !info?.summary && !picture && trailers.length === 0 && about.length === 0 && !needs);
+  let bare = $derived((asked || !game) && !info?.summary && !picture && trailers.length + videos.length === 0 && about.length === 0 && !needs);
 
   // A store game's size, asked of the store's tool when the page opens.
   let sizes = $state<StoreInstallInfo | "loading" | null>(null);
@@ -340,7 +343,7 @@
       {/if}
 
       <div class="beside" bind:clientHeight={besideHeight} style:--height="{besideHeight}px">
-        {#if picture || trailers.length > 0}
+        {#if picture || trailers.length + videos.length > 0}
           <section class="gallery" aria-label={m.details_screenshots()}>
             {#if trailer}
               {#key trailer.manifest}
@@ -354,7 +357,7 @@
                 alt={m.details_screenshotOf({ n: shot + 1, count: screenshots.length })}
               >
             {/if}
-            {#if trailers.length > 0 || screenshots.length > 1}
+            {#if trailers.length + videos.length > 0 || screenshots.length > 1}
               <div class="strip">
                 {#each trailers as { name, thumb, manifest } (manifest)}
                   <button
@@ -369,6 +372,12 @@
                     <img class="fill-box" src={thumb} alt="" loading="lazy">
                     <span class="play"><Play size="1.1rem" fill="currentColor" aria-hidden="true" /></span>
                   </button>
+                {/each}
+                {#each videos as { name, thumb, url } (url)}
+                  <a class="video" href={url} target="_blank" rel="noreferrer" title={m.details_videoElsewhere({ name })}>
+                    <img class="fill-box" src={thumb} alt={m.details_videoElsewhere({ name })} loading="lazy">
+                    <span class="play"><ExternalLink size="1.1rem" aria-hidden="true" /></span>
+                  </a>
                 {/each}
                 {#each screenshots as { thumb, full }, i (full)}
                   <button
@@ -737,7 +746,7 @@
     padding: 2px 2px 0.5rem;
   }
 
-  .strip button {
+  .strip > * {
     flex: 0 0 8rem;
     min-height: 0;
     padding: 0;
@@ -748,7 +757,7 @@
     opacity: 0.6;
   }
 
-  .strip button:hover,
+  .strip > :hover,
   .strip button.active {
     opacity: 1;
   }

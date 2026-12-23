@@ -204,6 +204,8 @@ fn a_missing_game_is_asked_about_again_sooner() {
         fetched_at: 0,
         version: CACHE_VERSION,
         partial: false,
+        sources: Vec::new(),
+        unanswered: false,
     };
     let week = 7 * 24 * 60 * 60;
     let info = parse_details(&json!({ "1": { "success": true, "data": {} } }), 1);
@@ -216,10 +218,39 @@ fn a_missing_game_is_asked_about_again_sooner() {
         partial: true,
         ..cached(info.clone())
     };
-    assert!(!fresh(&old, 0));
-    assert!(fresh(&partial, 0) && !fresh(&partial, week));
-    assert!(fresh(&cached(info), week));
-    assert!(!fresh(&cached(None), week));
+    assert!(!fresh(&old, &[], 0));
+    assert!(fresh(&partial, &[], 0) && !fresh(&partial, &[], week));
+    assert!(fresh(&cached(info), &[], week));
+    assert!(!fresh(&cached(None), &[], week));
+}
+
+#[test]
+fn another_source_is_asked_at_once_about_what_was_missing() {
+    let cached = |info| Cached {
+        info,
+        fetched_at: 0,
+        version: CACHE_VERSION,
+        partial: false,
+        sources: vec!["igdb".into()],
+        unanswered: false,
+    };
+    let told = GameInfo {
+        summary: "A game.".into(),
+        ..GameInfo::default()
+    };
+    let known = ["igdb".to_string()];
+    let more = ["igdb".to_string(), "rawg".to_string()];
+    assert!(fresh(&cached(None), &known, 0) && !fresh(&cached(None), &more, 0));
+    // Just who made it, as Epic may tell: that's not much either.
+    let thin = cached(Some(GameInfo::default()));
+    assert!(fresh(&thin, &known, 0) && !fresh(&thin, &more, 0));
+    assert!(fresh(&cached(Some(told.clone())), &more, 0));
+    // One that didn't answer is asked again soon, but not on every visit.
+    let unanswered = Cached {
+        unanswered: true,
+        ..cached(Some(told))
+    };
+    assert!(fresh(&unanswered, &known, 60) && !fresh(&unanswered, &known, 2 * 60 * 60));
 }
 
 #[test]

@@ -4,6 +4,7 @@ import type { Reviews } from "./Reviews";
 import type { Screenshot } from "./Screenshot";
 import type { TextBlock } from "./TextBlock";
 import type { Trailer } from "./Trailer";
+import type { VideoLink } from "./VideoLink";
 
 export type GameInfo = { 
 /**
@@ -38,4 +39,8 @@ features: Features | null,
  * Wide pictures for the top of the page, best first. The first one is
  * missing for some games, so the page tries them in turn.
  */
-heroes: Array<string>, trailers: Array<Trailer>, screenshots: Array<Screenshot>, };
+heroes: Array<string>, trailers: Array<Trailer>, 
+/**
+ * Trailers that only play elsewhere.
+ */
+videos: Array<VideoLink>, screenshots: Array<Screenshot>, };

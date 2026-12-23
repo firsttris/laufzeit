@@ -141,6 +141,11 @@ pub enum AppError {
     /// runner_downloads — GitHub's unauthenticated rate limit was hit; a
     /// token in Settings raises it (see `GitHubSettings.svelte`).
     GitHubRateLimited,
+    /// game_sources::save_game_sources_config — IGDB or RAWG doesn't know the
+    /// entered key. Nothing was saved.
+    SourceKeyRefused {
+        source_name: String,
+    },
     /// runner_downloads — the GitHub API returned some other non-success
     /// status.
     GitHubApiError {

@@ -16,8 +16,8 @@ use crate::commands::prefixes::effective_prefix_path;
 use crate::error::AppError;
 use crate::lock::LockExt;
 use crate::models::{
-    BackupConfig, Game, GitHubConfig, GraphicsConfig, MangoHudConfig, PerformanceConfig,
-    PrefixInfo, ProtonConfig, SteamGridDbConfig, StoresConfig,
+    BackupConfig, Game, GameSourcesConfig, GitHubConfig, GraphicsConfig, MangoHudConfig,
+    PerformanceConfig, PrefixInfo, ProtonConfig, SteamGridDbConfig, StoresConfig,
 };
 
 const CONFIG_FILE_NAME: &str = "config.json";
@@ -47,6 +47,8 @@ pub struct AppConfig {
     #[serde(default)]
     pub steamgriddb: SteamGridDbConfig,
     #[serde(default)]
+    pub game_sources: GameSourcesConfig,
+    #[serde(default)]
     pub github: GitHubConfig,
     #[serde(default)]
     pub stores: StoresConfig,
@@ -72,6 +74,7 @@ impl AppConfig {
             proton: ProtonConfig::default(),
             layer_versions: BTreeMap::new(),
             steamgriddb: SteamGridDbConfig::default(),
+            game_sources: GameSourcesConfig::default(),
             github: GitHubConfig::default(),
             stores: StoresConfig::default(),
             library: LibraryConfig::default(),
@@ -307,7 +310,7 @@ pub fn save_config(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
 }
 
 /// Replaces a file atomically with one only its owner can read: the config
-/// holds the SteamGridDB API key and the GitHub token.
+/// holds the API keys and the GitHub token.
 pub(crate) fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let tmp = path.with_extension("json.tmp");

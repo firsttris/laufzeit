@@ -12,6 +12,7 @@
   import Monitor from "@lucide/svelte/icons/monitor";
   import Gauge from "@lucide/svelte/icons/gauge";
   import Layers from "@lucide/svelte/icons/layers";
+  import BookOpen from "@lucide/svelte/icons/book-open";
   import Box from "@lucide/svelte/icons/box";
   import Download from "@lucide/svelte/icons/download";
   import Library from "@lucide/svelte/icons/library";
@@ -25,6 +26,7 @@
   import GraphicsSettings from "#lib/components/GraphicsSettings.svelte";
   import OverlaySettings from "#lib/components/OverlaySettings.svelte";
   import ProtonSettings from "#lib/components/ProtonSettings.svelte";
+  import GameSourcesSettings from "#lib/components/GameSourcesSettings.svelte";
   import SteamGridDbSettings from "#lib/components/SteamGridDbSettings.svelte";
   import ArtworkPicker from "#lib/components/ArtworkPicker.svelte";
   import InstallDialog from "#lib/components/InstallDialog.svelte";
@@ -69,6 +71,7 @@
     | "stores"
     | "downloads"
     | "steamgriddb"
+    | "gameSources"
     | "backup";
   // Right after a restore (which reloads the window), back on the Backup
   // page, saying what was restored.
@@ -106,6 +109,7 @@
       items: [
         { view: "stores", label: () => m.nav_stores(), icon: Store },
         { view: "steamgriddb", label: () => m.nav_steamgriddb(), icon: Image },
+        { view: "gameSources", label: () => m.nav_gameSources(), icon: BookOpen },
         { view: "backup", label: () => m.nav_backup(), icon: Archive },
       ],
     },
@@ -377,6 +381,8 @@
       <StoresSettings />
     {:else if view === "backup"}
       <BackupSettings restored={restoredBackup} />
+    {:else if view === "gameSources"}
+      <GameSourcesSettings />
     {:else}
       <SteamGridDbSettings />
     {/if}
