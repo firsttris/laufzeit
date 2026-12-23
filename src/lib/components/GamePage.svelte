@@ -165,6 +165,9 @@
   let allText = $state(false);
   let about = $derived(info?.about ?? []);
   let longText = $derived(about.length > 6);
+  let needs = $derived(!!info?.features && info.features.minimum.length + info.features.recommended.length > 0);
+  // Epic may only tell who made a game: then there's nothing beside the boxes.
+  let bare = $derived((asked || !game) && !info?.summary && !picture && trailers.length === 0 && about.length === 0 && !needs);
 
   // A store game's size, asked of the store's tool when the page opens.
   let sizes = $state<StoreInstallInfo | "loading" | null>(null);
@@ -330,7 +333,7 @@
     </div>
   </header>
 
-  <div class="columns-page" class:bare={!info && !game}>
+  <div class="columns-page" class:bare>
     <div class="story">
       {#if info?.summary}
         <p class="summary">{info.summary}</p>
@@ -405,7 +408,7 @@
         </section>
       {/if}
 
-      {#if info?.features && (info.features.minimum.length > 0 || info.features.recommended.length > 0)}
+      {#if needs && info?.features}
         <Requirements minimum={info.features.minimum} recommended={info.features.recommended} />
       {/if}
     </div>
