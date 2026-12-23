@@ -111,6 +111,14 @@ fn only_games_are_offered() {
 }
 
 #[test]
+fn the_address_of_a_games_age_check_gives_its_app_too() {
+    assert_eq!(
+        id_in_address("https://store.steampowered.com/agecheck/app/1091500/"),
+        Some(1091500)
+    );
+}
+
+#[test]
 fn a_name_steam_writes_differently_is_searched_without_signs_and_edition() {
     // Steam finds nothing for these as the other stores write them.
     assert_eq!(

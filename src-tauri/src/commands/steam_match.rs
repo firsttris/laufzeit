@@ -38,7 +38,10 @@ pub struct SteamGame {
 
 /// The app id in a store page's address.
 fn id_in_address(query: &str) -> Option<u32> {
-    let (_, rest) = query.split_once("store.steampowered.com/app/")?;
+    let (_, path) = query.split_once("store.steampowered.com/")?;
+    // Where the store asks for one's age first.
+    let path = path.strip_prefix("agecheck/").unwrap_or(path);
+    let rest = path.strip_prefix("app/")?;
     let end = rest.find(|c: char| !c.is_ascii_digit());
     rest[..end.unwrap_or(rest.len())].parse().ok()
 }
