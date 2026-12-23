@@ -180,7 +180,7 @@ struct Wanted {
 }
 
 /// Nothing to read or look at: another source may have more.
-fn is_thin(info: &GameInfo) -> bool {
+pub(super) fn is_thin(info: &GameInfo) -> bool {
     info.summary.is_empty() && info.about.is_empty() && info.screenshots.is_empty()
 }
 
@@ -828,8 +828,8 @@ pub async fn get_game_info(
         let (found, failed) = game_sources::look_up(&keys, &game.name, game.on_steam).await;
         // Steam may have it soon, and tells more.
         partial |= found.is_some();
-        answered = found.is_some() || !failed;
-        info = found.or(info);
+        info = game_sources::fuller(info, found);
+        answered = !failed || info.as_ref().is_some_and(|info| !is_thin(info));
     }
     if answered {
         let cached = Cached {

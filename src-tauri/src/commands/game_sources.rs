@@ -6,7 +6,7 @@
 use serde_json::Value;
 use tauri::{AppHandle, State};
 
-use crate::commands::game_info::{plain_name, without_edition, GameInfo};
+use crate::commands::game_info::{is_thin, plain_name, without_edition, GameInfo};
 use crate::commands::{igdb, rawg};
 use crate::config::{edit_config, ConfigState};
 use crate::error::AppError;
@@ -79,7 +79,9 @@ pub(super) fn pick<'a>(found: &[Found<'a>], name: &str, on_steam: bool) -> Optio
             .max_by_key(|game| game.known)
             .map(|game| game.game)
     };
-    best(&|game| comparable(game.name) == wanted)
+    // Mega Man X isn't Mega Man 10, where both are there.
+    best(&|game| plain_name(game.name) == plain_name(name))
+        .or_else(|| best(&|game| comparable(game.name) == wanted))
         .or_else(|| {
             best(&|game| {
                 let mut names = game.other_names.iter();
@@ -127,24 +129,37 @@ impl Keys {
     }
 }
 
+/// The first of two answers, unless only the other one has something to show:
+/// the databases hold games with nothing but a name.
+pub(super) fn fuller(first: Option<GameInfo>, second: Option<GameInfo>) -> Option<GameInfo> {
+    let told = |info: &Option<GameInfo>| info.as_ref().is_some_and(|info| !is_thin(info));
+    if told(&second) && !told(&first) {
+        return second;
+    }
+    first.or(second)
+}
+
 /// What the sources tell about a game, and whether one of them didn't answer.
 pub(super) async fn look_up(keys: &Keys, name: &str, on_steam: bool) -> (Option<GameInfo>, bool) {
     let mut failed = false;
+    let mut found = None;
     if let Some(key) = &keys.igdb {
         match igdb::find(key, name, on_steam).await {
-            Ok(Some(info)) => return (Some(info), failed),
-            Ok(None) => {}
+            Ok(info) => found = info,
             Err(_) => failed = true,
         }
     }
-    if let Some(key) = &keys.rawg {
+    if let Some(key) = keys
+        .rawg
+        .as_ref()
+        .filter(|_| found.as_ref().is_none_or(is_thin))
+    {
         match rawg::find(key, name, on_steam).await {
-            Ok(Some(info)) => return (Some(info), failed),
-            Ok(None) => {}
+            Ok(info) => found = fuller(found, info),
             Err(_) => failed = true,
         }
     }
-    (None, failed)
+    (found, failed)
 }
 
 #[tauri::command]

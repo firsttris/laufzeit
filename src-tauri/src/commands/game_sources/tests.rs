@@ -96,3 +96,30 @@ fn without_a_key_nothing_is_asked() {
     let looked_up = look_up(&keys, "Prey", true);
     assert_eq!(tauri::async_runtime::block_on(looked_up), (None, false));
 }
+
+#[test]
+fn a_letter_that_is_also_a_number_is_a_letter_first() {
+    let games = json!([
+        { "id": 1, "name": "Mega Man X", "known": 900 },
+        { "id": 2, "name": "Mega Man 10", "known": 5 },
+    ]);
+    assert_eq!(picked(&games, "Mega Man 10", true), Some(2));
+    assert_eq!(picked(&games, "mega man x", true), Some(1));
+}
+
+#[test]
+fn a_bare_entry_doesnt_hide_a_told_one() {
+    let info = |source: &str, summary: &str| {
+        Some(GameInfo {
+            source: source.into(),
+            summary: summary.into(),
+            ..GameInfo::default()
+        })
+    };
+    let of = |first, second| fuller(first, second).map(|info| info.source);
+    assert_eq!(of(info("a", "!"), info("b", "!")).as_deref(), Some("a"));
+    assert_eq!(of(info("a", ""), info("b", "!")).as_deref(), Some("b"));
+    assert_eq!(of(info("a", ""), info("b", "")).as_deref(), Some("a"));
+    assert_eq!(of(info("a", ""), None).as_deref(), Some("a"));
+    assert_eq!(of(None, info("b", "")).as_deref(), Some("b"));
+}
