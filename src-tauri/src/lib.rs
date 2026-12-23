@@ -357,6 +357,7 @@ pub fn run() {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
                 let _ = ensure_install_desktop_entry(&handle);
+                commands::menu_icon::refresh_menu_icons();
                 // Shortcuts made by Prefixr, the name Laufzeit had before.
                 let (games, runners_dir) = {
                     let config = handle.state::<config::ConfigState>();

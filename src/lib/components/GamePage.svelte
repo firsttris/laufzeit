@@ -225,6 +225,7 @@
   <div class="hero" class:blurred={!heroSrc}>
     {#if heroSrc}
       {#key heroSrc}
+        <img class="sides" src={heroSrc} alt="">
         <img class="wide" src={heroSrc} alt="" onerror={() => heroSrc && brokenHeroes.push(heroSrc)}>
       {/key}
     {:else if coverSrc}
@@ -470,26 +471,59 @@
   }
 
   /*
-   * As wide and high as Steam's hero pictures (1920 × 620), so all of one
-   * shows; only a very flat window cuts some off, more of it at the bottom,
-   * where it fades out. The same for any picture, so nothing moves when it comes.
+   * The shape of Steam's hero pictures (1920 × 620), but never so high that the
+   * game itself starts far down. The same for any picture, so nothing moves
+   * when it comes.
    */
   .hero {
     position: relative;
+    container: hero / size;
     aspect-ratio: 1920 / 620;
     width: 100%;
     min-height: 13rem;
-    max-height: 58vh;
+    max-height: 42vh;
     overflow: hidden;
     background: var(--surface-raised);
   }
 
+  /*
+   * At most a fifth of the picture's height is cut off, most of it at the
+   * bottom, where it fades out. In a window too wide for that it stays
+   * narrower, and its sides fade into a blurred copy.
+   */
   .wide {
-    width: 100%;
+    position: relative;
+    width: min(100%, 387cqh);
     height: 100%;
+    margin: 0 auto;
     object-fit: cover;
-    object-position: center 15%;
+    object-position: center 25%;
     display: block;
+  }
+
+  .sides {
+    display: none;
+  }
+
+  @container hero (min-aspect-ratio: 387 / 100) {
+    .hero:not(.blurred) .wide {
+      mask-image: linear-gradient(to right, transparent, #000 15%, #000 85%, transparent);
+    }
+
+    .sides {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: blur(48px) brightness(0.75);
+      transform: scale(1.15);
+    }
+  }
+
+  .blurred .wide {
+    width: 100%;
   }
 
   .blurred .wide {

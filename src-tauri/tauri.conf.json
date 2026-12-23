@@ -47,6 +47,7 @@
         "files": { "/usr/share/metainfo/laufzeit.appdata.xml": "target/appimage/laufzeit.appdata.xml" }
       },
       "deb": {
+        "desktopTemplate": "linux/laufzeit.desktop",
         "depends": [
           "libgtk-4-1 (>= 4.14)",
           "libnss3",
@@ -69,6 +70,7 @@
         "replaces": ["prefixr"]
       },
       "rpm": {
+        "desktopTemplate": "linux/laufzeit.desktop",
         "depends": [
           "libgtk-4.so.1()(64bit)",
           "libnss3.so()(64bit)",
