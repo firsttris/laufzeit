@@ -7,6 +7,7 @@
   import { guardUnsaved, sameSettings } from "#lib/unsaved.ts";
   import { loadAll } from "#lib/load.ts";
   import { open } from "@tauri-apps/plugin-dialog";
+  import { latestValue, runnerFields, runnerIdOf, runnerValue } from "#lib/runnerChoice.ts";
   import { runners, refreshRunners } from "#lib/stores/runners.ts";
   import { prefixes, refreshPrefixes } from "#lib/stores/prefixes.ts";
   import { addGame, updateGame } from "#lib/stores/games.ts";
@@ -60,13 +61,19 @@
     onSuccess?: () => void;
   } = $props();
 
+  // The runner a setup ran with: when it's the newest, the game follows it.
+  function initialRunner(): string {
+    const id = initialRunnerId ?? "";
+    return $runners.some((r) => r.id === id && r.latest) ? latestValue(id) : id;
+  }
+
   // Modal fully unmounts/remounts this form on every open, so reading
   // existingGame once here to seed the fields is intentional, not a bug.
   const defaults = untrack(() => ({
     name: existingGame?.name ?? initialName ?? "",
     exePath: existingGame?.exe_path ?? initialExePath ?? "",
     prefixPath: existingGame?.prefix_path ?? initialPrefixPath ?? "",
-    runnerId: existingGame?.runner_id ?? initialRunnerId ?? "",
+    runner: existingGame ? runnerValue(existingGame) : initialRunner(),
     envVarsText: existingGame ? formatEnvVars(existingGame.env_vars) : "",
     launchArgs: existingGame?.launch_args ?? "",
     notes: existingGame?.notes ?? "",
@@ -78,7 +85,8 @@
   let name = $state(defaults.name);
   let exePath = $state(defaults.exePath);
   let prefixPath = $state(defaults.prefixPath);
-  let runnerId = $state(defaults.runnerId);
+  let runner = $state(defaults.runner);
+  const runnerId = $derived(runnerIdOf(runner));
   let envVarsText = $state(defaults.envVarsText);
   let launchArgs = $state(defaults.launchArgs);
   let notes = $state(defaults.notes);
@@ -339,7 +347,7 @@
       name,
       exe_path: exePath,
       prefix_path: prefixPath,
-      runner_id: runnerId,
+      ...runnerFields(runner),
       env_vars: parseEnvVars(envVarsText),
       launch_args: launchArgs.trim(),
       notes: notes.trim(),
@@ -411,7 +419,7 @@
 
     <label>
       {m.gameForm_runnerLabel()}
-      <RunnerSelect bind:value={runnerId} invalid={showMissing && missing.runner} />
+      <RunnerSelect withLatest bind:value={runner} invalid={showMissing && missing.runner} />
       {#if isProton && !umuId}
         <span class="hint">
           <Message message={m.gameForm_runnerNoProtonfixesHint} parts={{ tab: protonTabLink }} />

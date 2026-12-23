@@ -19,6 +19,7 @@ fn sample_game(id: Uuid, name: &str) -> Game {
         exe_path: PathBuf::from("/games/game.exe"),
         prefix_path: PathBuf::from("/prefix"),
         runner_id: "runner".to_string(),
+        runner_choice: Default::default(),
         env_vars: Default::default(),
         launch_args: String::new(),
         notes: String::new(),

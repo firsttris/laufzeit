@@ -8,6 +8,7 @@
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import ArrowUpToLine from "@lucide/svelte/icons/arrow-up-to-line";
   import Download from "@lucide/svelte/icons/download";
   import { revealItemsInDir } from "@tauri-apps/plugin-opener";
   import * as m from "#lib/paraglide/messages.js";
@@ -19,6 +20,7 @@
   import { isOneOf, loadSetting, saveSetting } from "#lib/persisted.ts";
   import {
     groupByKind,
+    latestPlan,
     matchesRunnerFilter,
     matchesRunnerQuery,
     runnerEntries,
@@ -29,7 +31,9 @@
   import type { Game, Runner } from "#lib/types.ts";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import GameNames from "./GameNames.svelte";
+  import LatestRunnersDialog from "./LatestRunnersDialog.svelte";
   import Menu from "./Menu.svelte";
+  import Modal from "./Modal.svelte";
   import RunnerDownloads from "./RunnerDownloads.svelte";
   import GitHubSettings from "./GitHubSettings.svelte";
   import UmuSettings from "./UmuSettings.svelte";
@@ -45,6 +49,7 @@
   let filter = $state<RunnerFilter>("all");
   let sort = $state<RunnerSort>(loadSetting("runners-sort", "name", isOneOf(...SORTS)));
   let deleting = $state<Runner | null>(null);
+  let choosingLatest = $state(false);
   let error = $state<unknown>(null);
   let loadError = $state<unknown>(null);
 
@@ -53,6 +58,8 @@
   let entries = $derived(runnerEntries($runners, $games));
   let shown = $derived(entries.filter((e) => matchesRunnerFilter(e, filter) && matchesRunnerQuery(e, query)));
   let groups = $derived(groupByKind(shown, sort));
+  // Of all games, whatever the search shows.
+  let canChange = $derived(latestPlan(entries, $games, new Set()).changing > 0);
   let filters = $derived([
     ["all", m.prefixManager_filterAll()],
     ["used", m.runnerList_used()],
@@ -154,6 +161,18 @@
           <h2 class="row-heading">
             {group.kind === "proton" ? "Proton" : "Wine"}
             <span class="count">{group.entries.length}</span>
+            {#if group.kind === "proton"}
+              <button
+                type="button"
+                class="small to-latest"
+                disabled={!canChange}
+                title={canChange ? undefined : m.latestRunners_done()}
+                onclick={() => (choosingLatest = true)}
+              >
+                <ArrowUpToLine size="0.95rem" aria-hidden="true" />
+                {m.latestRunners_button()}
+              </button>
+            {/if}
           </h2>
           <ul class="rows">
             {#each group.entries as entry (entry.runner.id)}
@@ -221,6 +240,10 @@
   </section>
 {/if}
 
+<Modal open={choosingLatest} title={m.latestRunners_button()} onClose={() => (choosingLatest = false)}>
+  <LatestRunnersDialog {entries} onClose={() => (choosingLatest = false)} />
+</Modal>
+
 <ConfirmDialog
   open={deleting !== null}
   title={m.runnerList_deleteConfirmTitle()}
@@ -244,6 +267,14 @@
   .tools-section h2 {
     margin-bottom: 0.9rem;
     font-size: 1.05rem;
+  }
+
+  .row-heading {
+    align-items: center;
+  }
+
+  .to-latest {
+    margin-left: auto;
   }
 
   li {

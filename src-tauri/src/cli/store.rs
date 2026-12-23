@@ -4,7 +4,6 @@
 //! in still takes a person: `store login` opens the store's page in the
 //! browser, and the code it shows goes to `store connect`.
 
-use std::cmp::Ordering;
 use std::io::IsTerminal;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -15,7 +14,7 @@ use tauri::{AppHandle, Listener, Manager};
 use super::library::{all_entries, find_entry, LibraryEntry};
 use super::{absolute, config, table, Out};
 use crate::commands::games::LaunchingGames;
-use crate::commands::runners::scan_runners;
+use crate::commands::runners::{scan_runners, version_cmp};
 use crate::commands::stores::{
     cancel_store_install, connect_store, disconnect_store, get_store_install_defaults,
     install_store_game, list_store_accounts, prepare_store_login, sync_store_library,
@@ -24,7 +23,7 @@ use crate::commands::stores::{
 use crate::error::AppError;
 use crate::host_env::xdg_open;
 use crate::lock::LockExt;
-use crate::models::{Runner, RunnerKind, StoreKind};
+use crate::models::{Runner, RunnerChoice, RunnerKind, StoreKind};
 
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum StoreArg {
@@ -82,42 +81,6 @@ pub(super) fn changes_config(_command: &StoreCommand) -> bool {
     false
 }
 
-/// Runner names compared with their numbers as numbers, as the window's
-/// install dialog does: GE-Proton10-4 is newer than GE-Proton9-27.
-fn natural_cmp(a: &str, b: &str) -> Ordering {
-    let (mut a, mut b) = (a.chars().peekable(), b.chars().peekable());
-    loop {
-        match (a.peek().copied(), b.peek().copied()) {
-            (None, None) => return Ordering::Equal,
-            (None, Some(_)) => return Ordering::Less,
-            (Some(_), None) => return Ordering::Greater,
-            (Some(x), Some(y)) if x.is_ascii_digit() && y.is_ascii_digit() => {
-                let number = |chars: &mut std::iter::Peekable<std::str::Chars>| {
-                    let mut digits = String::new();
-                    while let Some(c) = chars.peek().copied().filter(char::is_ascii_digit) {
-                        digits.push(c);
-                        chars.next();
-                    }
-                    digits.trim_start_matches('0').to_string()
-                };
-                let (x, y) = (number(&mut a), number(&mut b));
-                let order = x.len().cmp(&y.len()).then_with(|| x.cmp(&y));
-                if order != Ordering::Equal {
-                    return order;
-                }
-            }
-            (Some(x), Some(y)) => {
-                let order = x.to_ascii_lowercase().cmp(&y.to_ascii_lowercase());
-                if order != Ordering::Equal {
-                    return order;
-                }
-                a.next();
-                b.next();
-            }
-        }
-    }
-}
-
 /// The runner a store game gets unless one is given: the newest Proton, or
 /// the newest runner of any kind without one.
 pub(crate) fn default_runner(runners: &[Runner]) -> Option<&Runner> {
@@ -125,26 +88,40 @@ pub(crate) fn default_runner(runners: &[Runner]) -> Option<&Runner> {
         runners
             .iter()
             .filter(|r| kind.is_none_or(|kind| r.kind == kind))
-            .max_by(|a, b| natural_cmp(&a.name, &b.name))
+            .max_by(|a, b| version_cmp(&a.name, &b.name))
     };
     newest(Some(RunnerKind::Proton)).or_else(|| newest(None))
 }
 
-/// The runner given, checked to be installed, or the default one.
+/// What `--runner` takes for the newest installed one, now and later.
+pub(super) const LATEST: &str = "latest";
+
+pub(super) fn runner_not_found(runners: &[Runner], id: &str) -> AppError {
+    let installed: Vec<&str> = runners.iter().map(|r| r.id.as_str()).collect();
+    let installed = if installed.is_empty() {
+        "none (see `laufzeit runner download`)".to_string()
+    } else {
+        installed.join(", ")
+    };
+    format!("Runner '{id}' not found. Installed: {installed}").into()
+}
+
+/// The runner given, checked to be installed, or the default one, which the
+/// game then follows to newer versions.
 pub(super) fn runner_or_default(
     runners: &[Runner],
     runner: Option<String>,
-) -> Result<String, AppError> {
-    match runner {
-        Some(id) if runners.iter().any(|r| r.id == id) => Ok(id),
-        Some(id) => Err(format!("No runner {id}; see `laufzeit runner list`").into()),
-        None => Ok(default_runner(runners)
-            .ok_or_else(|| {
+) -> Result<(String, RunnerChoice), AppError> {
+    match runner.filter(|id| id != LATEST) {
+        Some(id) if runners.iter().any(|r| r.id == id) => Ok((id, RunnerChoice::Fixed)),
+        Some(id) => Err(runner_not_found(runners, &id)),
+        None => {
+            let runner = default_runner(runners).ok_or_else(|| {
                 "No runner installed yet; download one with `laufzeit runner download proton-ge`"
                     .to_string()
-            })?
-            .id
-            .clone()),
+            })?;
+            Ok((runner.id.clone(), RunnerChoice::Latest))
+        }
     }
 }
 
@@ -352,7 +329,8 @@ async fn install(
     let (store, app_name) =
         split_key(&entry.key).ok_or_else(|| format!("{} is not a store game", entry.name))?;
 
-    let runner_id = runner_or_default(&scan_runners(&config(app).runners_dir)?, runner)?;
+    let (runner_id, runner_choice) =
+        runner_or_default(&scan_runners(&config(app).runners_dir)?, runner)?;
     let install_dir = match dir {
         Some(dir) => absolute(Path::new(&dir))?.to_string_lossy().into_owned(),
         None => {
@@ -397,6 +375,7 @@ async fn install(
             install_dir,
             prefix_path: prefix,
             runner_id,
+            runner_choice,
         },
     ));
     // Ended from outside (Ctrl+C, an agent's timeout): the store's tool runs

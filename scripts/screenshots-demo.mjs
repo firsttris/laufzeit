@@ -43,6 +43,7 @@ const games = GAMES.map(([id, name, runner, store]) => {
     exe_path: `${HOME}/Games/${folder}/${folder}.exe`,
     prefix_path: `${HOME}/Games/Prefixes/${id}`,
     runner_id: runner,
+    runner_choice: "unknown",
     env_vars: {},
     launch_args: "",
     notes: "",
@@ -281,7 +282,15 @@ const gameInfo = {
   },
 };
 
-const runner = (id, kind) => ({ id, name: id, path: `${DATA}/runners/${id}`, kind });
+const NEWEST = ["GE-Proton10-4", "wine-9.22-amd64", "wine-10.12-staging-amd64"];
+const runner = (id, kind) => ({
+  id,
+  name: id,
+  path: `${DATA}/runners/${id}`,
+  kind,
+  family: id.replace(/-?\d[\d.-]*(?=-|$)/, ""),
+  latest: NEWEST.includes(id),
+});
 const runners = [
   runner("GE-Proton9-27", "proton"),
   runner("GE-Proton10-1", "proton"),

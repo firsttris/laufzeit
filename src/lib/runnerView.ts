@@ -45,3 +45,27 @@ export function groupByKind(entries: RunnerEntry[], sort: RunnerSort): RunnerGro
     .map((kind) => ({ kind, entries: sorted.filter((e) => e.runner.kind === kind) }))
     .filter((group) => group.entries.length > 0);
 }
+
+// --- All games to the newest version ---
+
+export interface LatestPlan {
+  /** Proton games nobody chose a runner for, by the runner they have. */
+  groups: RunnerEntry[];
+  /** How many of them change, with the runners in `keep` left alone. */
+  changing: number;
+  /** How many stay because their prefix has a game with a runner of its own. */
+  held: number;
+}
+
+/** What `use_latest_runners` would do (see `commands::latest_runners`). */
+export function latestPlan(entries: RunnerEntry[], games: Game[], keep: ReadonlySet<string>): LatestPlan {
+  const groups = entries
+    .filter((entry) => entry.runner.kind === "proton")
+    .map(({ runner, games }) => ({ runner, games: games.filter((game) => game.runner_choice === "unknown") }))
+    .filter((group) => group.games.length > 0);
+  // Of all games: one set to a runner that was deleted holds its prefix too.
+  const fixed = new Set(games.filter((g) => g.runner_choice === "fixed" || (g.runner_choice === "unknown" && keep.has(g.runner_id))).map((g) => g.prefix_path));
+  const candidates = groups.filter((group) => !keep.has(group.runner.id)).flatMap((group) => group.games);
+  const held = candidates.filter((game) => fixed.has(game.prefix_path)).length;
+  return { groups, changing: candidates.length - held, held };
+}

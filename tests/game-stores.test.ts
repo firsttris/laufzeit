@@ -86,7 +86,7 @@ describe("store helpers", () => {
 });
 
 describe("installing a store game", () => {
-  const options = { install_dir: "/games", prefix_path: null, runner_id: "GE-Proton10-4" };
+  const options = { install_dir: "/games", prefix_path: null, runner_id: "GE-Proton10-4", runner_choice: "latest" as const };
 
   it("shows progress while it runs and clears it after", async () => {
     let finish!: (value: unknown) => void;
@@ -126,7 +126,7 @@ describe("installing a store game", () => {
 });
 
 describe("installs of one store", () => {
-  const options = { install_dir: "/games", prefix_path: null, runner_id: "GE-Proton10-4" };
+  const options = { install_dir: "/games", prefix_path: null, runner_id: "GE-Proton10-4", runner_choice: "latest" as const };
   const started = () => invoke.mock.calls.filter(([cmd]) => cmd === "install_store_game").map(([, args]) => args.appName);
 
   function installsByHand() {

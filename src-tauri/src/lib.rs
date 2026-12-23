@@ -45,6 +45,7 @@ use commands::graphics_layers::{
     get_directx_layers_status, list_directx_layer_versions, set_directx_layer_version,
     update_directx_layers,
 };
+use commands::latest_runners::use_latest_runners;
 use commands::library::{
     create_category, delete_category, get_library, rename_category, set_favorite, set_hidden,
     set_in_category, set_test_status,
@@ -404,6 +405,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             list_runners,
+            use_latest_runners,
             delete_runner,
             list_proton_options,
             list_games,

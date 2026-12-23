@@ -321,6 +321,35 @@
   "runnerList_explainer": "A runner makes Windows games run on Linux, e.g. {proton} (known from Steam) or {wine}. It translates what the game expects from Windows.",
   "runnerList_toolsHeading": "Building blocks for runners",
   "runnerList_refresh": "Refresh",
+  "latestRunners_button": "All games to the newest version",
+  "latestRunners_done": "All Proton games already take the newest version or have one chosen for them.",
+  "latestRunners_intro": "From now on these games always take the newest version of their kind of Proton you have installed. Untick where games should stay on their version. For a single game, choose a version on its page.",
+  "latestRunners_newest": "newest",
+  "latestRunners_warning": "Proton adapts the prefix on the first start with the new version. Going back to an older one doesn't always work without problems after that.",
+  "latestRunners_fixedPrefix": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} game stays as it is: its prefix has one with a version chosen for it.",
+        "countPlural=other": "{count} games stay as they are: their prefix has one with a version chosen for it."
+      }
+    }
+  ],
+  "latestRunners_confirm": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Change {count} game",
+        "countPlural=other": "Change {count} games"
+      }
+    }
+  ],
+  "runnerSelect_latestGroup": "Always the newest",
+  "runnerSelect_latest": "Newest {family} (currently {name})",
+  "runnerSelect_undecided": "{name} (as before)",
+  "runnerSelect_fixedGroup": "Fixed version",
   "runnerList_empty": "No runners found. Place Proton or Wine builds in the runner directory.",
   "runnerList_used": "In use",
   "runnerList_searchPlaceholder": "Search by runner or game",

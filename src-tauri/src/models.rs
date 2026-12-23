@@ -55,6 +55,26 @@ pub struct Runner {
     pub name: String,
     pub path: PathBuf,
     pub kind: RunnerKind,
+    /// What its versions have in common, e.g. `GE-Proton` (see
+    /// `commands::runners::family_of`).
+    pub family: String,
+    /// The newest installed one of its family.
+    pub latest: bool,
+}
+
+/// How a game came to its runner, which decides whether it moves on to a
+/// newer one (see `commands::latest_runners`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum RunnerChoice {
+    /// From before Laufzeit kept this: nobody knows whether it's on purpose.
+    #[default]
+    Unknown,
+    /// Always the newest installed one of its family.
+    Latest,
+    /// This one, whatever else is installed.
+    Fixed,
 }
 
 /// A Wine prefix known to the app, tracked in the config file. Not tied to a
@@ -75,6 +95,8 @@ pub struct Game {
     pub exe_path: PathBuf,
     pub prefix_path: PathBuf,
     pub runner_id: String,
+    #[serde(default)]
+    pub runner_choice: RunnerChoice,
     #[serde(default)]
     pub env_vars: HashMap<String, String>,
     /// Extra arguments passed to the game's exe itself (e.g. `--launcher-skip
@@ -360,6 +382,8 @@ pub struct GameInput {
     pub exe_path: PathBuf,
     pub prefix_path: PathBuf,
     pub runner_id: String,
+    #[serde(default)]
+    pub runner_choice: RunnerChoice,
     #[serde(default)]
     pub env_vars: HashMap<String, String>,
     #[serde(default)]

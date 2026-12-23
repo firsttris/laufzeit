@@ -6,4 +6,13 @@ import type { RunnerKind } from "./RunnerKind";
  * `id` is the folder name and doubles as the stable identifier used elsewhere
  * (e.g. `Game::runner_id`).
  */
-export type Runner = { id: string, name: string, path: string, kind: RunnerKind, };
+export type Runner = { id: string, name: string, path: string, kind: RunnerKind, 
+/**
+ * What its versions have in common, e.g. `GE-Proton` (see
+ * `commands::runners::family_of`).
+ */
+family: string, 
+/**
+ * The newest installed one of its family.
+ */
+latest: boolean, };

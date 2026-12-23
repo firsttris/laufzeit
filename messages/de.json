@@ -321,6 +321,35 @@
   "runnerList_explainer": "Ein Runner bringt Windows-Spiele unter Linux zum Laufen, z. B. {proton} (bekannt von Steam) oder {wine}. Er übersetzt, was das Spiel von Windows erwartet.",
   "runnerList_toolsHeading": "Bausteine für Runner",
   "runnerList_refresh": "Aktualisieren",
+  "latestRunners_button": "Alle Spiele auf die neueste Version",
+  "latestRunners_done": "Alle Proton-Spiele nehmen schon die neueste Version oder haben eine fest gewählte.",
+  "latestRunners_intro": "Diese Spiele nehmen ab jetzt immer die neueste Version ihrer Proton-Sorte, die du installiert hast. Nimm den Haken weg, wo Spiele auf ihrer Version bleiben sollen. Einzelne Spiele stellst du auf ihrer Seite fest ein.",
+  "latestRunners_newest": "neueste",
+  "latestRunners_warning": "Proton passt den Prefix beim ersten Start mit der neuen Version an. Zurück zu einer älteren geht danach nicht immer ohne Probleme.",
+  "latestRunners_fixedPrefix": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} Spiel bleibt, wie es ist: In seinem Prefix liegt eines mit fest gewählter Version.",
+        "countPlural=other": "{count} Spiele bleiben, wie sie sind: In ihrem Prefix liegt eines mit fest gewählter Version."
+      }
+    }
+  ],
+  "latestRunners_confirm": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} Spiel umstellen",
+        "countPlural=other": "{count} Spiele umstellen"
+      }
+    }
+  ],
+  "runnerSelect_latestGroup": "Immer die neueste",
+  "runnerSelect_latest": "Neueste {family} (zurzeit {name})",
+  "runnerSelect_undecided": "{name} (wie bisher)",
+  "runnerSelect_fixedGroup": "Feste Version",
   "runnerList_empty": "Keine Runner gefunden. Lege Proton- oder Wine-Builds im Runner-Verzeichnis ab.",
   "runnerList_used": "Verwendet",
   "runnerList_searchPlaceholder": "Nach Runner oder Spiel suchen",

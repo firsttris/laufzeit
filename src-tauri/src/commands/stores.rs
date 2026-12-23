@@ -38,7 +38,7 @@ use crate::config::{update_config, AppConfig, ConfigState};
 use crate::error::AppError;
 use crate::host_env::xdg_open;
 use crate::lock::LockExt;
-use crate::models::{Game, PrefixInfo, StoreKind, StoreLink, StoresConfig};
+use crate::models::{Game, PrefixInfo, RunnerChoice, StoreKind, StoreLink, StoresConfig};
 
 pub mod amazon;
 pub mod epic;
@@ -121,6 +121,8 @@ pub struct StoreInstallOptions {
     #[serde(default)]
     pub prefix_path: Option<String>,
     pub runner_id: String,
+    #[serde(default)]
+    pub runner_choice: RunnerChoice,
 }
 
 /// How a store game starts, from the store's tool.
@@ -1455,6 +1457,7 @@ async fn install(
         exe_path,
         prefix_path,
         runner_id: options.runner_id,
+        runner_choice: options.runner_choice,
         env_vars: Default::default(),
         launch_args: String::new(),
         notes: String::new(),

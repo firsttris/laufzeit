@@ -205,9 +205,14 @@ Without `--runner`, a prefix command uses the runner all of the prefix's games u
 | `runner sources` | Lists where runners can be downloaded from (`proton-ge`, …) |
 | `runner releases <source>` | Lists a source's recent releases |
 | `runner download <source> [<tag>]` | Downloads and verifies a release; without a tag the latest that is neither a pre-release nor marked as broken by its developers |
+| `runner use-latest [--keep <id>]…` | Sets every Proton game to [always use the newest installed version](user-guide.md#always-the-newest-version) of its kind. Games with a runner chosen for them stay as they are, and so do those on a runner given with `--keep` |
 | `runner remove <id>` | Deletes a runner no game uses |
 | `umu status` / `umu install` | Shows or installs/updates umu-launcher |
 | `umu search <name>` | Finds the UMU ID (protonfixes match) for a game |
+
+Where a game takes `--runner`, `latest` means always the newest installed one: of the kind the game
+has for `game edit`, the newest Proton for `game add`, `game install` and `store install`. The last
+two use it when you leave `--runner` out. Any other value fixes the game to that version.
 
 ## Backup and restore
 
