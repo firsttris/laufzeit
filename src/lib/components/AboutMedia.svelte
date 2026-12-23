@@ -10,6 +10,8 @@
   let near = $state(false);
   let clipFailed = $state(false);
   let failed = $state(false);
+  // Steam's column is about this wide: what fills it there fills the text's width here.
+  let wide = $derived((media.size?.[0] ?? 0) >= 560);
   // Who wants no motion starts a clip on their own.
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -43,6 +45,7 @@
   {@const [width, height] = media.size ?? [undefined, undefined]}
   {#if media.video && !clipFailed}
     <video
+      class:wide
       {@attach whenNear}
       {@attach whileInSight}
       {width}
@@ -61,7 +64,7 @@
       onerror={() => (clipFailed = true)}
     ></video>
   {:else if media.image}
-    <img {@attach whenNear} {width} {height} src={near ? media.image : undefined} alt="" onerror={() => (failed = true)}>
+    <img class:wide {@attach whenNear} {width} {height} src={near ? media.image : undefined} alt="" onerror={() => (failed = true)}>
   {/if}
 {/if}
 
@@ -73,5 +76,9 @@
     height: auto;
     margin: 0.4rem 0 1rem;
     border-radius: var(--radius-control);
+  }
+
+  .wide {
+    width: 100%;
   }
 </style>
