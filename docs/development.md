@@ -120,6 +120,7 @@ src-tauri/
 | `winetricks`, `wine_tools` | Installing dependencies, and Wine's own tools |
 | `performance`, `graphics`, `mangohud`, `proton_options` | The settings categories, and the config files and environment they turn into |
 | `game_info`, `steam_match` | What a game is about for its page, and which game on Steam it is |
+| `game_sources`, `igdb`, `rawg` | Where that comes from when neither Steam nor the game's store tells |
 | `steamgriddb` | Artwork search, download and cache |
 | `stores` (`epic`, `gog`, `amazon`, `helpers`) | Store accounts: the pinned store tools, the library cache and covers, installs, and the command line a store game starts with |
 | `steam`, `binary_vdf` | Adding games to Steam through its binary `shortcuts.vdf` |
@@ -169,8 +170,8 @@ are swapped in with `replace_dir` (an atomic `renameat2` exchange), so a running
 them missing.
 
 **Security.** The webview runs under a Content Security Policy (`tauri.conf.json`) that allows only
-the app's own scripts, IPC, and pictures from the app, the asset protocol, SteamGridDB, Steam and GOG,
-and videos from Steam. Covers and
+the app's own scripts, IPC, and pictures from the app, the asset protocol, SteamGridDB, Steam, GOG,
+IGDB, RAWG and YouTube (previews only), and videos from Steam. Covers and
 icons load through the asset protocol, scoped to `artwork/` and `exe-icons/`. Commands that run
 something in a prefix only accept prefixes Laufzeit knows, and artwork downloads only come from
 SteamGridDB.

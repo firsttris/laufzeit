@@ -2,7 +2,8 @@
 //! genres and so on. Steam's store tells the most and is asked first; for a
 //! game it doesn't have, the store it was bought from is: GOG by its public
 //! address, Epic by the metadata Legendary keeps of the library. None of
-//! this needs a key.
+//! this needs a key. What none of them has is looked for in IGDB and RAWG,
+//! once the user entered a key there (`commands::game_sources`).
 //!
 //! The Steam app id comes from the game's UMU id where there is one.
 //! What the user said it is there comes before both (`commands::steam_match`).
@@ -23,6 +24,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager};
 
+use crate::commands::game_sources::{self, Keys};
 use crate::commands::library::now_secs;
 use crate::commands::steam_features::{parse_features, Features};
 use crate::commands::steam_opinion::{opinion, Opinion, Reviews};
@@ -37,13 +39,13 @@ const GOG_URL: &str = "https://api.gog.com/v2/games/";
 const CACHE_MAX_AGE_SECS: u64 = 30 * 24 * 60 * 60;
 /// Raised when `GameInfo` tells more: what was kept before is asked for again,
 /// and still shown offline.
-const CACHE_VERSION: u8 = 2;
+const CACHE_VERSION: u8 = 3;
 /// A game no store told about is looked for again after a few days.
 const MISSING_MAX_AGE_SECS: u64 = 3 * 24 * 60 * 60;
 /// The page shows what's there meanwhile; a slow answer isn't worth more.
-const TIMEOUT: Duration = Duration::from_secs(20);
-const MAX_SCREENSHOTS: usize = 12;
-const MAX_TRAILERS: usize = 4;
+pub(super) const TIMEOUT: Duration = Duration::from_secs(20);
+pub(super) const MAX_SCREENSHOTS: usize = 12;
+pub(super) const MAX_TRAILERS: usize = 4;
 
 /// One picture of a game, small for the strip and large for the page.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -51,6 +53,26 @@ const MAX_TRAILERS: usize = 4;
 pub struct Screenshot {
     pub thumb: String,
     pub full: String,
+}
+
+/// A trailer on YouTube, which opens in the browser.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct VideoLink {
+    pub name: String,
+    pub thumb: String,
+    pub url: String,
+}
+
+impl VideoLink {
+    pub(super) fn youtube(name: Option<&str>, id: &str) -> Option<Self> {
+        let plain = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
+        (!id.is_empty() && id.bytes().all(plain)).then(|| Self {
+            name: name.unwrap_or("Trailer").into(),
+            thumb: format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg"),
+            url: format!("https://www.youtube.com/watch?v={id}"),
+        })
+    }
 }
 
 /// One of a game's trailers.
@@ -95,7 +117,7 @@ pub struct TextBlock {
     pub media: Option<Media>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct GameInfo {
     /// The store this is from, as it's called.
@@ -126,6 +148,9 @@ pub struct GameInfo {
     /// missing for some games, so the page tries them in turn.
     pub heroes: Vec<String>,
     pub trailers: Vec<Trailer>,
+    /// Trailers that only play elsewhere.
+    #[serde(default)]
+    pub videos: Vec<VideoLink>,
     pub screenshots: Vec<Screenshot>,
 }
 
@@ -139,6 +164,9 @@ struct Cached {
     /// Something was out of reach, so it's looked for again soon.
     #[serde(default)]
     partial: bool,
+    /// The sources with a key that could be asked (`Keys::sources`).
+    #[serde(default)]
+    sources: Vec<String>,
 }
 
 /// Which game to tell about.
@@ -151,13 +179,20 @@ struct Wanted {
     store: Option<(StoreKind, String)>,
 }
 
-fn fresh(cached: &Cached, now: u64) -> bool {
+/// Nothing to read or look at: another source may have more.
+fn is_thin(info: &GameInfo) -> bool {
+    info.summary.is_empty() && info.about.is_empty() && info.screenshots.is_empty()
+}
+
+fn fresh(cached: &Cached, sources: &[String], now: u64) -> bool {
     let max_age = if cached.info.is_some() && !cached.partial {
         CACHE_MAX_AGE_SECS
     } else {
         MISSING_MAX_AGE_SECS
     };
-    cached.version == CACHE_VERSION && now.saturating_sub(cached.fetched_at) < max_age
+    cached.version == CACHE_VERSION
+        && (cached.sources == sources || cached.info.as_ref().is_some_and(|info| !is_thin(info)))
+        && now.saturating_sub(cached.fetched_at) < max_age
 }
 
 fn cache_file(dir: &Path, game: &Wanted, locale: Locale) -> PathBuf {
@@ -196,7 +231,7 @@ pub(super) fn steam_language(locale: Locale) -> &'static str {
 
 /// A name without case, signs and spaces: "NieR:Automata™" is
 /// "nierautomata", however a store writes it.
-fn plain_name(name: &str) -> String {
+pub(super) fn plain_name(name: &str) -> String {
     name.replace('&', " and ")
         .chars()
         .filter(|c| c.is_alphanumeric())
@@ -219,7 +254,7 @@ const EDITIONS: [&str; 11] = [
     "remastered",
 ];
 
-fn without_edition(plain: &str) -> &str {
+pub(super) fn without_edition(plain: &str) -> &str {
     EDITIONS
         .iter()
         .find_map(|edition| plain.strip_suffix(edition))
@@ -296,7 +331,7 @@ fn best(steam: Option<(GameInfo, bool)>, own: Option<GameInfo>) -> Option<GameIn
 
 /// The page tells pictures and trailers apart by their address, so each
 /// counts once.
-fn only_once<T>(url: impl Fn(&T) -> &str) -> impl FnMut(&T) -> bool {
+pub(super) fn only_once<T>(url: impl Fn(&T) -> &str) -> impl FnMut(&T) -> bool {
     let mut seen = HashSet::new();
     move |item| seen.insert(url(item).to_string())
 }
@@ -307,8 +342,9 @@ pub(super) fn store_url(value: &Value) -> Option<String> {
     let url = reqwest::Url::parse(value.as_str()?).ok()?;
     let host = url.host_str()?;
     (url.scheme() == "https"
-        && (host.ends_with(".steamstatic.com") || host == "images.gog-statics.com"))
-        .then(|| url.to_string())
+        && (host.ends_with(".steamstatic.com")
+            || ["images.gog-statics.com", "media.rawg.io"].contains(&host)))
+    .then(|| url.to_string())
 }
 
 pub(super) fn texts(value: &Value, field: Option<&str>) -> Vec<String> {
@@ -323,7 +359,7 @@ pub(super) fn texts(value: &Value, field: Option<&str>) -> Vec<String> {
 }
 
 /// The game's page on Metacritic, without what Steam adds to count clicks.
-fn metacritic_url(value: &Value) -> Option<String> {
+pub(super) fn metacritic_url(value: &Value) -> Option<String> {
     let mut url = reqwest::Url::parse(value.as_str()?).ok()?;
     url.set_query(None);
     (url.scheme() == "https" && url.host_str() == Some("www.metacritic.com"))
@@ -395,6 +431,7 @@ fn parse_details(answer: &Value, app_id: u32) -> Option<GameInfo> {
         features: Some(parse_features(data)),
         heroes,
         trailers,
+        videos: Vec::new(),
         screenshots,
     })
 }
@@ -452,6 +489,7 @@ fn parse_gog(answer: &Value) -> Option<GameInfo> {
         features: None,
         heroes,
         trailers: Vec::new(),
+        videos: Vec::new(),
         screenshots,
     })
 }
@@ -493,6 +531,7 @@ fn parse_epic(file: &Value) -> Option<GameInfo> {
         features: None,
         heroes: Vec::new(),
         trailers: Vec::new(),
+        videos: Vec::new(),
         screenshots: Vec::new(),
     })
 }
@@ -728,7 +767,7 @@ async fn from_gog(id: &str, locale: Locale) -> Result<Option<GameInfo>, reqwest:
     }
 }
 
-/// A game's description and pictures, or `None` if no store has it or can
+/// A game's description and pictures, or `None` if nobody has it or can
 /// be reached: its page then goes without.
 #[tauri::command]
 pub async fn get_game_info(
@@ -754,8 +793,13 @@ pub async fn get_game_info(
         .join("game-info");
     let path = cache_file(&dir, &game, locale);
     let cached = read_cache(&path);
+    let keys = Keys::read(&app.state());
+    let sources = keys.sources();
     let now = now_secs();
-    if let Some(cached) = cached.as_ref().filter(|cached| fresh(cached, now)) {
+    if let Some(cached) = cached
+        .as_ref()
+        .filter(|cached| fresh(cached, &sources, now))
+    {
         return Ok(cached.info.clone());
     }
 
@@ -764,7 +808,7 @@ pub async fn get_game_info(
     // out of reach, the next look should try it again.
     let mut answered = steam.is_ok();
     let steam = steam.ok().flatten();
-    let partial = matches!(steam, Some((_, _, true)));
+    let mut partial = matches!(steam, Some((_, _, true)));
     let steam = steam.map(|(info, sure, _)| (info, sure));
     let own = match &game.store {
         _ if matches!(steam, Some((_, true))) => None,
@@ -778,13 +822,22 @@ pub async fn get_game_info(
             .and_then(|file: Value| parse_epic(&file)),
         _ => None,
     };
-    let info = best(steam, own);
+    let mut info = best(steam, own);
+    // With a store out of reach, it may well be the one that has it.
+    if answered && info.as_ref().is_none_or(is_thin) {
+        let (found, failed) = game_sources::look_up(&keys, &game.name, game.on_steam).await;
+        // Steam may have it soon, and tells more.
+        partial |= found.is_some();
+        answered = found.is_some() || !failed;
+        info = found.or(info);
+    }
     if answered {
         let cached = Cached {
             info,
             fetched_at: now,
             version: CACHE_VERSION,
             partial,
+            sources,
         };
         write_cache(&path, &cached);
         return Ok(cached.info);

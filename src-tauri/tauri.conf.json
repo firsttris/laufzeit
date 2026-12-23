@@ -23,8 +23,8 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: https://*.steamgriddb.com https://*.steamstatic.com https://images.gog-statics.com; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost https://*.steamstatic.com; media-src blob: https://*.steamstatic.com; object-src 'none'; base-uri 'self'",
-      "devCsp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: https://*.steamgriddb.com https://*.steamstatic.com https://images.gog-statics.com; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https://*.steamstatic.com ws:; media-src blob: https://*.steamstatic.com; object-src 'none'; base-uri 'self'",
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: https://*.steamgriddb.com https://*.steamstatic.com https://images.gog-statics.com https://images.igdb.com https://media.rawg.io https://i.ytimg.com; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost https://*.steamstatic.com; media-src blob: https://*.steamstatic.com; object-src 'none'; base-uri 'self'",
+      "devCsp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: https://*.steamgriddb.com https://*.steamstatic.com https://images.gog-statics.com https://images.igdb.com https://media.rawg.io https://i.ytimg.com; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https://*.steamstatic.com ws:; media-src blob: https://*.steamstatic.com; object-src 'none'; base-uri 'self'",
       "assetProtocol": {
         "enable": true,
         "scope": ["$APPDATA/artwork/*", "$APPDATA/exe-icons/*"]

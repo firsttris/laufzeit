@@ -19,7 +19,7 @@ pub(super) enum BackupCommand {
     Create {
         /// Where to write it; laufzeit-backup-<date>.tar.gz in this folder otherwise
         path: Option<PathBuf>,
-        /// Also back up the SteamGridDB API key and the GitHub token
+        /// Also back up the API keys and the GitHub token
         #[arg(long)]
         with_secrets: bool,
     },

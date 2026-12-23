@@ -13,6 +13,7 @@ fn config() -> AppConfig {
         }],
         "steamgriddb": { "api_key": "sgdb-secret" },
         "github": { "token": "gh-secret" },
+        "game_sources": { "igdb_client_id": "id", "igdb_client_secret": "igdb-secret", "rawg_api_key": "rawg-secret" },
     }))
     .unwrap();
     config.library.create_category("Kinder").unwrap();
@@ -50,6 +51,7 @@ fn a_backup_holds_the_config_and_the_artwork_and_says_what_it_is() {
     // Left out unless asked for.
     assert_eq!(restored.steamgriddb.api_key, None);
     assert_eq!(restored.github.token, None);
+    assert_eq!(restored.game_sources, GameSourcesConfig::default());
 
     let staging = dir.join("staging");
     unpack_folders(&dest, &staging, u64::MAX).unwrap();
@@ -79,6 +81,7 @@ fn secrets_are_only_in_a_backup_when_asked_for() {
     let (manifest, restored) = read_backup(&dest).unwrap();
     assert!(manifest.secrets_included);
     assert_eq!(restored.steamgriddb.api_key.as_deref(), Some("sgdb-secret"));
+    assert_eq!(restored.game_sources, config().game_sources);
 }
 
 #[test]
@@ -89,7 +92,10 @@ fn a_restore_keeps_this_machines_secrets_where_the_backup_has_none() {
     let mut current = config();
     current.steamgriddb.api_key = Some("here".to_string());
     current.runners_dir = "/home/me/runners".into();
+    current.game_sources.rawg_api_key = Some("mine".to_string());
+    restored.game_sources = GameSourcesConfig::default();
     let merged = merge_local(restored, &current);
+    assert_eq!(merged.game_sources, current.game_sources);
     assert_eq!(
         merged.runners_dir,
         std::path::PathBuf::from("/home/me/runners")

@@ -3,7 +3,7 @@
 //! categories and play times), the chosen artwork and the exe icons, in one
 //! `.tar.gz`. Not in it: the prefixes and the games' own files (far too big,
 //! and they stay where they are), the store logins, and unless asked for,
-//! the SteamGridDB API key and the GitHub token.
+//! the API keys and the GitHub token.
 //!
 //! Laufzeit also backs up by itself, into `backups/` under the data dir or
 //! the folder the user picked: before every restore, so a restore can
@@ -31,7 +31,7 @@ use crate::config::{
 use crate::error::AppError;
 use crate::host_env::{host_config_home, is_flatpak};
 use crate::lock::LockExt;
-use crate::models::BackupConfig;
+use crate::models::{BackupConfig, GameSourcesConfig};
 
 /// The archive layout's version; a backup from a newer Laufzeit with a
 /// higher one is refused rather than half understood.
@@ -95,7 +95,7 @@ pub struct BackupInfo {
     pub app_version: String,
     pub games: usize,
     pub categories: usize,
-    /// Whether it holds the SteamGridDB API key and the GitHub token.
+    /// Whether it holds the API keys and the GitHub token.
     pub secrets_included: bool,
     pub size_bytes: u64,
 }
@@ -203,6 +203,7 @@ fn backup_config(config: &AppConfig, include_secrets: bool) -> AppConfig {
     if !include_secrets {
         config.steamgriddb.api_key = None;
         config.github.token = None;
+        config.game_sources = GameSourcesConfig::default();
     }
     config
 }
@@ -223,7 +224,7 @@ pub fn file_name(reason: BackupReason, at: SystemTime) -> String {
 }
 
 /// UTC date and time of a Unix timestamp (Howard Hinnant's civil_from_days).
-fn civil(secs: u64) -> (i64, u32, u32, u32, u32, u32) {
+pub(super) fn civil(secs: u64) -> (i64, u32, u32, u32, u32, u32) {
     let days = (secs / 86_400) as i64;
     let rest = secs % 86_400;
     let z = days + 719_468;
@@ -530,6 +531,10 @@ fn merge_local(mut restored: AppConfig, current: &AppConfig) -> AppConfig {
     restored.backup = current.backup.clone();
     if restored.steamgriddb.api_key.is_none() {
         restored.steamgriddb.api_key = current.steamgriddb.api_key.clone();
+    }
+    // Whole, as an id is worth nothing with another one's secret.
+    if restored.game_sources == GameSourcesConfig::default() {
+        restored.game_sources = current.game_sources.clone();
     }
     if restored.github.token.is_none() {
         restored.github.token = current.github.token.clone();

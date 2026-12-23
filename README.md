@@ -258,8 +258,8 @@ doesn't move or convert anything.
 <summary><b>Does Laufzeit send any data anywhere?</b></summary>
 
 Only what its features need: release lookups and downloads from GitHub, wine-mono from WineHQ, the umu
-database, ProtonDB ratings, your stores when you connect them, and SteamGridDB when you set an API
-key. There is no telemetry.
+database, ProtonDB ratings, your stores when you connect them, and SteamGridDB, IGDB and
+RAWG when you set their API keys. There is no telemetry.
 </details>
 
 <details>
@@ -326,6 +326,6 @@ report of which games run, and how, helps just as much.
 
 <sub>License: <a href="LICENSE">GPL-3.0</a> · © Tristan Teufel and contributors<br>
 Changed versions you pass on must stay under the GPL and come with their source code; a commercial license without these obligations is available via <a href="https://teufel-it.de">teufel-it.de</a>.<br>
-Laufzeit is not affiliated with Valve, Steam, WineHQ, CodeWeavers, SteamGridDB, Epic Games, GOG or Amazon.</sub>
+Laufzeit is not affiliated with Valve, Steam, WineHQ, CodeWeavers, SteamGridDB, IGDB, RAWG, Epic Games, GOG or Amazon.</sub>
 
 </div>
