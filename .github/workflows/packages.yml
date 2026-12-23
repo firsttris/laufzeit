@@ -17,6 +17,7 @@ on:
       - "src-tauri/Cargo.toml"
       - "src-tauri/Cargo.lock"
       - "src-tauri/tauri.conf.json"
+      - "src-tauri/linux/**"
       - "src-tauri/build.rs"
       - ".github/workflows/packages.yml"
   workflow_dispatch:
@@ -119,6 +120,14 @@ jobs:
       - name: Build Tauri release bundles
         run: bun run tauri build
 
+      # Tauri names it after Debian's word for the architecture; AppImages say x86_64, like uname
+      - name: Name the AppImage's architecture as usual
+        run: |
+          cd src-tauri/target/release/bundle/appimage
+          for appimage in *_amd64.AppImage; do
+            mv "$appimage" "${appimage%_amd64.AppImage}_x86_64.AppImage"
+          done
+
       # Each package on this Ubuntu. The command line opens no window but needs a display (docs/cli.md);
       # jq runs inside xvfb-run, which puts stderr into stdout. A missing library or a CEF that didn't make it
       # into the package fails here, not on people's computers. The bundler writes the kind of
@@ -135,6 +144,9 @@ jobs:
           ! grep -rqa __TAURI_BUNDLE_TYPE_VAR_UNK .
           # For the trailers' sound; Chromium opens it itself, so nothing else would miss it
           test -e squashfs-root/lib/libpulse.so.0
+          # What the application menu shows
+          grep -qx Name=Laufzeit squashfs-root/laufzeit.desktop
+          cmp squashfs-root/.DirIcon "$GITHUB_WORKSPACE/src-tauri/icons/128x128@2x.png"
 
       - name: The .deb installs and starts
         run: |
@@ -143,6 +155,7 @@ jobs:
           export HOME=$(mktemp -d)
           xvfb-run -a bash -c 'set -o pipefail; laufzeit --json game list | jq -e "type == \"array\""'
           ! grep -qa __TAURI_BUNDLE_TYPE_VAR_UNK "$(readlink -f "$(command -v laufzeit)")"
+          grep -qx Name=Laufzeit /usr/share/applications/laufzeit.desktop
 
       # This runner has nearly every library already; a fresh Ubuntu only gets what the package asks for.
       - name: The .deb brings its libraries

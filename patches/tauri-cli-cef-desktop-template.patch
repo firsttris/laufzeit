@@ -1,0 +1,13 @@
+diff --git a/crates/tauri-bundler/src/bundle/linux/appimage/sharun_cef.rs b/crates/tauri-bundler/src/bundle/linux/appimage/sharun_cef.rs
+index dd322b4..bd9f4fd 100644
+--- a/crates/tauri-bundler/src/bundle/linux/appimage/sharun_cef.rs
++++ b/crates/tauri-bundler/src/bundle/linux/appimage/sharun_cef.rs
+@@ -93,7 +93,7 @@ pub fn bundle_project(settings: &Settings) -> crate::Result<Vec<PathBuf>> {
+   let app_dir_bin = app_dir.join("bin/");
+   let app_dir_lib = app_dir.join("lib/");
+ 
+-  let desktop_file = freedesktop::generate_desktop_file(&settings, &None, &app_dir)
++  let desktop_file = freedesktop::generate_desktop_file(&settings, &settings.deb().desktop_template, &app_dir)
+     .with_context(|| "Failed to create desktop file")?
+     .0;
+   fs::rename(

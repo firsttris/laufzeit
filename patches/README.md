@@ -12,6 +12,12 @@ newer no longer ship them on Linux, so the .deb, the .rpm and the AppImage fail.
 two when CEF has none; Chromium then uses the system's `libEGL.so.1` and `libGLESv2.so.2`.
 Everything else CEF needs stays required.
 
+## tauri-cli-cef-desktop-template.patch
+
+The menu entry comes from `src-tauri/linux/laufzeit.desktop` (`desktopTemplate` in
+`tauri.conf.json`), but the CEF AppImage ignores that setting and writes Tauri's own entry, with the
+name in lower case. The patch gives it the .deb's template, as Tauri's AppImage without CEF does.
+
 ## Settings for the AppImage
 
 `scripts/tauri.ts` also sets two variables for quick-sharun, which the bundler runs to make the
@@ -24,7 +30,7 @@ AppImage (a value already set wins):
 
 ## Remove it again
 
-Once a Tauri release copies the two only when they exist:
+Once a Tauri release copies the two only when they exist and the CEF AppImage uses the template:
 
 - delete this folder and `scripts/tauri.ts`;
 - in `package.json`, set the `tauri` script back to `tauri`;

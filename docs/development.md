@@ -394,8 +394,8 @@ Without them the release stops at *Sign*; set them and choose *Re-run failed job
 the key: whoever has a Laufzeit with the old public key can't update to one signed with another.
 `scripts/release-manifest.ts` checks every signature against the built-in key before publishing.
 
-The AppImage is published as `laufzeit_<version>_amd64.AppImage` (up to 0.1.10 as
-`…_amd64-ubuntu-compat.AppImage`). It bundles Chromium (CEF) and GTK 4 from its build environment
+The AppImage is published as `laufzeit_<version>_x86_64.AppImage` (up to 0.3.4 as
+`…_amd64.AppImage`, up to 0.1.10 as `…_amd64-ubuntu-compat.AppImage`). It bundles Chromium (CEF) and GTK 4 from its build environment
 (Ubuntu 24.04), so it needs glibc 2.39 or newer.
 
 The AppImage carries the Flatpak's metainfo as `usr/share/metainfo/laufzeit.appdata.xml`:

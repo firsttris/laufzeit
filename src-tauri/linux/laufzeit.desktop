@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Laufzeit
+Comment=Manage Wine and Proton prefixes to run Windows games
+Comment[de]=Wine- und Proton-Prefixe verwalten, um Windows-Spiele zu spielen
+Exec={{exec}}{{exec_arg}}
+Icon={{icon}}
+Terminal=false
+Categories={{categories}}
+Keywords=wine;proton;umu;windows;games;prefix;
+StartupWMClass={{exec}}
+{{#if mime_type}}
+MimeType={{mime_type}}
+{{/if}}

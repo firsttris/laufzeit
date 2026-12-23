@@ -16,6 +16,7 @@ pub mod library;
 pub mod locale;
 pub mod logs;
 pub mod mangohud;
+pub mod menu_icon;
 pub mod performance;
 pub mod prefixes;
 pub mod proton_options;
