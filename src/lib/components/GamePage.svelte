@@ -581,7 +581,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(to top, var(--bg) 0%, transparent 65%);
+    background: linear-gradient(to top, var(--bg) 0%, transparent max(65%, 12rem));
     pointer-events: none;
   }
 
@@ -963,6 +963,13 @@
 
   .error {
     color: var(--danger);
+  }
+
+  /* The picture is low here: the name stays down where it fades out. In em, as big picture's text is larger. */
+  @container game-page (max-width: 55em) {
+    .head {
+      margin-top: -6rem;
+    }
   }
 
   @container game-page (max-width: 640px) {
