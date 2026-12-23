@@ -481,23 +481,23 @@
     aspect-ratio: 1920 / 620;
     width: 100%;
     min-height: 13rem;
-    max-height: 42vh;
+    max-height: 34vh;
     overflow: hidden;
     background: var(--surface-raised);
   }
 
   /*
-   * At most a quarter of the picture's height is cut off, most of it at the
+   * At most two fifths of the picture's height is cut off, most of it at the
    * bottom, where it fades out: enough for a 16:9 window to be filled. In a
    * wider one it stays narrower, and its sides fade into a blurred copy.
    */
   .wide {
     position: relative;
-    width: min(100%, 415cqh);
+    width: min(100%, 510cqh);
     height: 100%;
     margin: 0 auto;
     object-fit: cover;
-    object-position: center 25%;
+    object-position: center 30%;
     display: block;
   }
 
@@ -505,7 +505,7 @@
     display: none;
   }
 
-  @container hero (min-aspect-ratio: 415 / 100) {
+  @container hero (min-aspect-ratio: 510 / 100) {
     .hero:not(.blurred) .wide {
       mask-image: linear-gradient(to right, transparent, #000 15%, #000 85%, transparent);
     }
