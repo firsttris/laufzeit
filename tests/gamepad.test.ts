@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { followGamepads, PadRepeater, pressedActions, type PadAction } from "#lib/gamepad.ts";
-import { nearestBox, type Box } from "#lib/spatial.ts";
+import { moveFocus, nearestBox, type Box, type Direction } from "#lib/spatial.ts";
 
 const box = (column: number, row: number, width = 100, height = 150): Box => {
   const left = column * 120;
@@ -28,6 +28,53 @@ describe("moving by direction", () => {
 
   it("goes to the nearest one of a shorter row", () => {
     expect(go(2, "down")).toBe(4);
+  });
+});
+
+describe("moving up and down a page", () => {
+  // The sidebar's entries, a game's page with its two columns, and what's focused.
+  let focused = "";
+  const element = (name: string, areas: string[], left: number, top: number, width = 120) => ({
+    name,
+    closest: (selector: string) => areas.find((area) => selector.includes(area)) ?? null,
+    getBoundingClientRect: () => ({ left, right: left + width, top, bottom: top + 40 }),
+    focus: () => (focused = name),
+    scrollIntoView: () => {},
+  });
+  const nav = element("nav", ["nav"], 10, 560);
+  const navBelow = element("nav below", ["nav"], 10, 620);
+  const play = element("play", ["main"], 270, 300);
+  const thumb = element("thumb", ["[data-column]", "main"], 270, 500);
+  const lastThumb = element("last thumb", ["[data-column]", "main"], 1050, 500);
+  const more = element("more", ["[data-column]", "main"], 270, 1500);
+  const link = {
+    ...element("link", [], 1220, 600),
+    closest: (selector: string) => (selector.includes("[data-column]") ? "side" : selector.includes("main") ? "main" : null),
+  };
+  const all = [nav, navBelow, play, thumb, lastThumb, more, link];
+  const go = (from: object, direction: Direction) => {
+    focused = "";
+    const moved = moveFocus(from as Element, all as unknown as HTMLElement[], direction);
+    expect(moved).toBe(focused !== "");
+    return focused;
+  };
+
+  it("stays in its column, however far the next one is", () => {
+    expect(go(thumb, "down")).toBe("more");
+    expect(go(lastThumb, "down")).toBe("more");
+    expect(go(nav, "down")).toBe("nav below");
+  });
+
+  it("leaves the column at its end, but not for the sidebar", () => {
+    expect(go(link, "up")).toBe("last thumb");
+    expect(go(thumb, "up")).toBe("play");
+    expect(go(more, "down")).toBe("");
+    expect(go(navBelow, "down")).toBe("");
+  });
+
+  it("goes sideways to the other column and the sidebar", () => {
+    expect(go(lastThumb, "right")).toBe("link");
+    expect(go(thumb, "left")).toBe("nav");
   });
 });
 

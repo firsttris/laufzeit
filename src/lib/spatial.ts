@@ -41,17 +41,35 @@ export function nearestBox(from: Box, boxes: Box[], direction: Direction): numbe
 
 /** Moves the focus from `from` to the nearest of `targets` that way; whether there was one. */
 export function moveFocus(from: Element, targets: HTMLElement[], direction: Direction): boolean {
-  const others = targets.filter((el) => el !== from);
-  const index = nearestBox(
-    from.getBoundingClientRect(),
-    others.map((el) => el.getBoundingClientRect()),
+  const target = nextTarget(
+    from,
+    targets.filter((el) => el !== from),
     direction,
   );
-  const target = others[index];
   if (!target) return false;
   target.focus();
   target.scrollIntoView({ block: "nearest", inline: "nearest" });
   return true;
+}
+
+function nextTarget(from: Element, targets: HTMLElement[], direction: Direction): HTMLElement | undefined {
+  const box = from.getBoundingClientRect();
+  const nearest = (among: HTMLElement[]) =>
+    among[
+      nearestBox(
+        box,
+        among.map((el) => el.getBoundingClientRect()),
+        direction,
+      )
+    ];
+  if (direction === "left" || direction === "right") return nearest(targets);
+  // Up and down stay beside a long text too, where another column or the
+  // sidebar has something nearer: first in the column, then on the page.
+  const within = (area: string) => {
+    const own = from.closest(area);
+    return own ? targets.filter((el) => el.closest(area) === own) : targets;
+  };
+  return (from.closest("[data-column]") && nearest(within("[data-column]"))) || nearest(within("main, nav"));
 }
 
 const ARROWS: Record<string, Direction> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
