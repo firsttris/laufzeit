@@ -169,7 +169,8 @@ are swapped in with `replace_dir` (an atomic `renameat2` exchange), so a running
 them missing.
 
 **Security.** The webview runs under a Content Security Policy (`tauri.conf.json`) that allows only
-the app's own scripts, IPC, and images from the app, the asset protocol and SteamGridDB. Covers and
+the app's own scripts, IPC, and pictures from the app, the asset protocol, SteamGridDB, Steam and GOG,
+and videos from Steam. Covers and
 icons load through the asset protocol, scoped to `artwork/` and `exe-icons/`. Commands that run
 something in a prefix only accept prefixes Laufzeit knows, and artwork downloads only come from
 SteamGridDB.

@@ -6,6 +6,7 @@
   games still to install.
 -->
 <script lang="ts">
+  import AboutGame from "./AboutGame.svelte";
   import { onMount } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
@@ -162,9 +163,7 @@
   let playing = $state<string | null>(null);
   let trailer = $derived(trailers.find(({ manifest }) => manifest === playing));
 
-  let allText = $state(false);
   let about = $derived(info?.about ?? []);
-  let longText = $derived(about.length > 6);
   let needs = $derived(!!info?.features && info.features.minimum.length + info.features.recommended.length > 0);
   // Epic may only tell who made a game: then there's nothing beside the boxes.
   let bare = $derived((asked || !game) && !info?.summary && !picture && trailers.length === 0 && about.length === 0 && !needs);
@@ -389,23 +388,9 @@
       {/if}
 
       {#if about.length > 0}
-        <section class="about">
-          <h2>{m.details_about()}</h2>
-          {#each allText || !longText ? about : about.slice(0, 5) as block, i (i)}
-            {#if block.kind === "heading"}
-              <h3>{block.text}</h3>
-            {:else if block.kind === "item"}
-              <p class="item">{block.text}</p>
-            {:else}
-              <p>{block.text}</p>
-            {/if}
-          {/each}
-          {#if longText}
-            <button type="button" class="ghost more" aria-expanded={allText} onclick={() => (allText = !allText)}>
-              {allText ? m.details_less() : m.details_more()}
-            </button>
-          {/if}
-        </section>
+        <div class="about">
+          <AboutGame blocks={about} />
+        </div>
       {/if}
 
       {#if needs && info?.features}
@@ -780,29 +765,9 @@
     font-size: 1.05rem;
   }
 
-  h3 {
-    margin: 1.1rem 0 0.6rem;
-    font-size: 0.95rem;
-    color: var(--text-strong);
-  }
-
   .about {
     max-width: 80ch;
-    line-height: 1.65;
-  }
-
-  .about p {
-    margin-bottom: 0.8rem;
-  }
-
-  .about .item {
-    margin: 0 0 0.35rem 1.2rem;
-    display: list-item;
-    list-style: disc;
-  }
-
-  .more {
-    margin-left: -0.8rem;
+    min-width: 0;
   }
 
   .card-box {

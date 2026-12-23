@@ -168,7 +168,7 @@ const compatibility = {
 };
 
 // What a store would say about the first game, for its page.
-const about = (kind, text) => ({ kind, text });
+const about = (kind, text) => ({ kind, text, media: null });
 const pictures = [1, 2, 3, 4, 5].map((n) => `/demo/artwork/scene-starfall-${n}.svg`);
 // The others only appear in Big Picture and with their picture.
 const brief = (id, genres, summary) => ({

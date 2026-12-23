@@ -6,6 +6,7 @@ fn block(kind: TextKind, text: &str) -> TextBlock {
     TextBlock {
         kind,
         text: text.into(),
+        media: None,
     }
 }
 
@@ -302,4 +303,32 @@ fn a_game_said_not_to_be_on_steam_has_an_answer_of_its_own() {
         cache_file(Path::new("/c"), &game, Locale::De)
     };
     assert_ne!(file(true), file(false));
+}
+
+#[test]
+fn pictures_and_clips_stay_where_they_stand() {
+    const AT: &str = "https://shared.akamai.steamstatic.com/extras";
+    let html = format!(
+        r#"<h2>One</h2><p><span><video class="bb_img" autoplay poster="{AT}/a.avif?t=1&amp;x=2" width=676 height=226 ><source src="{AT}/a.webm" type="video/webm; codecs=vp9"><source src="{AT}/a.mp4" type="video/mp4"></video></span></p>Two<img class="bb_img" src="{AT}/b.avif" width=600 height=105 /><img src="https://evil.example/c.png"><img src="{AT}/d.png">"#
+    );
+    let shown = |image: &str, video: Option<&str>, size| TextBlock {
+        kind: TextKind::Media,
+        text: String::new(),
+        media: Some(Media {
+            image: Some(format!("{AT}/{image}")),
+            video: video.map(|video| format!("{AT}/{video}")),
+            size,
+        }),
+    };
+    assert_eq!(
+        blocks(&html),
+        [
+            block(TextKind::Heading, "One"),
+            shown("a.avif?t=1&x=2", Some("a.webm"), Some((676, 226))),
+            block(TextKind::Paragraph, "Two"),
+            shown("b.avif", None, Some((600, 105))),
+            shown("d.png", None, None),
+        ]
+    );
+    assert_eq!(text_blocks(&html).len(), 2);
 }
