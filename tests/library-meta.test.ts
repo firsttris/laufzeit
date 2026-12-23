@@ -17,6 +17,7 @@ const library = (favorites: string[]): LibraryConfig => ({
   hidden: [],
   activity: {},
   tested: {},
+  steam_apps: {},
 });
 
 beforeEach(() => {

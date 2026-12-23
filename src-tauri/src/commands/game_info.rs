@@ -5,6 +5,7 @@
 //! this needs a key.
 //!
 //! The Steam app id comes from the game's UMU id where there is one.
+//! What the user said it is there comes before both (`commands::steam_match`).
 //! Otherwise the store is searched for the name, and only a game of exactly
 //! that name counts, or of that name but for its edition: no description is
 //! better than another game's.
@@ -28,8 +29,8 @@ use crate::error::AppError;
 use crate::locale::Locale;
 use crate::models::StoreKind;
 
-const SEARCH_URL: &str = "https://store.steampowered.com/api/storesearch/";
-const DETAILS_URL: &str = "https://store.steampowered.com/api/appdetails";
+pub(super) const SEARCH_URL: &str = "https://store.steampowered.com/api/storesearch/";
+pub(super) const DETAILS_URL: &str = "https://store.steampowered.com/api/appdetails";
 const GOG_URL: &str = "https://api.gog.com/v2/games/";
 const CACHE_MAX_AGE_SECS: u64 = 30 * 24 * 60 * 60;
 /// A game no store told about is looked for again after a few days.
@@ -106,6 +107,8 @@ struct Cached {
 struct Wanted {
     name: String,
     steam_app_id: Option<u32>,
+    /// False once the user said that Steam doesn't have it.
+    on_steam: bool,
     /// The store it's from and what it's called there.
     store: Option<(StoreKind, String)>,
 }
@@ -123,10 +126,11 @@ fn cache_file(dir: &Path, game: &Wanted, locale: Locale) -> PathBuf {
     let store = game.store.as_ref();
     let store = store.map(|(kind, app)| format!("{kind:?}:{app}"));
     let wanted = format!(
-        "{}|{:?}|{}",
+        "{}|{:?}|{}{}",
         plain_name(&game.name),
         game.steam_app_id,
-        store.unwrap_or_default()
+        store.unwrap_or_default(),
+        if game.on_steam { "" } else { "|not on Steam" }
     );
     let game = hex::encode(&Sha256::digest(wanted.as_bytes())[..12]);
     dir.join(format!("{game}-{}.json", steam_language(locale)))
@@ -145,7 +149,7 @@ fn write_cache(path: &Path, cached: &Cached) {
     }
 }
 
-fn steam_language(locale: Locale) -> &'static str {
+pub(super) fn steam_language(locale: Locale) -> &'static str {
     match locale {
         Locale::De => "german",
         Locale::En => "english",
@@ -187,7 +191,7 @@ fn without_edition(plain: &str) -> &str {
 
 /// What to search for: the store finds nothing for a name with signs or an
 /// edition it doesn't write the same way.
-fn search_term(name: &str) -> String {
+pub(super) fn search_term(name: &str) -> String {
     let words: Vec<&str> = name
         .split(|c: char| !c.is_alphanumeric() && c != '\'')
         .filter(|word| !word.is_empty())
@@ -261,7 +265,7 @@ fn only_once<T>(url: impl Fn(&T) -> &str) -> impl FnMut(&T) -> bool {
 
 /// Only pictures and videos from the stores' own servers: the window loads no others
 /// (`csp` in tauri.conf.json).
-fn store_url(value: &Value) -> Option<String> {
+pub(super) fn store_url(value: &Value) -> Option<String> {
     let url = reqwest::Url::parse(value.as_str()?).ok()?;
     let host = url.host_str()?;
     (url.scheme() == "https"
@@ -269,7 +273,7 @@ fn store_url(value: &Value) -> Option<String> {
         .then(|| url.to_string())
 }
 
-fn texts(value: &Value, field: Option<&str>) -> Vec<String> {
+pub(super) fn texts(value: &Value, field: Option<&str>) -> Vec<String> {
     value
         .as_array()
         .into_iter()
@@ -539,7 +543,7 @@ fn text_blocks(html: &str) -> Vec<TextBlock> {
     blocks
 }
 
-async fn get_json(url: &str, query: &[(&str, &str)]) -> Result<Value, reqwest::Error> {
+pub(super) async fn get_json(url: &str, query: &[(&str, &str)]) -> Result<Value, reqwest::Error> {
     let url = reqwest::Url::parse_with_params(url, query).expect("a fixed address");
     crate::http::client()
         .get(url)
@@ -557,6 +561,9 @@ async fn from_steam(
     game: &Wanted,
     locale: Locale,
 ) -> Result<Option<(GameInfo, bool)>, reqwest::Error> {
+    if !game.on_steam {
+        return Ok(None);
+    }
     let (app_id, sure) = match game.steam_app_id {
         Some(id) => (id, true),
         None => {
@@ -599,6 +606,7 @@ pub async fn get_game_info(
     app: AppHandle,
     name: String,
     steam_app_id: Option<u32>,
+    on_steam: bool,
     store: Option<StoreKind>,
     app_name: Option<String>,
     locale: String,
@@ -607,6 +615,7 @@ pub async fn get_game_info(
     let game = Wanted {
         name,
         steam_app_id,
+        on_steam,
         store: store.zip(app_name),
     };
     let dir = app

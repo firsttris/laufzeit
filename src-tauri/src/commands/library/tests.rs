@@ -115,8 +115,10 @@ fn forgetting_a_game_drops_it_everywhere() {
     library.set_favorite("a", true);
     library.set_hidden("a", true);
     library.record_added("a", 1);
+    library.steam_apps.insert("a".to_string(), Some(1));
     library.forget("a");
     assert_eq!(library.categories_of("a"), Vec::<String>::new());
+    assert!(library.steam_apps.is_empty());
     assert!(
         library.favorites.is_empty() && library.hidden.is_empty() && library.activity.is_empty()
     );

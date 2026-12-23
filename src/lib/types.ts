@@ -50,6 +50,7 @@ export type { RunnerKind } from "./bindings/RunnerKind";
 export type { RunnerRelease } from "./bindings/RunnerRelease";
 export type { RunnerSourceInfo } from "./bindings/RunnerSourceInfo";
 export type { SteamChange } from "./bindings/SteamChange";
+export type { SteamGame } from "./bindings/SteamGame";
 export type { SteamGridDbConfig } from "./bindings/SteamGridDbConfig";
 export type { SteamGridDbGameMatch } from "./bindings/SteamGridDbGameMatch";
 export type { SteamGridDbGrid } from "./bindings/SteamGridDbGrid";

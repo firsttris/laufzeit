@@ -61,6 +61,7 @@ use commands::runner_downloads::{
 };
 use commands::runners::{delete_runner, list_runners};
 use commands::steam::{export_to_steam, list_steam_games, remove_from_steam};
+use commands::steam_match::{search_steam_games, set_steam_game};
 use commands::steamgriddb::{
     get_game_cover, get_game_icon, get_steamgriddb_config, list_steamgriddb_artwork,
     list_steamgriddb_grids, list_steamgriddb_icons, remove_game_artwork, remove_game_cover,
@@ -506,6 +507,8 @@ pub fn run() {
             set_test_status,
             get_compatibility,
             get_game_info,
+            search_steam_games,
+            set_steam_game,
             get_trailer_sound
         ])
         .run(context)

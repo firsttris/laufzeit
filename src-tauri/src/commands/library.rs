@@ -39,6 +39,11 @@ pub struct LibraryConfig {
     /// test-status`). Untested games have no entry.
     #[serde(default, deserialize_with = "crate::models::known_entries")]
     pub tested: BTreeMap<String, TestResult>,
+    /// The Steam app the user said a game is, or `None` for one that isn't
+    /// on Steam, where the one found for it was another game (see
+    /// `commands::steam_match`).
+    #[serde(default)]
+    pub steam_apps: BTreeMap<String, Option<u32>>,
 }
 
 /// How a game ran when it was tested.
@@ -313,6 +318,7 @@ impl LibraryConfig {
         self.hidden.retain(|k| k != key);
         self.activity.remove(key);
         self.tested.remove(key);
+        self.steam_apps.remove(key);
         for category in &mut self.categories {
             category.games.retain(|k| k != key);
         }

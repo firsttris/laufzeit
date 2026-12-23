@@ -116,6 +116,7 @@ fn a_games_file_depends_on_what_is_asked_and_the_language() {
         let game = Wanted {
             name: name.into(),
             steam_app_id,
+            on_steam: true,
             store,
         };
         cache_file(dir, &game, locale)
@@ -271,4 +272,18 @@ fn a_picture_listed_twice_counts_once() {
     let answer = json!({ "_embedded": {
         "product": { "title": "Old Game" }, "screenshots": [shot, shot] } });
     assert_eq!(parse_gog(&answer).unwrap().screenshots.len(), 1);
+}
+
+#[test]
+fn a_game_said_not_to_be_on_steam_has_an_answer_of_its_own() {
+    let file = |on_steam| {
+        let game = Wanted {
+            name: "Dispatch".into(),
+            steam_app_id: None,
+            on_steam,
+            store: None,
+        };
+        cache_file(Path::new("/c"), &game, Locale::De)
+    };
+    assert_ne!(file(true), file(false));
 }

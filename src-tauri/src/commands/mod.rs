@@ -21,6 +21,7 @@ pub mod runner_downloads;
 pub mod runners;
 pub mod shell_link;
 pub mod steam;
+pub mod steam_match;
 pub mod steamgriddb;
 pub mod stores;
 pub mod trailer;
