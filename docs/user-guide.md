@@ -295,7 +295,7 @@ has everything filled in:
 | --- | --- |
 | **Install folder** | `~/Games/Epic`, `~/Games/GOG` or `~/Games/Amazon` on a store's first install, after that the folder you used last for that store. The game gets a folder of its own in it. |
 | **Prefix** | A new prefix for this game alone (recommended), under Laufzeit's data folder. Any of your prefixes works too. |
-| **Runner** | Your newest Proton runner. |
+| **Runner** | Always your newest Proton (see [Always the newest version](#always-the-newest-version)). |
 
 The download runs in the background; the card shows its progress and has a **Cancel** button.
 What was downloaded is kept, so installing again into the same folder, which the dialog proposes,
@@ -431,6 +431,23 @@ the ones in use or unused.
 
 Every download is checked against the checksum file published with the release before it's
 unpacked.
+
+### Always the newest version
+
+A game's runner is either one version or **Always the newest**: the newest one you have installed of
+the same kind, so a game on Proton-GE stays with Proton-GE. Once you download a newer version, these
+games use it from their next start. You choose it in the runner list of a game's page or its
+settings; games you install from a store start out with it.
+
+**All games to the newest version**, beside **Proton** on the Runners page, sets all your Proton
+games to it at once. It lists the versions they have now: untick one to leave its games on it. Games
+you chose a version for are never changed by it, and Wine games aren't either.
+
+Proton adapts a prefix when it starts there with a newer version, so games that share a prefix
+change together. While one of them is running, or has a version chosen for it, they stay on
+theirs. If a game has trouble with a new version, choose an older one for it.
+
+### Deleting runners
 
 **Delete**, in a runner's **⋮** menu, works once no game uses it. A runner that is a symlink to another folder only
 loses the link.

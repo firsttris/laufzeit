@@ -24,13 +24,16 @@ use crate::commands::games::{
     run_in_prefix, stop_game_gracefully, stop_game_in_other_instance, update_game, LaunchingGames,
     RunningGames,
 };
+use crate::commands::latest_runners::{follow_latest, use_latest_runners};
 use crate::commands::library::game_key;
 use crate::commands::logs::game_log_dir;
 use crate::commands::prefixes::{add_prefix, delete_prefix};
 use crate::commands::runner_downloads::{
     download_runner, list_runner_releases, list_runner_sources, recommended_release,
 };
-use crate::commands::runners::{delete_runner, scan_runners, wineserver_binary};
+use crate::commands::runners::{
+    delete_runner, family_of, newest_of, scan_runners, wineserver_binary,
+};
 use crate::commands::steam::{export_to_steam, forget_in_steam, remove_from_steam, SteamChange};
 use crate::commands::steamgriddb::{
     list_steamgriddb_artwork, list_steamgriddb_grids, list_steamgriddb_icons,
@@ -46,7 +49,7 @@ use crate::error::AppError;
 use crate::host_env::is_flatpak;
 use crate::locale::{self, LocaleState};
 use crate::lock::LockExt;
-use crate::models::{ArtworkKind, Game, GameInput, RunnerKind};
+use crate::models::{ArtworkKind, Game, GameInput, Runner, RunnerChoice};
 use crate::tray::WindowVisible;
 
 mod backup;
@@ -59,7 +62,7 @@ use backup::BackupCommand;
 use library::{CategoryCommand, LibraryCommand};
 pub(crate) use skill::install as install_skill;
 use skill::SkillCommand;
-use store::StoreCommand;
+use store::{runner_or_default, StoreCommand};
 
 /// The first arguments that make Laufzeit a command line program rather than
 /// open its window. Everything else, including `--launch`, `--run` and
@@ -206,7 +209,8 @@ struct AddGame {
     /// The prefix folder; one Laufzeit doesn't know yet is added (and created)
     #[arg(long)]
     prefix: PathBuf,
-    /// The runner's id, as `laufzeit runner list` shows it
+    /// The runner's id, as `laufzeit runner list` shows it, or `latest` for
+    /// always the newest installed Proton
     #[arg(long)]
     runner: String,
     #[command(flatten)]
@@ -223,6 +227,8 @@ struct EditGame {
     /// One Laufzeit doesn't know yet is added (and created)
     #[arg(long)]
     prefix: Option<PathBuf>,
+    /// A runner's id, or `latest` for always the newest installed one of the
+    /// kind the game has
     #[arg(long)]
     runner: Option<String>,
     /// Remove all of the game's environment variables first
@@ -371,6 +377,13 @@ enum RunnerCommand {
     Releases { source: String },
     /// Download a release of a source, the latest if no tag is given
     Download { source: String, tag: Option<String> },
+    /// Set every Proton game to always use the newest installed Proton of its
+    /// kind, except games with a runner chosen for them
+    UseLatest {
+        /// Games on this runner stay on it, now and later; can be repeated
+        #[arg(long, value_name = "RUNNER")]
+        keep: Vec<String>,
+    },
     /// Delete a runner no game uses
     Remove { runner: String },
 }
@@ -726,6 +739,7 @@ fn game_input(game: &Game) -> GameInput {
         exe_path: game.exe_path.clone(),
         prefix_path: game.prefix_path.clone(),
         runner_id: game.runner_id.clone(),
+        runner_choice: game.runner_choice,
         env_vars: game.env_vars.clone(),
         launch_args: game.launch_args.clone(),
         notes: game.notes.clone(),
@@ -750,26 +764,19 @@ fn absolute(path: &Path) -> Result<PathBuf, AppError> {
         .map_err(|e| AppError::from(format!("Invalid path {}: {e}", path.display())))
 }
 
-/// Checks that `runner_id` is an installed runner, naming the ones there are
-/// otherwise.
-fn check_runner(app: &AppHandle, runner_id: &str) -> Result<RunnerKind, AppError> {
-    let runners = scan_runners(&config(app).runners_dir)?;
-    runners
-        .iter()
-        .find(|r| r.id == runner_id)
-        .map(|r| r.kind)
-        .ok_or_else(|| {
-            let installed: Vec<&str> = runners.iter().map(|r| r.id.as_str()).collect();
-            format!(
-                "Runner '{runner_id}' not found. Installed: {}",
-                if installed.is_empty() {
-                    "none (see `laufzeit runner download`)".to_string()
-                } else {
-                    installed.join(", ")
-                }
-            )
-            .into()
-        })
+/// The runner `--runner` gives a game that has `current`: `latest` keeps its
+/// kind and takes the newest one of it.
+fn edited_runner(
+    runners: &[Runner],
+    current: &str,
+    wanted: String,
+) -> Result<(String, RunnerChoice), AppError> {
+    if wanted == store::LATEST {
+        if let Some(newest) = newest_of(runners, &family_of(current)) {
+            return Ok((newest.id.clone(), RunnerChoice::Latest));
+        }
+    }
+    runner_or_default(runners, Some(wanted))
 }
 
 /// The prefix at `path`, added to Laufzeit first if it doesn't know it yet.
@@ -818,7 +825,15 @@ fn describe_game(game: &Game) -> String {
         format!("Id:          {}", game.id),
         format!("Exe:         {}", game.exe_path.display()),
         format!("Prefix:      {}", game.prefix_path.display()),
-        format!("Runner:      {}", game.runner_id),
+        format!(
+            "Runner:      {}{}",
+            game.runner_id,
+            if game.runner_choice == RunnerChoice::Latest {
+                " (always the newest)"
+            } else {
+                ""
+            }
+        ),
     ];
     if !game.launch_args.is_empty() {
         lines.push(format!("Arguments:   {}", game.launch_args));
@@ -906,13 +921,15 @@ async fn game_command(app: &AppHandle, out: Out, command: GameCommand) -> Result
         }
         GameCommand::Add(args) => {
             let exe = check_exe(&args.exe)?;
-            check_runner(app, &args.runner)?;
+            let (runner_id, runner_choice) =
+                runner_or_default(&scan_runners(&config(app).runners_dir)?, Some(args.runner))?;
             let prefix = ensure_prefix(app, out, &args.prefix)?;
             let mut input = GameInput {
                 name: args.name.unwrap_or_else(|| name_from_exe(&exe)),
                 exe_path: exe,
                 prefix_path: prefix,
-                runner_id: args.runner,
+                runner_id,
+                runner_choice,
                 env_vars: Default::default(),
                 launch_args: String::new(),
                 notes: String::new(),
@@ -936,8 +953,9 @@ async fn game_command(app: &AppHandle, out: Out, command: GameCommand) -> Result
                 input.exe_path = check_exe(exe)?;
             }
             if let Some(runner) = args.runner {
-                check_runner(app, &runner)?;
-                input.runner_id = runner;
+                let runners = scan_runners(&config(app).runners_dir)?;
+                (input.runner_id, input.runner_choice) =
+                    edited_runner(&runners, &game.runner_id, runner)?;
             }
             if let Some(prefix) = &args.prefix {
                 input.prefix_path = ensure_prefix(app, out, prefix)?;
@@ -1532,7 +1550,12 @@ async fn runner_command(app: &AppHandle, out: Out, command: RunnerCommand) -> Re
                 eprintln!();
             }
             result?;
+            follow_latest(app, None);
             out.print(&release.tag, || format!("Installed {}", release.tag))
+        }
+        RunnerCommand::UseLatest { keep } => {
+            let count = use_latest_runners(app.clone(), keep)?;
+            out.print(&count, || format!("Set {count} games to the newest Proton"))
         }
         RunnerCommand::Remove { runner } => {
             delete_runner(app.state(), runner.clone()).await?;

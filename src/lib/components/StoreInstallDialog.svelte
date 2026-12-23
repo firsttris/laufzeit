@@ -13,6 +13,7 @@
   import { loadAll } from "#lib/load.ts";
   import { getLocale } from "#lib/i18n/index.svelte.ts";
   import { refreshPrefixes } from "#lib/stores/prefixes.ts";
+  import { latestValue, runnerFields } from "#lib/runnerChoice.ts";
   import { newestFirst, runners, refreshRunners } from "#lib/stores/runners.ts";
   import { formatBytes, freeDiskSpace, getStoreInstallDefaults, installStoreGame, storeName } from "#lib/stores/gameStores.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
@@ -32,7 +33,7 @@
   let defaults = $state<StoreInstallDefaults | null>(null);
   let installDir = $state("");
   let prefixPath = $state(NEW_PREFIX);
-  let runnerId = $state("");
+  let runner = $state("");
   let loading = $state(true);
   let error = $state<unknown>(null);
 
@@ -48,11 +49,11 @@
     loads.catch((e) => (error = e)).finally(() => (loading = false));
   });
 
-  // The newest Proton runner as the default.
+  // The newest Proton as the default, also later.
   $effect(() => {
-    if (!runnerId && $runners.length > 0) {
+    if (!runner && $runners.length > 0) {
       const newest = newestFirst($runners);
-      runnerId = (newest.find((r) => r.kind === "proton") ?? newest[0]!).id;
+      runner = latestValue((newest.find((r) => r.kind === "proton") ?? newest[0]!).id);
     }
   });
 
@@ -72,7 +73,7 @@
     return () => (current = false);
   });
 
-  let canInstall = $derived(!loading && installDir.trim() !== "" && runnerId !== "");
+  let canInstall = $derived(!loading && installDir.trim() !== "" && runner !== "");
 
   async function browse() {
     const selected = await open({ directory: true, defaultPath: installDir || undefined });
@@ -86,7 +87,7 @@
     installStoreGame(game.store, game.app_name, {
       install_dir: installDir.trim(),
       prefix_path: prefixPath === NEW_PREFIX ? null : prefixPath,
-      runner_id: runnerId,
+      ...runnerFields(runner),
     });
     onClose();
   }
@@ -130,7 +131,7 @@
     </label>
     <label>
       {m.gameForm_runnerLabel()}
-      <RunnerSelect bind:value={runnerId} disabled={loading} />
+      <RunnerSelect withLatest bind:value={runner} disabled={loading} />
       {#if !loading && $runners.length === 0}
         <span class="hint">{m.storeInstall_noRunners()}</span>
       {/if}

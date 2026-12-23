@@ -49,6 +49,7 @@ export type { Requirement } from "./bindings/Requirement";
 export type { ReviewGrade } from "./bindings/ReviewGrade";
 export type { Reviews } from "./bindings/Reviews";
 export type { Runner } from "./bindings/Runner";
+export type { RunnerChoice } from "./bindings/RunnerChoice";
 export type { RunnerDownloadDonePayload } from "./bindings/RunnerDownloadDonePayload";
 export type { RunnerDownloadProgressPayload } from "./bindings/RunnerDownloadProgressPayload";
 export type { RunnerKind } from "./bindings/RunnerKind";

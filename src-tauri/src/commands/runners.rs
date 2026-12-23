@@ -1,4 +1,5 @@
 use crate::error::AppError;
+use std::cmp::Ordering;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -6,6 +7,7 @@ use tauri::{AppHandle, State};
 use tokio::process::Command;
 
 use crate::commands::games::{launch_marker, GAME_ID_VAR};
+use crate::commands::latest_runners::follow_latest;
 use crate::commands::umu::ensure_umu;
 use crate::config::ConfigState;
 use crate::host_env::host_command;
@@ -23,6 +25,68 @@ fn detect_runner_kind(runner_dir: &Path) -> Option<RunnerKind> {
         return Some(RunnerKind::Wine);
     }
     None
+}
+
+/// Runner names compared with their numbers as numbers, as the window's
+/// install dialog does: GE-Proton10-4 is newer than GE-Proton9-27.
+pub(crate) fn natural_cmp(a: &str, b: &str) -> Ordering {
+    let (mut a, mut b) = (a.chars().peekable(), b.chars().peekable());
+    loop {
+        match (a.peek().copied(), b.peek().copied()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(x), Some(y)) if x.is_ascii_digit() && y.is_ascii_digit() => {
+                let number = |chars: &mut std::iter::Peekable<std::str::Chars>| {
+                    let mut digits = String::new();
+                    while let Some(c) = chars.peek().copied().filter(char::is_ascii_digit) {
+                        digits.push(c);
+                        chars.next();
+                    }
+                    digits.trim_start_matches('0').to_string()
+                };
+                let (x, y) = (number(&mut a), number(&mut b));
+                let order = x.len().cmp(&y.len()).then_with(|| x.cmp(&y));
+                if order != Ordering::Equal {
+                    return order;
+                }
+            }
+            (Some(x), Some(y)) => {
+                let order = x.to_ascii_lowercase().cmp(&y.to_ascii_lowercase());
+                if order != Ordering::Equal {
+                    return order;
+                }
+                a.next();
+                b.next();
+            }
+        }
+    }
+}
+
+/// What a runner's versions have in common: its name without the numbers.
+/// `GE-Proton10-4` is a `GE-Proton`, `proton-cachyos-10.0-20260102-slr-x86_64`
+/// a `proton-cachyos-slr-x86_64`. The part for the processor stays whole, as
+/// a build for another one may not run here.
+pub(crate) fn family_of(name: &str) -> String {
+    name.split('-')
+        .map(|part| {
+            if part.starts_with("x86") || part.starts_with("amd64") || part.starts_with("wow64") {
+                part
+            } else {
+                part.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.')
+            }
+        })
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
+/// The newest of `family` among `runners`.
+pub(crate) fn newest_of<'a>(runners: &'a [Runner], family: &str) -> Option<&'a Runner> {
+    runners
+        .iter()
+        .filter(|r| r.family == family)
+        .max_by(|a, b| natural_cmp(&a.name, &b.name))
 }
 
 /// Scans `runners_dir` for valid runner folders. Shared by `list_runners` and
@@ -50,6 +114,8 @@ pub fn scan_runners(runners_dir: &Path) -> Result<Vec<Runner>, String> {
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
         runners.push(Runner {
+            family: family_of(&id),
+            latest: false,
             id: id.clone(),
             name: id,
             path,
@@ -58,6 +124,13 @@ pub fn scan_runners(runners_dir: &Path) -> Result<Vec<Runner>, String> {
     }
 
     runners.sort_by(|a, b| a.name.cmp(&b.name));
+    let latest: Vec<bool> = runners
+        .iter()
+        .map(|r| newest_of(&runners, &r.family).is_some_and(|newest| newest.id == r.id))
+        .collect();
+    for (runner, latest) in runners.iter_mut().zip(latest) {
+        runner.latest = latest;
+    }
     Ok(runners)
 }
 
@@ -200,7 +273,8 @@ pub async fn umu_command(
 }
 
 #[tauri::command(async)]
-pub fn list_runners(state: State<ConfigState>) -> Result<Vec<Runner>, AppError> {
+pub fn list_runners(app: AppHandle, state: State<ConfigState>) -> Result<Vec<Runner>, AppError> {
+    follow_latest(&app, None);
     let runners_dir = {
         let config = state.locked();
         config.runners_dir.clone()

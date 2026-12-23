@@ -26,8 +26,8 @@ export function isOn({ overrides }: Game, toggle: QuickToggle, all: GlobalSettin
 
 /** The game as it is, to save it with a change. */
 export function inputOf(game: Game): GameInput {
-  const { name, exe_path, prefix_path, runner_id, env_vars, launch_args, notes, umu_id, umu_store, overrides } = game;
-  return { name, exe_path, prefix_path, runner_id, env_vars, launch_args, notes, umu_id, umu_store, overrides };
+  const { name, exe_path, prefix_path, runner_id, runner_choice, env_vars, launch_args, notes, umu_id, umu_store, overrides } = game;
+  return { name, exe_path, prefix_path, runner_id, runner_choice, env_vars, launch_args, notes, umu_id, umu_store, overrides };
 }
 
 export function withToggle(game: Game, toggle: QuickToggle, on: boolean, all: GlobalSettings): GameInput {

@@ -1,5 +1,6 @@
 use super::*;
 use clap::Parser;
+use std::cmp::Ordering;
 use std::path::PathBuf;
 
 fn runner(name: &str, kind: RunnerKind) -> Runner {
@@ -8,6 +9,8 @@ fn runner(name: &str, kind: RunnerKind) -> Runner {
         name: name.to_string(),
         path: PathBuf::from(format!("/runners/{name}")),
         kind,
+        family: crate::commands::runners::family_of(name),
+        latest: false,
     }
 }
 
@@ -40,6 +43,23 @@ fn store_games_get_the_newest_proton() {
     ];
     assert_eq!(default_runner(&only_wine).unwrap().id, "wine-11.0");
     assert!(default_runner(&[]).is_none());
+}
+
+#[test]
+fn a_runner_given_by_name_is_kept_and_the_default_follows() {
+    let runners = [
+        runner("GE-Proton9-27", RunnerKind::Proton),
+        runner("GE-Proton10-4", RunnerKind::Proton),
+    ];
+    let pick = |wanted: Option<&str>| runner_or_default(&runners, wanted.map(str::to_string));
+    let newest = ("GE-Proton10-4".to_string(), RunnerChoice::Latest);
+    assert_eq!(pick(None).unwrap(), newest);
+    assert_eq!(pick(Some(LATEST)).unwrap(), newest);
+    assert_eq!(
+        pick(Some("GE-Proton9-27")).unwrap(),
+        ("GE-Proton9-27".to_string(), RunnerChoice::Fixed)
+    );
+    assert!(pick(Some("GE-Proton8-1")).is_err());
 }
 
 fn entry(key: &str, name: &str, source: &str, game_id: Option<&str>) -> LibraryEntry {

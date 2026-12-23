@@ -66,7 +66,8 @@ struct InstallResult {
 }
 
 pub(super) async fn install(app: &AppHandle, out: Out, args: InstallGame) -> Result<(), AppError> {
-    let runner_id = runner_or_default(&scan_runners(&config(app).runners_dir)?, args.runner)?;
+    let (runner_id, runner_choice) =
+        runner_or_default(&scan_runners(&config(app).runners_dir)?, args.runner)?;
     let installer = check_exe(&args.installer)?;
     let prefix = under_config_lock(app, || ensure_prefix(app, out, &args.prefix))?;
 
@@ -149,6 +150,7 @@ pub(super) async fn install(app: &AppHandle, out: Out, args: InstallGame) -> Res
         exe_path: exe,
         prefix_path: prefix,
         runner_id,
+        runner_choice,
         env_vars: Default::default(),
         launch_args: String::new(),
         notes: String::new(),

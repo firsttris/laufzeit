@@ -5,6 +5,7 @@
   import * as m from "#lib/paraglide/messages.js";
   import RunnerSelect from "#lib/components/RunnerSelect.svelte";
   import { inputOf, isOn, withToggle, type GlobalSettings, type QuickToggle } from "#lib/quickSettings.ts";
+  import { runnerFields, runnerValue } from "#lib/runnerChoice.ts";
   import { attempt } from "#lib/stores/actionError.ts";
   import { games, updateGame } from "#lib/stores/games.ts";
   import { graphicsConfig, refreshGraphicsConfig } from "#lib/stores/graphics.ts";
@@ -55,7 +56,7 @@
   <h2>{m.quick_title()}</h2>
   <label class="runner">
     <span>{m.details_runner()}</span>
-    <RunnerSelect bind:value={() => shown.game.runner_id, (runner_id) => save((now) => ({ ...inputOf(now), runner_id }))} />
+    <RunnerSelect withLatest bind:value={() => runnerValue(shown.game), (value) => save((now) => ({ ...inputOf(now), ...runnerFields(value, now) }))} />
   </label>
   {#if all}
     {#each TOGGLES as { id, label } (id)}

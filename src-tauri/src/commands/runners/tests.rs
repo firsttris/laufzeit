@@ -33,3 +33,38 @@ fn a_32_bit_prefix_gets_the_32_bit_wine() {
     fs::create_dir_all(runner.join("lib/wine/i386-unix")).unwrap();
     assert!(wine_binary(&runner, true).unwrap().ends_with("wine"));
 }
+
+#[test]
+fn a_family_is_the_name_without_its_version() {
+    for (name, family) in [
+        ("GE-Proton10-4", "GE-Proton"),
+        ("proton-cachyos-10.0-20260102-slr", "proton-cachyos-slr"),
+        (
+            "proton-cachyos-10.0-20260102-slr-x86_64",
+            "proton-cachyos-slr-x86_64",
+        ),
+        (
+            "proton-cachyos-10.0-20260102-slr-x86_64_v3",
+            "proton-cachyos-slr-x86_64_v3",
+        ),
+        ("wine-11.18-staging-amd64-wow64", "wine-staging-amd64-wow64"),
+    ] {
+        assert_eq!(family_of(name), family);
+    }
+}
+
+#[test]
+fn the_newest_of_each_family_is_marked() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["GE-Proton9-27", "GE-Proton10-4", "proton-cachyos-9.0"] {
+        std::fs::create_dir(dir.path().join(name)).unwrap();
+        std::fs::write(dir.path().join(name).join("proton"), "").unwrap();
+    }
+    let latest: Vec<String> = scan_runners(dir.path())
+        .unwrap()
+        .into_iter()
+        .filter(|r| r.latest)
+        .map(|r| r.id)
+        .collect();
+    assert_eq!(latest, ["GE-Proton10-4", "proton-cachyos-9.0"]);
+}

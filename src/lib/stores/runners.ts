@@ -28,6 +28,11 @@ export async function deleteRunner(runnerId: string): Promise<void> {
   await refreshRunners();
 }
 
+/** Sets the Proton games to the newest version, except those on a runner in `keep`. */
+export async function useLatestRunners(keep: string[]): Promise<void> {
+  await invoke("use_latest_runners", { keep });
+}
+
 /** Newest first by name, its numbers compared as numbers (GE-Proton10-4 is newer than GE-Proton9-27). */
 export function newestFirst(list: Runner[]): Runner[] {
   return [...list].sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));

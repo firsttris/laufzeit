@@ -22,6 +22,7 @@ use crate::commands::graphics::{
 };
 use crate::commands::graphics_layers::{ensure_directx_layer_cache, ensure_wine_mono_msi};
 use crate::commands::icons::{exe_icon_path, extract_icon_png, save_exe_icon};
+use crate::commands::latest_runners::follow_latest;
 use crate::commands::library::{game_key, now_secs, record_play_session};
 use crate::commands::logs::{game_log_dir, new_log_file, prefix_log_dir};
 use crate::commands::mangohud::{ensure_mangohud_conf, mangohud_conf_path};
@@ -1097,6 +1098,7 @@ pub fn add_game(app: AppHandle, game: GameInput) -> Result<Game, AppError> {
         exe_path: game.exe_path,
         prefix_path: game.prefix_path,
         runner_id: game.runner_id,
+        runner_choice: game.runner_choice,
         env_vars: game.env_vars,
         launch_args: game.launch_args,
         notes: game.notes,
@@ -1159,6 +1161,7 @@ pub fn update_game(
         existing.exe_path = game.exe_path;
         existing.prefix_path = game.prefix_path;
         existing.runner_id = game.runner_id;
+        existing.runner_choice = game.runner_choice;
         existing.env_vars = game.env_vars;
         existing.launch_args = game.launch_args;
         existing.notes = game.notes;
@@ -1956,6 +1959,7 @@ async fn run_game(
     log_path: &Path,
 ) -> Result<(), AppError> {
     let game_id = Uuid::parse_str(id).map_err(|e| format!("Invalid game id: {e}"))?;
+    tokio::task::block_in_place(|| follow_latest(app, Some(game_id)));
 
     let (game, runners_dir, settings) = {
         let config = state.locked();

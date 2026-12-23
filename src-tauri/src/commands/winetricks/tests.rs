@@ -90,12 +90,16 @@ fn uses_umu_winetricks_only_for_proton_with_bundled_script() {
         name: "GE-Proton".to_string(),
         path: proton_dir.to_path_buf(),
         kind: RunnerKind::Proton,
+        family: String::new(),
+        latest: false,
     };
     let wine_runner = Runner {
         id: "wine".to_string(),
         name: "Wine".to_string(),
         path: proton_dir.to_path_buf(),
         kind: RunnerKind::Wine,
+        family: String::new(),
+        latest: false,
     };
 
     assert!(uses_umu_winetricks(&proton_runner));
@@ -137,6 +141,8 @@ fn a_32_bit_prefix_gets_the_32_bit_wine() {
         name: "wine".into(),
         path: dir.join("runner"),
         kind: RunnerKind::Wine,
+        family: String::new(),
+        latest: false,
     };
     fs::create_dir_all(runner.path.join("bin")).unwrap();
     for name in ["wine", "wine64", "wineserver"] {
