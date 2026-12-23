@@ -70,7 +70,7 @@
   }
 
   h4 {
-    margin-top: 0.5em;
+    margin: 0.5em 0 0;
     font-size: 0.95em;
     font-weight: 600;
     color: var(--text-strong);
