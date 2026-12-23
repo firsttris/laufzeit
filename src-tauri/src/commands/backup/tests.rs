@@ -495,3 +495,18 @@ fn a_cut_off_restore_doesnt_cost_the_artwork_when_new_covers_came_since() {
     assert!(artwork.join("new.png").exists());
     assert!(!at.data_dir.join("artwork.t.old").exists() && !staging.exists());
 }
+
+#[test]
+fn a_restore_keeps_the_key_of_a_source_the_backup_has_none_for() {
+    let mut restored = config();
+    let mut current = config();
+    restored.game_sources = GameSourcesConfig {
+        rawg_api_key: Some("theirs".into()),
+        ..GameSourcesConfig::default()
+    };
+    current.game_sources.rawg_api_key = Some("mine".into());
+    let merged = merge_local(restored, &current).game_sources;
+    assert_eq!(merged.rawg_api_key.as_deref(), Some("theirs"));
+    assert_eq!(merged.igdb_client_id.as_deref(), Some("id"));
+    assert_eq!(merged.igdb_client_secret.as_deref(), Some("igdb-secret"));
+}

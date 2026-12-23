@@ -532,9 +532,14 @@ fn merge_local(mut restored: AppConfig, current: &AppConfig) -> AppConfig {
     if restored.steamgriddb.api_key.is_none() {
         restored.steamgriddb.api_key = current.steamgriddb.api_key.clone();
     }
-    // Whole, as an id is worth nothing with another one's secret.
-    if restored.game_sources == GameSourcesConfig::default() {
-        restored.game_sources = current.game_sources.clone();
+    let (sources, here) = (&mut restored.game_sources, &current.game_sources);
+    // Both or none, as an id is worth nothing with another one's secret.
+    if sources.igdb_client_id.is_none() && sources.igdb_client_secret.is_none() {
+        sources.igdb_client_id = here.igdb_client_id.clone();
+        sources.igdb_client_secret = here.igdb_client_secret.clone();
+    }
+    if sources.rawg_api_key.is_none() {
+        sources.rawg_api_key = here.rawg_api_key.clone();
     }
     if restored.github.token.is_none() {
         restored.github.token = current.github.token.clone();
