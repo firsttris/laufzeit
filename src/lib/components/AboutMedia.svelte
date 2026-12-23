@@ -8,6 +8,7 @@
   let { media }: { media: Media } = $props();
 
   let near = $state(false);
+  let clipFailed = $state(false);
   let failed = $state(false);
   // Who wants no motion starts a clip on their own.
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -31,7 +32,7 @@
 
 {#if !failed}
   {@const [width, height] = media.size ?? [undefined, undefined]}
-  {#if media.video}
+  {#if media.video && !clipFailed}
     <video
       {@attach whenNear}
       {width}
@@ -47,7 +48,7 @@
       disablepictureinpicture
       aria-hidden={still ? undefined : "true"}
       tabindex={still ? undefined : -1}
-      onerror={() => (failed = true)}
+      onerror={() => (clipFailed = true)}
     ></video>
   {:else if media.image}
     <img {@attach whenNear} {width} {height} src={near ? media.image : undefined} alt="" onerror={() => (failed = true)}>
