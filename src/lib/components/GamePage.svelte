@@ -700,7 +700,8 @@
 
     .story:has(.gallery):has(.about) > .beside {
       position: sticky;
-      top: min(1.4rem, 100vh - var(--height) - 1.4rem);
+      /* It counts from below main's padding: 1.9rem, and 1.4rem to the window's end. */
+      top: min(1.4rem, 100vh - var(--height) - 3.3rem);
       display: flex;
       flex-direction: column;
       gap: 1.4rem;
