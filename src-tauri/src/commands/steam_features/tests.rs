@@ -72,3 +72,26 @@ fn requirements_are_read_by_name() {
         .minimum
         .is_empty());
 }
+
+/// As Civilization V, Terraria and BioShock write them.
+#[test]
+fn odd_requirements_are_still_read_by_name() {
+    let game = parse_features(&json!({ "pc_requirements": {
+        "minimum": "<strong>Minimum:</strong><br><ul><li><strong>Grafik:</strong>256 MB ATI HD2600 XT</li>\
+            <li>See https://example.com/faq</li><li>A 16:9 screen</li></ul>",
+        "recommended": "<h2 class=\"bb_tag\" ><strong>RECOMMENDED</strong></h2><ul><li><strong>OS: Windows 7</strong> <br></li></ul>",
+    }}));
+    let no_name = |value: &str| Requirement {
+        name: None,
+        value: value.into(),
+    };
+    assert_eq!(
+        game.minimum,
+        [
+            named("Grafik", "256 MB ATI HD2600 XT"),
+            no_name("See https://example.com/faq"),
+            no_name("A 16:9 screen")
+        ]
+    );
+    assert_eq!(game.recommended, [named("OS", "Windows 7")]);
+}

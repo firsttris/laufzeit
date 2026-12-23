@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::commands::game_info::text_blocks;
+use crate::commands::game_info::{text_blocks, TextKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -72,15 +72,28 @@ fn text(value: &Value) -> Option<String> {
     (!lines.is_empty()).then(|| lines.join(" · "))
 }
 
+/// "Graphics: GTX 970", or without the space; not an address or "16:9".
+fn split_name(line: &str) -> Option<(&str, &str)> {
+    line.split_once(": ").or_else(|| {
+        line.split_once(':').filter(|(name, value)| {
+            !value.is_empty()
+                && !value.starts_with('/')
+                && !name.ends_with(|c: char| c.is_numeric())
+        })
+    })
+}
+
 /// The list Steam writes as HTML, without its title ("Minimum:"). What the
 /// publisher typed in freely is a line without a name.
 fn parse_requirements(value: &Value) -> Vec<Requirement> {
     text_blocks(value.as_str().unwrap_or_default())
         .into_iter()
-        .map(|block| block.text)
         .enumerate()
-        .filter(|(i, line)| !(*i == 0 && line.ends_with(':')))
-        .map(|(_, line)| match line.split_once(": ") {
+        .filter(|(i, block)| {
+            *i > 0 || !(block.kind == TextKind::Heading || block.text.ends_with(':'))
+        })
+        .map(|(_, block)| block.text)
+        .map(|line| match split_name(&line) {
             // The star's footnote is about Steam itself on old Windows.
             Some((name, value)) if name.chars().count() <= 30 => Requirement {
                 name: Some(name.trim_end_matches([' ', '*']).to_string()),
