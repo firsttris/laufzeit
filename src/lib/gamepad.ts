@@ -126,13 +126,20 @@ function move(direction: Direction) {
   moveFocus(active, targets, direction);
 }
 
+function press(active: HTMLElement | null) {
+  // A click from here does nothing to the browser's own controls.
+  if (!(active instanceof HTMLVideoElement && active.controls)) active?.click();
+  else if (active.paused) active.play().catch(() => {});
+  else active.pause();
+}
+
 function perform(action: PadAction, onPage: (step: 1 | -1) => void) {
   // Shows the focus even where the mouse put it (see app.css).
   document.documentElement.dataset.gamepad = "";
   if (stepped && (document.activeElement !== stepped.select || (action !== "left" && action !== "right"))) settle();
   switch (action) {
     case "press":
-      (document.activeElement as HTMLElement | null)?.click();
+      press(document.activeElement as HTMLElement | null);
       return;
     case "back":
       // As the Escape key: every dialog, menu and page knows that one.
