@@ -65,6 +65,7 @@
   import StoreGameRow from "./StoreGameRow.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import NotesDialog from "./NotesDialog.svelte";
+  import LazyEntry from "./LazyEntry.svelte";
   import LibraryChips from "./LibraryChips.svelte";
   import GamePage from "./GamePage.svelte";
   import type { Game, StoreGame, StoreKind } from "#lib/types.ts";
@@ -408,19 +409,12 @@
 {/snippet}
 
 {#snippet entryList(list: Entry[])}
-  {#if viewMode === "grid"}
-    <div class="grid" style:--card-min="{cardSize}px">
-      {#each list as entry (entry.key)}
-        {@render entryView(entry, false)}
-      {/each}
-    </div>
-  {:else}
-    <div class="list">
-      {#each list as entry (entry.key)}
-        {@render entryView(entry, true)}
-      {/each}
-    </div>
-  {/if}
+  {@const grid = viewMode === "grid"}
+  <div class={grid ? "grid" : "list"} style:--card-min="{cardSize}px">
+    {#each list as entry, index (entry.key)}
+      <LazyEntry row={!grid} near={index < 24}> {@render entryView(entry, !grid)} </LazyEntry>
+    {/each}
+  </div>
 {/snippet}
 
 {#snippet section(id: string, title: string, list: Entry[])}
@@ -663,6 +657,27 @@
 
   .toolbar select {
     width: auto;
+  }
+
+  /* One line in a small window too: the cards' size stays as it was set. */
+  @media (max-width: 1100px) {
+    .toolbar {
+      flex-wrap: nowrap;
+    }
+
+    .toolbar select {
+      flex: 0 1 9rem;
+      min-width: 6rem;
+      white-space: nowrap;
+    }
+
+    .toolbar .search {
+      min-width: 7rem;
+    }
+
+    .size {
+      display: none;
+    }
   }
 
   .grid {

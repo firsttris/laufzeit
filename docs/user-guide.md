@@ -279,7 +279,7 @@ distribution has installed; Nile brings its own.
 
 ### Connecting your account
 
-Open **Stores** in the sidebar. There are two ways to sign in:
+Open **Settings › Stores** in the sidebar. There are two ways to sign in:
 
 - **Connect** opens the store's login page in a window of Laufzeit's own. Sign in there; the window
   takes the code by itself, closes, and the store is connected. Nothing to copy. The window keeps no
@@ -517,7 +517,7 @@ in the **GitHub** section on the Runners page. It raises the limit to 5000 reque
 
 ## Game settings
 
-The four pages under **Default for all games** (Performance, Graphics, Overlay, Proton) set how every
+The four pages under **Settings › Default for all games** (Performance, Graphics, Overlay, Proton) set how every
 game launches. Each game can override any of them in the matching tab of its game dialog:
 
 - Changing a value in the game dialog makes it an override for that game, highlighted in the dialog.
@@ -689,7 +689,7 @@ the latest with **Show log** after an error. All logs are plain text files; see
 
 ## Backup and restore
 
-**Backup** in the sidebar keeps your library safe: the games, the prefix list, every setting, your
+**Settings › Backup** in the sidebar keeps your library safe: the games, the prefix list, every setting, your
 categories, favorites and play times, and the covers and icons, in one `.tar.gz` file. The prefixes
 and the games' own files stay where they are and aren't in it (save games live in the prefixes, so
 back those up [per game](#save-games)), nor are your store logins.

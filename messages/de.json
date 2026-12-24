@@ -1041,5 +1041,6 @@
   "cloudSaves_conflict": "Die Spielstände hier und in der Cloud unterscheiden sich. Welche sollen bleiben?",
   "cloudSaves_keepLocal": "Die von hier",
   "cloudSaves_keepCloud": "Die von {store}",
-  "cloudSaves_failed": "Die Spielstände wurden nicht abgeglichen: {error}"
+  "cloudSaves_failed": "Die Spielstände wurden nicht abgeglichen: {error}",
+  "nav_settings": "Einstellungen"
 }

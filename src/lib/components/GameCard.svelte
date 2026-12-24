@@ -116,7 +116,7 @@
           {#if game.store}
             <span class="pill">{storeName(game.store.store)}</span>
           {/if}
-          <span class="pill" title={game.runner_id}>{game.runner_id}</span>
+          <span class="pill runner" title={game.runner_id}>{game.runner_id}</span>
         </div>
 
         <button
@@ -373,6 +373,15 @@
     font-size: 0.76rem;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* Only on the card that's pointed at; the list and the game's page always say it. */
+  .pill.runner {
+    display: none;
+  }
+
+  .card:is(:hover, :focus-within) .pill.runner {
+    display: block;
   }
 
   .pill.update {

@@ -1041,5 +1041,6 @@
   "cloudSaves_conflict": "The saves here and in the cloud differ. Which ones should stay?",
   "cloudSaves_keepLocal": "This computer’s",
   "cloudSaves_keepCloud": "The ones from {store}",
-  "cloudSaves_failed": "The saves weren’t synced: {error}"
+  "cloudSaves_failed": "The saves weren’t synced: {error}",
+  "nav_settings": "Settings"
 }

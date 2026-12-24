@@ -152,7 +152,7 @@ VKD3D-Proton.
 
 ## Backing up and resetting
 
-- **To back up your library**, use **Backup** in the sidebar or `laufzeit backup create` (see
+- **To back up your library**, use **Settings › Backup** in the sidebar or `laufzeit backup create` (see
   [Backup and restore](user-guide.md#backup-and-restore)): one file with `config.json`, the artwork
   and the exe icons. Copying `~/.config/com.tristan.laufzeit/config.json` and
   `~/.local/share/com.tristan.laufzeit/artwork/` by hand works too. Save games are
