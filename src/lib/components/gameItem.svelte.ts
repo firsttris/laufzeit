@@ -1,5 +1,6 @@
 import { revealItemsInDir } from "@tauri-apps/plugin-opener";
 import { createDesktopShortcut, createMenuShortcut } from "#lib/stores/games.ts";
+import { storeGameKey } from "#lib/stores/gameStores.ts";
 import { getGameCover } from "#lib/stores/steamgriddb.ts";
 import type { Game } from "#lib/types.ts";
 
@@ -49,6 +50,16 @@ export class GameItem {
     });
 
     $effect(() => () => clearTimeout(this.#doneTimer));
+  }
+
+  get game(): Game {
+    return this.#game();
+  }
+
+  /** Its key among the stores' downloads, if it's from a store. */
+  get storeKey(): string | null {
+    const link = this.#game().store;
+    return link ? storeGameKey(link.store, link.app_name) : null;
   }
 
   /** Installed from a store: removing it uninstalls its files. */

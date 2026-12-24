@@ -13,6 +13,7 @@ const storeGame = (app: string, title: string, gameId: string | null = null): St
   title,
   cover_path: null,
   game_id: gameId,
+  update_available: false,
 });
 
 const games = [game("a", "Quake"), game("b", "Doom", { store: { store: "epic", app_name: "doom" } as Game["store"] })];

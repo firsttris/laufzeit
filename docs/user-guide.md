@@ -169,7 +169,8 @@ there. To type something, such as in the search of the desktop view, open Steam'
 
 **Downloads** in the sidebar lists the store installs that are running, with their speed and the
 time left, and the ones that failed, to try again. The number next to it counts both. Below them
-are the installs you cancelled: go on with one, or delete what it downloaded.
+are the installs you cancelled: go on with one, or delete what it downloaded. **Updates** lists the
+installed store games with a newer version; see [Updating and repairing](#updating-and-repairing).
 
 Each game shows its SteamGridDB cover if you picked one, otherwise the icon from its `.exe`.
 
@@ -311,6 +312,20 @@ Once installed, the game is an ordinary library game: you can change its prefix,
 settings and artwork in the game dialog. Its cover comes from the store; pick another one under
 **Select artwork** if you like.
 
+### Updating and repairing
+
+Once a day, Laufzeit asks the stores whether your installed games have a newer version. One that does
+says **Update** in the library. Update it from its page or its **⋮** menu, or all of them under
+**Downloads**, where **Look for updates** asks right away. Nothing updates by itself, and an outdated
+game still starts, except a few online games that insist on the newest version.
+
+**Check and repair files** in the **⋮** menu compares every file of the game with the store's list and
+downloads the broken and missing ones again. An Amazon game is updated along with it.
+
+Both run like an install: under **Downloads**, one after another per store, and with **Cancel**. The game
+doesn't start until it's done. Go on with a cancelled update before you play: part of the files may
+be new already.
+
 ### Starting a store game
 
 An **Epic** game's start asks Legendary for its command line first, because online games need
@@ -335,7 +350,7 @@ happened.
 installed), and a GOG game's folder (only once it's certain to be the game's: its
 `goggame-<id>.info` is in it). A prefix inside that folder stays.
 
-Not supported yet: updating installed games, cloud saves (use your own backup), DLC picked one by
+Not supported yet: cloud saves (use your own backup), DLC picked one by
 one (the DLC you own is installed with the game), GOG's install scripts for a few older games and
 Galaxy features such as achievements, choosing a game's language, and importing games installed by
 another launcher.

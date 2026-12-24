@@ -15,6 +15,7 @@
 //! As in `epic`, everything that reads Nile's output or files is a plain
 //! function, tested against fixtures (`amazon/fixtures/`).
 
+use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -325,6 +326,17 @@ pub fn install_args(id: &str, base_dir: &Path) -> Vec<OsString> {
         base_dir.into(),
         id.into(),
     ]
+}
+
+/// The command line updating (`update`) or checking (`verify`) the game in
+/// `game_dir`.
+pub fn maintain_args(command: &str, id: &str, game_dir: &Path) -> Vec<OsString> {
+    vec![command.into(), "--path".into(), game_dir.into(), id.into()]
+}
+
+/// The games with an update, from `list-updates --json`.
+pub fn parse_outdated(json: &str) -> Result<BTreeSet<String>, String> {
+    serde_json::from_str(json.trim()).map_err(|e| format!("Could not read Nile's updates: {e}"))
 }
 
 /// The folder Nile makes for a game, its `save_directory_name`.

@@ -19,6 +19,7 @@ use std::process::Stdio;
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::maintain::StoreMaintenance;
 use super::{StoreInstallInfo, StoreLaunch, StoreLibraryEntry};
 use crate::host_env::host_command;
 use crate::models::{split_launch_args, StorePrerequisites};
@@ -348,6 +349,56 @@ pub fn download_args(app_name: &str, base_dir: &Path) -> Vec<OsString> {
         LANGUAGE.into(),
         "--with-dlcs".into(),
     ]
+}
+
+/// The command line updating or repairing the game in `game_dir`. Other than
+/// `download`, these take the game's own folder.
+pub fn maintain_args(app_name: &str, game_dir: &Path, action: StoreMaintenance) -> Vec<OsString> {
+    let mut args = download_args(app_name, game_dir);
+    args[0] = match action {
+        StoreMaintenance::Update => "update".into(),
+        StoreMaintenance::Repair => "repair".into(),
+    };
+    args
+}
+
+/// The build a manifest of gogdl's or a game's `goggame-<id>.info` is of.
+pub fn build_id(json: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(json).ok()?;
+    value.get("buildId").and_then(id_text)
+}
+
+fn id_text(value: &Value) -> Option<String> {
+    match value {
+        Value::String(id) if !id.is_empty() => Some(id.clone()),
+        Value::Number(id) => Some(id.to_string()),
+        _ => None,
+    }
+}
+
+/// Whether GOG's newest public build (of
+/// `content-system.gog.com/products/<id>/os/windows/builds`) is another than
+/// the `installed` one. The first without a branch is the one gogdl takes;
+/// the others are betas.
+pub fn is_outdated(builds_json: &str, installed: &str) -> bool {
+    let Ok(builds) = serde_json::from_str::<Value>(builds_json) else {
+        return false;
+    };
+    let newest = builds
+        .get("items")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|build| build.get("branch").is_none_or(Value::is_null));
+    let Some(newest) = newest else {
+        return false;
+    };
+    // A game of the older generation goes by its legacy id.
+    let ids: Vec<String> = ["build_id", "legacy_build_id"]
+        .iter()
+        .filter_map(|key| newest.get(key).and_then(id_text))
+        .collect();
+    !ids.is_empty() && !ids.iter().any(|id| id == installed)
 }
 
 /// The command line that downloads shared redistributables into

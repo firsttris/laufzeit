@@ -2051,6 +2051,9 @@ async fn run_game(
     let mangohud = &settings.mangohud;
     let token = read_token(state);
 
+    if let Some(link) = &game.store {
+        stores::ensure_not_changing(app, link)?;
+    }
     let runner = find_runner(&runners_dir, &game.runner_id)?;
     let log_path_string = log_path.display().to_string();
     let wineserver = wineserver_binary(&runner.path)?;

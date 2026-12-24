@@ -229,3 +229,20 @@ fn finds_the_error_of_a_crash() {
     assert!(!needs_login("Installation cannot proceed, exiting."));
     assert_eq!(error_message("just some text: not an exception"), None);
 }
+
+#[test]
+fn reads_the_outdated_games_from_the_table() {
+    let tsv = "App name\tApp title\tInstalled version\tAvailable version\tUpdate available\tInstall size\tInstall path\tPlatform\n\
+               Lantern\tHollow Lantern\t1.0\t1.1\tTrue\t100\t/g/Lantern\tWindows\n\
+               Ashen\tAshen Road\t2.0\t2.0\tFalse\t100\t/g/Ashen\tWindows\n";
+    assert_eq!(parse_outdated(tsv), ["Lantern".to_string()].into());
+    assert!(parse_outdated("").is_empty());
+    assert!(parse_outdated("something else\n").is_empty());
+}
+
+#[test]
+fn a_repair_shows_how_far_its_check_is() {
+    let line = "Verification progress: 1/4 (25.0%) [0.0 MiB/s]\t\rVerification progress: 3/40 (7.5%) [120.3 MiB/s]\t";
+    assert_eq!(parse_progress(line), Some(25.0));
+    assert_eq!(parse_progress("Verification progress: 3/40"), None);
+}

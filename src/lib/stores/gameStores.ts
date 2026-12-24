@@ -1,6 +1,6 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { get, writable } from "svelte/store";
+import { derived, get, writable } from "svelte/store";
 import { refreshGames } from "#lib/stores/games.ts";
 import { refreshPrefixes } from "#lib/stores/prefixes.ts";
 import type {
@@ -12,6 +12,7 @@ import type {
   StoreInstallOptions,
   StoreInstallProgressPayload,
   StoreKind,
+  StoreMaintenance,
   StorePartialInstall,
 } from "#lib/types.ts";
 
@@ -161,13 +162,12 @@ function startNext(store: StoreKind) {
 }
 
 /**
- * Installs a store game, after those of the same store that already do.
- * Resolves once it's in the library; shows its
- * progress in `storeInstalls` meanwhile. A failure is kept in
- * `storeInstallErrors` for the card to show — except a cancel, which is no
+ * Runs a download of a store game, after those of the same store that already
+ * do. Shows its progress in `storeInstalls` meanwhile. A failure is kept in
+ * `storeInstallErrors` for the card to show, except a cancel, which is no
  * failure.
  */
-export async function installStoreGame(store: StoreKind, appName: string, options: StoreInstallOptions): Promise<Game | null> {
+async function download<T>(store: StoreKind, appName: string, work: () => Promise<T>): Promise<T | null> {
   const key = storeGameKey(store, appName);
   if (key in get(storeInstalls)) return null;
   setError(key, null);
@@ -184,8 +184,7 @@ export async function installStoreGame(store: StoreKind, appName: string, option
     setProgress(key, 0);
   }
   try {
-    const game = await invoke<Game>("install_store_game", { store, appName, options });
-    return game;
+    return await work();
   } catch (e) {
     if (!isCancelled(e)) setError(key, e);
     return null;
@@ -194,6 +193,40 @@ export async function installStoreGame(store: StoreKind, appName: string, option
     startNext(store);
     await refreshInstalled();
   }
+}
+
+/** Installs a store game. Resolves once it's in the library. */
+export async function installStoreGame(store: StoreKind, appName: string, options: StoreInstallOptions): Promise<Game | null> {
+  return await download(store, appName, () => invoke<Game>("install_store_game", { store, appName, options }));
+}
+
+// What was last done to each game, to try the same again.
+const lastAction = new Map<string, StoreMaintenance>();
+
+/** Updates or repairs an installed store game; without `action`, whichever failed before. */
+export async function maintainStoreGame(game: Game, action = lastAction.get(game.id) ?? "update"): Promise<void> {
+  if (!game.store) return;
+  lastAction.set(game.id, action);
+  await download(game.store.store, game.store.app_name, () => invoke<void>("maintain_store_game", { id: game.id, action }));
+}
+
+/** The ids of the installed games their store has a newer version of. */
+export const storeUpdates = derived(
+  storeGames,
+  ($games) => new Set($games.filter((game) => game.update_available).flatMap((game) => (game.game_id ? [game.game_id] : []))),
+);
+
+/**
+ * Asks the stores for updates of the installed games: those not asked for a
+ * while, or all with `force`. One that can't be reached doesn't keep the
+ * others from being asked; with `force` its error is thrown at the end.
+ */
+export async function checkStoreUpdates(force = false): Promise<void> {
+  const stores: StoreKind[] = ["epic", "gog", "amazon"];
+  const results = await Promise.allSettled(stores.map((store) => invoke<boolean>("check_store_updates", { store, force })));
+  if (results.some((result) => result.status === "fulfilled" && result.value)) await refreshStoreGames();
+  const failed = results.find((result) => result.status === "rejected");
+  if (force && failed) throw failed.reason;
 }
 
 /** The library's game first, then the store's: between the two answers the game is never in neither. */

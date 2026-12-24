@@ -45,6 +45,7 @@ pub mod epic;
 pub mod gog;
 pub mod helpers;
 pub mod login_window;
+pub mod maintain;
 
 use amazon::Nile;
 use epic::Legendary;
@@ -72,6 +73,8 @@ pub struct StoreGame {
     pub cover_path: Option<String>,
     /// The library game it was installed as; `None` while not installed.
     pub game_id: Option<String>,
+    /// Installed, and the store had a newer version at the last look.
+    pub update_available: bool,
 }
 
 /// A store's connection, for the settings page.
@@ -197,6 +200,21 @@ impl StoreInstalls {
         Ok(InstallSlot {
             installs: self,
             key: key.clone(),
+        })
+    }
+
+    /// `start`, with its refusals as errors to show.
+    fn enter(
+        &self,
+        app: &AppHandle,
+        key: &(StoreKind, String),
+    ) -> Result<InstallSlot<'_>, AppError> {
+        self.start(key).map_err(|other| match other {
+            Some(other) => AppError::StoreInstallRunning {
+                title: title_of(app, key.0, other),
+            },
+            // Laufzeit is quitting.
+            None => AppError::StoreInstallCancelled,
         })
     }
 
@@ -439,6 +457,14 @@ fn read_library(app: &AppHandle, store: StoreKind) -> Vec<StoreLibraryEntry> {
         .unwrap_or_default()
 }
 
+/// A store game's title, or its id if the library doesn't know it.
+fn title_of(app: &AppHandle, store: StoreKind, app_name: String) -> String {
+    read_library(app, store)
+        .into_iter()
+        .find(|entry| entry.app_name == app_name)
+        .map_or(app_name, |entry| entry.title)
+}
+
 fn write_library(
     app: &AppHandle,
     store: StoreKind,
@@ -472,12 +498,15 @@ pub fn store_games(
     store: StoreKind,
     entries: &[StoreLibraryEntry],
     games: &[Game],
+    outdated: &BTreeSet<String>,
     artwork: Option<&Path>,
 ) -> Vec<StoreGame> {
     let installed = installed_games(games);
     entries
         .iter()
         .map(|entry| StoreGame {
+            update_available: outdated.contains(&entry.app_name)
+                && installed.contains_key(&(store, entry.app_name.as_str())),
             store,
             app_name: entry.app_name.clone(),
             title: entry.title.clone(),
@@ -506,6 +535,7 @@ pub fn list_store_games(
                 store,
                 &read_library(&app, store),
                 &games,
+                &maintain::outdated(&app, store),
                 artwork.as_deref(),
             )
         })
@@ -730,7 +760,7 @@ pub async fn disconnect_store(
         .keys()
         .find(|(s, _)| *s == store)
         .map(|(_, app_name)| app_name.clone());
-    if let Some(app_name) = installing.or_else(|| store_install_elsewhere(&app, store)) {
+    if let Some(app_name) = installing.or_else(|| install_running(&app, store)) {
         let title = read_library(&app, store)
             .into_iter()
             .find(|entry| entry.app_name == app_name)
@@ -861,6 +891,7 @@ pub async fn sync_store_library(
         store,
         &entries,
         &games,
+        &maintain::outdated(&app, store),
         artwork_dir(&app).ok().as_deref(),
     ))
 }
@@ -1138,18 +1169,41 @@ async fn follow_output(
     let mut bytes = Vec::new();
     // Not `lines`, which ends at the first one that isn't UTF-8: the tool
     // would then write to a closed pipe.
-    while output
-        .read_until(b'\n', &mut bytes)
-        .await
-        .is_ok_and(|read| read > 0)
-    {
+    while let Ok(chunk) = output.fill_buf().await {
+        if chunk.is_empty() {
+            break;
+        }
+        // A line that a tool rewrites in place ends with a `\r`.
+        let end = chunk.iter().position(|byte| matches!(byte, b'\r' | b'\n'));
+        let read = end.map_or(chunk.len(), |at| at + 1);
+        let rewritten = end.is_some_and(|at| chunk[at] == b'\r');
+        bytes.extend_from_slice(&chunk[..read]);
+        output.consume(read);
+        if end.is_none() {
+            continue;
+        }
         let line = String::from_utf8_lossy(&bytes);
         let line = line.trim_end_matches(['\r', '\n']);
-        let _ = writeln!(log.locked(), "{line}");
-        if let Some(percent) = epic::parse_progress(line) {
+        let progress = epic::parse_progress(line);
+        // Only its last state goes into the log; and a `\r` in any other
+        // line is part of it.
+        if rewritten && progress.is_none() {
+            continue;
+        }
+        if !rewritten {
+            let _ = writeln!(log.locked(), "{line}");
+        }
+        if let Some(percent) = progress {
             on_progress(percent);
         }
         bytes.clear();
+    }
+    if !bytes.is_empty() {
+        let _ = writeln!(
+            log.locked(),
+            "{}",
+            String::from_utf8_lossy(&bytes).trim_end()
+        );
     }
 }
 
@@ -1240,18 +1294,26 @@ fn claim_store_install(
 ) -> Result<fs::File, AppError> {
     match claim_install_lock(&install_lock_path(app, store)?, app_name)? {
         Ok(file) => Ok(file),
-        Err(other) => {
-            let title = read_library(app, store)
-                .into_iter()
-                .find(|e| e.app_name == other)
-                .map_or(other, |e| e.title);
-            Err(AppError::StoreInstallRunning { title })
-        }
+        Err(other) => Err(AppError::StoreInstallRunning {
+            title: title_of(app, store, other),
+        }),
     }
 }
 
-/// The game another Laufzeit is installing from this store, if one is.
-fn store_install_elsewhere(app: &AppHandle, store: StoreKind) -> Option<String> {
+/// Refuses a launch while the game's files change: its update or repair, here
+/// or in another Laufzeit.
+pub fn ensure_not_changing(app: &AppHandle, link: &StoreLink) -> Result<(), AppError> {
+    match install_running(app, link.store) {
+        Some(app_name) if app_name == link.app_name => Err(AppError::StoreBusy {
+            title: title_of(app, link.store, app_name),
+        }),
+        _ => Ok(()),
+    }
+}
+
+/// The game being installed, updated or repaired from this store, here or
+/// in another Laufzeit, if one is.
+fn install_running(app: &AppHandle, store: StoreKind) -> Option<String> {
     let path = install_lock_path(app, store).ok()?;
     if !path.exists() {
         return None;
@@ -1329,17 +1391,7 @@ async fn install(
     }
 
     let key = (store, app_name.clone());
-    let _slot = installs.start(&key).map_err(|other| match other {
-        Some(other) => {
-            let title = read_library(app, store)
-                .into_iter()
-                .find(|e| e.app_name == other)
-                .map_or(other, |e| e.title);
-            AppError::StoreInstallRunning { title }
-        }
-        // Laufzeit is quitting.
-        None => AppError::StoreInstallCancelled,
-    })?;
+    let _slot = installs.enter(app, &key)?;
     // The window and the command line each only know their own installs;
     // this lock is what keeps them from running two of a store's at once.
     let _store_lock = claim_store_install(app, store, &app_name)?;
@@ -1405,19 +1457,7 @@ async fn install(
                 &emit,
             )
             .await?;
-            let json = legendary
-                .output(["list-installed", "--json"])
-                .await
-                .map_err(|e| command_failed(store, e))?;
-            // Legendary also exits with 0 when it gave up on an install
-            // (not enough disk space, say), having logged why.
-            epic::parse_installed(&json, &app_name)?.ok_or_else(|| {
-                install_failed(
-                    store,
-                    &log_path,
-                    format!("{app_name} is not installed after the install finished"),
-                )
-            })?
+            epic_installed(&legendary, &app_name, &log_path).await?
         }
         StoreKind::Gog => {
             install_gog(
@@ -1489,6 +1529,27 @@ async fn install(
     Ok(game)
 }
 
+/// The game Legendary just installed or updated.
+async fn epic_installed(
+    legendary: &Legendary,
+    app_name: &str,
+    log_path: &Path,
+) -> Result<epic::InstalledGame, AppError> {
+    let json = legendary
+        .output(["list-installed", "--json"])
+        .await
+        .map_err(|e| command_failed(StoreKind::Epic, e))?;
+    // Legendary also exits with 0 when it gave up on an install (not enough
+    // disk space, say), having logged why.
+    epic::parse_installed(&json, app_name)?.ok_or_else(|| {
+        install_failed(
+            StoreKind::Epic,
+            log_path,
+            format!("{app_name} is not installed after the install finished"),
+        )
+    })
+}
+
 /// Installs a GOG game: what it needs is looked up first (its folder, its
 /// redistributables), then gogdl downloads the game and the
 /// redistributables, whose installers run in the prefix on the first start.
@@ -1502,12 +1563,7 @@ async fn install_gog(
     emit: &(dyn Fn(f64) + Sync),
 ) -> Result<epic::InstalledGame, AppError> {
     let gogdl = gogdl(app).await?;
-    let plan = gog::parse_info(
-        &gogdl
-            .output(gog::info_args(app_name))
-            .await
-            .map_err(|e| command_failed(StoreKind::Gog, e))?,
-    )?;
+    let plan = gog_plan(&gogdl, app_name).await?;
     if plan.folder_name.trim().is_empty() {
         return Err(command_failed(
             StoreKind::Gog,
@@ -1531,7 +1587,52 @@ async fn install_gog(
     )
     .await?;
     let game_dir = install_dir.join(&plan.folder_name);
-    let info_path = gog::info_file(&game_dir, app_name);
+    gog_finish(
+        app, &gogdl, app_name, &game_dir, &plan, log_path, installs, key,
+    )
+    .await
+}
+
+async fn gog_plan(gogdl: &Gogdl, app_name: &str) -> Result<gog::InstallPlan, AppError> {
+    Ok(gog::parse_info(
+        &gogdl
+            .output(gog::info_args(app_name))
+            .await
+            .map_err(|e| command_failed(StoreKind::Gog, e))?,
+    )?)
+}
+
+/// The game gogdl just updated or repaired in `game_dir`.
+async fn gog_installed(
+    app: &AppHandle,
+    gogdl: &Gogdl,
+    app_name: &str,
+    game_dir: &Path,
+    log_path: &Path,
+    installs: &StoreInstalls,
+    key: &(StoreKind, String),
+) -> Result<epic::InstalledGame, AppError> {
+    let plan = gog_plan(gogdl, app_name).await?;
+    gog_finish(
+        app, gogdl, app_name, game_dir, &plan, log_path, installs, key,
+    )
+    .await
+}
+
+/// What a GOG game's folder holds once its download is done, with the
+/// redistributables it needs downloaded too.
+#[allow(clippy::too_many_arguments)]
+async fn gog_finish(
+    app: &AppHandle,
+    gogdl: &Gogdl,
+    app_name: &str,
+    game_dir: &Path,
+    plan: &gog::InstallPlan,
+    log_path: &Path,
+    installs: &StoreInstalls,
+    key: &(StoreKind, String),
+) -> Result<epic::InstalledGame, AppError> {
+    let info_path = gog::info_file(game_dir, app_name);
     // gogdl also ends with 0 when it stopped early (cancelled from the
     // outside, say); a finished install has the game's info file.
     let info = fs::read_to_string(&info_path).map_err(|_| {
@@ -1541,7 +1642,7 @@ async fn install_gog(
             format!("{} is missing after the install", info_path.display()),
         )
     })?;
-    let launch = gog::parse_play_task(&info, &game_dir)?;
+    let launch = gog::parse_play_task(&info, game_dir)?;
 
     // The shared redistributables (Visual C++, DirectX, …) go into one folder
     // for every GOG game; their installers run in each game's prefix.
@@ -1600,7 +1701,7 @@ async fn install_gog(
     // disk (installing again continues from it) but isn't added.
     ensure_not_cancelled(installs, key)?;
     Ok(epic::InstalledGame {
-        install_path: game_dir,
+        install_path: game_dir.to_path_buf(),
         exe_path: launch.exe_path,
         prerequisites,
     })
@@ -1628,6 +1729,15 @@ async fn install_amazon(
         emit,
     )
     .await?;
+    amazon_installed(&nile, app_name, log_path)
+}
+
+/// The game Nile just installed or updated.
+fn amazon_installed(
+    nile: &Nile,
+    app_name: &str,
+    log_path: &Path,
+) -> Result<epic::InstalledGame, AppError> {
     // Nile also exits with 0 when it gave up (not enough disk space, say);
     // a finished install is listed in its `installed.json`.
     let installed = fs::read_to_string(nile.files_dir().join("installed.json"))

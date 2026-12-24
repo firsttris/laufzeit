@@ -12,4 +12,8 @@ cover_path: string | null,
 /**
  * The library game it was installed as; `None` while not installed.
  */
-game_id: string | null, };
+game_id: string | null, 
+/**
+ * Installed, and the store had a newer version at the last look.
+ */
+update_available: boolean, };

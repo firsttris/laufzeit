@@ -79,12 +79,14 @@ const storeGames = [
     .map((g) => ({
       store: g.store.store,
       app_name: g.store.app_name,
+      update_available: false,
       title: g.name,
       cover_path: `${ART}/${g.id}.svg`,
       game_id: g.id,
     })),
   ...STORE_ONLY.map(([store, app, title]) => ({
     store,
+    update_available: false,
     app_name: app,
     title,
     cover_path: `${ART}/${store}-${app}.svg`,

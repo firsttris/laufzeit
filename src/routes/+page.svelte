@@ -57,7 +57,7 @@
     listenForPendingLaunch,
   } from "#lib/stores/games.ts";
   import { listenForConfigChanges } from "#lib/stores/library.ts";
-  import { notInstalled, storeGames, storeInstallErrors, storeInstalls } from "#lib/stores/gameStores.ts";
+  import { checkStoreUpdates, notInstalled, storeGames, storeInstallErrors, storeInstalls } from "#lib/stores/gameStores.ts";
   import { appVersion, refreshAppVersion } from "#lib/stores/system.ts";
   import { update, watchForUpdates } from "#lib/stores/updates.ts";
   import type { Game, StoreGame } from "#lib/types.ts";
@@ -254,6 +254,11 @@
         big = true;
       })
       .catch(() => {});
+  });
+
+  // Once a day, in the background; the library shows what it finds.
+  onMount(() => {
+    checkStoreUpdates().catch(() => {});
   });
 
   let updatesOpen = $state(false);

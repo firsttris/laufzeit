@@ -1,16 +1,19 @@
 <!-- A library entry's menu, on its card and its list row. -->
 <script lang="ts">
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Pencil from "@lucide/svelte/icons/pencil";
   import NotebookText from "@lucide/svelte/icons/notebook-text";
   import Monitor from "@lucide/svelte/icons/monitor";
   import Minus from "@lucide/svelte/icons/minus";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
+  import Download from "@lucide/svelte/icons/download";
   import Image from "@lucide/svelte/icons/image";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import * as m from "#lib/paraglide/messages.js";
   import type { Snippet } from "svelte";
+  import { maintainStoreGame, storeInstalls, storeUpdates } from "#lib/stores/gameStores.ts";
   import Menu from "./Menu.svelte";
   import type { GameItem } from "./gameItem.svelte";
 
@@ -135,6 +138,35 @@
       >
         <Minus size="1rem" aria-hidden="true" />
         {m.gameCard_menuRemoveFromSteam()}
+      </button>
+    {/if}
+    {#if item.storeKey}
+      <span class="divider" role="separator"></span>
+      {#if $storeUpdates.has(item.game.id)}
+        <button
+          type="button"
+          role="menuitem"
+          disabled={item.storeKey in $storeInstalls}
+          onclick={() => {
+            close();
+            maintainStoreGame(item.game, "update");
+          }}
+        >
+          <Download size="1rem" aria-hidden="true" />
+          {m.gameCard_menuUpdate()}
+        </button>
+      {/if}
+      <button
+        type="button"
+        role="menuitem"
+        disabled={item.storeKey in $storeInstalls}
+        onclick={() => {
+          close();
+          maintainStoreGame(item.game, "repair");
+        }}
+      >
+        <ShieldCheck size="1rem" aria-hidden="true" />
+        {m.gameCard_menuRepair()}
       </button>
     {/if}
     <span class="divider" role="separator"></span>

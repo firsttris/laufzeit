@@ -237,3 +237,37 @@ fn reads_gogdls_progress_lines() {
     let line = "[PROGRESS] INFO: = Progress: 37.50 1500/4000, Running for 00:01:00, ETA: 00:01:40";
     assert_eq!(super::super::epic::parse_progress(line), Some(37.5));
 }
+
+#[test]
+fn an_update_takes_the_games_own_folder() {
+    let args = maintain_args("42", Path::new("/g/Jotun"), StoreMaintenance::Repair);
+    assert_eq!(args[0], "repair");
+    assert!(args
+        .windows(2)
+        .any(|pair| pair[0] == "--path" && pair[1] == "/g/Jotun"));
+    let args = maintain_args("42", Path::new("/g/Jotun"), StoreMaintenance::Update);
+    assert_eq!(args[0], "update");
+}
+
+#[test]
+fn compares_with_the_newest_public_build() {
+    let builds = r#"{"total_count": 3, "items": [
+        {"build_id": "30", "branch": "beta", "generation": 2},
+        {"build_id": "20", "legacy_build_id": 7, "branch": null, "generation": 2},
+        {"build_id": "10", "branch": null, "generation": 2}
+    ]}"#;
+    assert!(is_outdated(builds, "10"));
+    assert!(!is_outdated(builds, "20"));
+    assert!(!is_outdated(builds, "7"));
+    // Nothing to compare with is no update.
+    assert!(!is_outdated(r#"{"total_count": 0, "items": []}"#, "10"));
+    assert!(!is_outdated("not json", "10"));
+}
+
+#[test]
+fn reads_the_build_of_an_installed_game() {
+    let info = include_str!("fixtures/goggame.info");
+    assert_eq!(build_id(info).as_deref(), Some("56453436467238173"));
+    assert_eq!(build_id(r#"{"buildId": 12}"#).as_deref(), Some("12"));
+    assert_eq!(build_id("{}"), None);
+}

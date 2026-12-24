@@ -8,6 +8,7 @@
   import type { Game } from "#lib/types.ts";
   import type { GameRunState } from "#lib/stores/games.ts";
   import { showLog } from "#lib/logViewer.ts";
+  import { dismissStoreInstallError, storeInstallErrors } from "#lib/stores/gameStores.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import type { GameItem } from "./gameItem.svelte";
@@ -37,6 +38,15 @@
         {m.gameCard_showLog()}
       </button>
     {/if}
+  </div>
+{/if}
+
+{#if game.store && item.storeKey && $storeInstallErrors[item.storeKey]}
+  <div class="toast" class:inline>
+    <span>{backendError($storeInstallErrors[item.storeKey])}</span>
+    <button type="button" class="small" onclick={() => game.store && dismissStoreInstallError(game.store.store, game.store.app_name)}>
+      {m.downloads_dismiss()}
+    </button>
   </div>
 {/if}
 

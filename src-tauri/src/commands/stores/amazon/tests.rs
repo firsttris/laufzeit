@@ -431,3 +431,11 @@ fn an_expired_login_needs_a_new_one_but_no_connection_does_not() {
 fn names_the_folder_as_nile_does() {
     assert_eq!(folder_name("Quest™: What / Now?"), "Quest What  Now");
 }
+
+#[test]
+fn reads_the_games_with_an_update() {
+    let outdated = parse_outdated("[\"amzn1.adg.product.a\"]\n").unwrap();
+    assert_eq!(outdated, ["amzn1.adg.product.a".to_string()].into());
+    assert!(parse_outdated("[]").unwrap().is_empty());
+    assert!(parse_outdated("").is_err());
+}

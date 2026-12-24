@@ -662,7 +662,7 @@
   "backendErrors_store_login_failed": "Die Anmeldung hat nicht geklappt. Der Code gilt nur einmal und nur wenige Minuten — öffne die Anmeldeseite erneut und nimm den neuen Code.",
   "backendErrors_store_game_already_installed": "„{title}“ ist bereits installiert.",
   "backendErrors_store_install_running": "„{title}“ wird noch installiert. Spiele desselben Stores werden nacheinander installiert.",
-  "backendErrors_store_busy": "„{title}“ wird noch installiert. Brich die Installation ab oder warte, bis sie fertig ist, und versuche es dann erneut.",
+  "backendErrors_store_busy": "„{title}“ wird noch installiert oder aktualisiert. Brich das ab oder warte, bis es fertig ist, und versuche es dann erneut.",
   "backendErrors_store_install_cancelled": "Installation abgebrochen",
   "backendErrors_store_disk_full": "Der Speicherplatz reicht nicht. Mach Platz frei oder wähle einen Ordner auf einem anderen Laufwerk. Details im Protokoll: {path}",
   "backendErrors_store_files_missing": "{path} gibt es nicht. Liegt das Spiel auf einem Laufwerk, das nicht verbunden ist?",
@@ -981,5 +981,13 @@
   "gameForm_setupHint": "Das sieht nach einem Setup-Programm aus, nicht nach dem Spiel selbst.",
   "gameForm_automatic": "Bekommt einen eigenen Prefix und läuft mit {runner}.",
   "gameForm_automaticPrefix": "Läuft mit {runner}, in dem Prefix, in dem es installiert wurde.",
-  "gameForm_advanced": "Prefix, Runner und weitere Einstellungen"
+  "gameForm_advanced": "Prefix, Runner und weitere Einstellungen",
+  "gameCard_menuUpdate": "Aktualisieren",
+  "gameCard_menuRepair": "Dateien prüfen und reparieren",
+  "storeGame_updateAvailable": "Update",
+  "storeGame_updating": "Lädt {percent} %",
+  "downloads_updates": "Updates",
+  "downloads_updateAll": "Alle aktualisieren",
+  "downloads_checkUpdates": "Nach Updates suchen",
+  "downloads_checking": "Suche nach Updates…"
 }

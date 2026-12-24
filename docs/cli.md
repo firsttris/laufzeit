@@ -162,6 +162,8 @@ per game, and calls `laufzeit category assign Kinder epic:Fortnite gog:120765892
 | `store disconnect <store>` | Signs out; games installed from the store stay installed |
 | `store sync <store>` | Fetches the store's game list again, for example after buying a game |
 | `store install <game> [--dir <dir>] [--prefix <dir>] [--runner <id>]` | Installs a store game and adds it to the library. Without options: the store's last install folder, a new prefix of its own and the newest Proton |
+| `store update [<game>…] [--check]` | Brings the named store games to the newest version, or all that have an update. `--check` only lists those |
+| `store repair <game>` | Checks a store game's files and downloads the broken and missing ones again |
 | `store uninstall <game>` | Deletes a store game's files and takes it out of the library; it stays in the store's list |
 
 The games are named as in `library list`: by key (`epic:<app>`, `gog:<id>`, …) or name. All of a
@@ -181,7 +183,10 @@ in the background. Ctrl+C, or the agent's own timeout, stops the download as the
 disconnected from the command line shows up in the window after its next start or **Refresh
 library**.
 
-Only one install per store runs at a time, also across the window and the command line: a second
+`store update` and `store repair` show their progress and are stopped the same way. While one runs,
+the game doesn't start.
+
+Only one install, update or repair per store runs at a time, also across the window and the command line: a second
 one is refused while the first runs.
 
 ## Prefixes

@@ -70,6 +70,7 @@ use commands::steamgriddb::{
     remove_game_icon, save_steamgriddb_config, search_steamgriddb_games, set_game_artwork,
     set_game_cover, set_game_icon,
 };
+use commands::stores::maintain::{check_store_updates, maintain_store_game};
 use commands::stores::{
     cancel_store_install, connect_store, delete_partial_install, disconnect_store, free_disk_space,
     get_store_install_defaults, install_store_game, list_partial_installs, list_store_accounts,
@@ -498,6 +499,8 @@ pub fn run() {
             delete_partial_install,
             free_disk_space,
             uninstall_store_game,
+            check_store_updates,
+            maintain_store_game,
             create_backup,
             list_backups,
             inspect_backup,

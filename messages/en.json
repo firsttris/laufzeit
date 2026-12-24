@@ -662,7 +662,7 @@
   "backendErrors_store_login_failed": "The sign-in didn't work. The code is only valid once and for a few minutes — open the login page again and use the new code.",
   "backendErrors_store_game_already_installed": "“{title}” is already installed.",
   "backendErrors_store_install_running": "“{title}” is still installing. Games of the same store install one after another.",
-  "backendErrors_store_busy": "“{title}” is still installing. Cancel the install or wait until it’s done, then try again.",
+  "backendErrors_store_busy": "“{title}” is still installing or updating. Cancel that or wait until it’s done, then try again.",
   "backendErrors_store_install_cancelled": "Install cancelled",
   "backendErrors_store_disk_full": "There isn’t enough disk space. Free some up, or pick a folder on another drive. Details in the log: {path}",
   "backendErrors_store_files_missing": "{path} doesn’t exist. Is the game on a drive that isn’t connected?",
@@ -981,5 +981,13 @@
   "gameForm_setupHint": "This looks like a setup program, not the game itself.",
   "gameForm_automatic": "Gets a prefix of its own and runs with {runner}.",
   "gameForm_automaticPrefix": "Runs with {runner}, in the prefix it was installed in.",
-  "gameForm_advanced": "Prefix, runner and more settings"
+  "gameForm_advanced": "Prefix, runner and more settings",
+  "gameCard_menuUpdate": "Update",
+  "gameCard_menuRepair": "Check and repair files",
+  "storeGame_updateAvailable": "Update",
+  "storeGame_updating": "Downloading {percent} %",
+  "downloads_updates": "Updates",
+  "downloads_updateAll": "Update all",
+  "downloads_checkUpdates": "Look for updates",
+  "downloads_checking": "Looking for updates…"
 }

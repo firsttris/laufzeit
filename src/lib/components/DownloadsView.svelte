@@ -8,9 +8,11 @@
   import Download from "@lucide/svelte/icons/download";
   import * as m from "#lib/paraglide/messages.js";
   import { onMount, untrack } from "svelte";
-  import type { StoreGame, StorePartialInstall } from "#lib/types.ts";
+  import type { StoreGame, StoreMaintenance, StorePartialInstall } from "#lib/types.ts";
   import {
     cancelStoreInstall,
+    checkStoreUpdates,
+    maintainStoreGame,
     dismissStoreInstallError,
     formatBytes,
     getStoreInstallDefaults,
@@ -25,6 +27,7 @@
     storeGameKey,
     storeName,
   } from "#lib/stores/gameStores.ts";
+  import { games } from "#lib/stores/games.ts";
   import { storeEntryKey } from "#lib/stores/libraryMeta.ts";
   import { addSample, estimate, formatDuration, type Sample } from "#lib/downloadRate.ts";
   import { backendError, getLocale } from "#lib/i18n/index.svelte.ts";
@@ -36,6 +39,33 @@
   let byKey = $derived(new Map($storeGames.map((game) => [storeEntryKey(game), game])));
   let active = $derived(Object.entries($storeInstalls));
   let failed = $derived(Object.entries($storeInstallErrors).filter(([key]) => !(key in $storeInstalls)));
+
+  // Installed games with a newer version, their downloads aside.
+  let updates = $derived($storeGames.filter((game) => game.update_available && !(storeEntryKey(game) in $storeInstalls)));
+  let anyInstalled = $derived($storeGames.some((game) => game.game_id !== null));
+  let checking = $state(false);
+  let checkError = $state<unknown>(null);
+
+  async function check() {
+    checking = true;
+    checkError = null;
+    try {
+      await checkStoreUpdates(true);
+    } catch (e) {
+      checkError = e;
+    } finally {
+      checking = false;
+    }
+  }
+
+  function maintain(game: StoreGame, action?: StoreMaintenance) {
+    const installed = $games.find((g) => g.id === game.game_id);
+    if (installed) maintainStoreGame(installed, action);
+  }
+
+  function updateAll() {
+    for (const game of updates) maintain(game, "update");
+  }
 
   // Left by installs that were cancelled or failed, by key.
   let partials = $derived(new Map($storePartials.map((partial) => [storeGameKey(partial.store, partial.app_name), partial])));
@@ -76,7 +106,8 @@
     untrack(() => {
       for (const key of keys) {
         const game = byKey.get(key);
-        if (!game || key in sizes) continue;
+        // Of an update only the store knows the size, once it runs.
+        if (!game || game.game_id !== null || key in sizes) continue;
         sizes[key] = null;
         getStoreInstallDefaults(game.store, game.app_name)
           .then((defaults) => (sizes[key] = defaults.sizes.download_size))
@@ -102,7 +133,18 @@
   {/if}
 {/snippet}
 
-{#if active.length === 0 && failed.length === 0 && paused.length === 0}
+{#if anyInstalled}
+  <div class="check">
+    <button type="button" disabled={checking} onclick={check}>
+      {checking ? m.downloads_checking() : m.downloads_checkUpdates()}
+    </button>
+    {#if checkError}
+      <span class="error" role="alert">{backendError(checkError)}</span>
+    {/if}
+  </div>
+{/if}
+
+{#if active.length === 0 && failed.length === 0 && paused.length === 0 && updates.length === 0}
   <div class="empty-state">
     <span class="empty-icon"><Download size="1.5rem" aria-hidden="true" /></span>
     <h3>{m.downloads_empty_title()}</h3>
@@ -157,6 +199,27 @@
   </ul>
 {/if}
 
+{#if updates.length > 0}
+  <div class="group-row">
+    <h2 class="group">{m.downloads_updates()}</h2>
+    {#if updates.length > 1}
+      <button type="button" class="primary" onclick={updateAll}>{m.downloads_updateAll()}</button>
+    {/if}
+  </div>
+  <ul class="downloads">
+    {#each updates as game (storeEntryKey(game))}
+      <li class="download">
+        {@render thumb(game)}
+        <div class="info">
+          <span class="name">{game.title}</span>
+          <span class="muted">{storeName(game.store)}</span>
+        </div>
+        <button type="button" onclick={() => maintain(game, "update")}>{m.gameCard_menuUpdate()}</button>
+      </li>
+    {/each}
+  </ul>
+{/if}
+
 {#if failed.length > 0}
   <h2 class="group">{m.downloads_failed()}</h2>
   <ul class="downloads">
@@ -170,7 +233,9 @@
         </div>
         {@render deleteFiles(partials.get(key))}
         {#if game}
-          <button type="button" class="primary" onclick={() => onInstallStoreGame(game)}>{m.downloads_retry()}</button>
+          <button type="button" class="primary" onclick={() => (game.game_id === null ? onInstallStoreGame(game) : maintain(game))}>
+            {m.downloads_retry()}
+          </button>
           <button type="button" class="ghost" onclick={() => dismissStoreInstallError(game.store, game.app_name)}>{m.downloads_dismiss()}</button>
         {/if}
       </li>
@@ -215,6 +280,26 @@
   .group {
     margin: 0.5rem 0 0.9rem;
     font-size: 1.05rem;
+  }
+
+  .check,
+  .group-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .check {
+    margin-bottom: 1.2rem;
+  }
+
+  .group-row {
+    justify-content: space-between;
+    margin-bottom: 0.9rem;
+  }
+
+  .group-row .group {
+    margin: 0;
   }
 
   .downloads {

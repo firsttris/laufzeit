@@ -22,7 +22,8 @@ open: it shows every change within a second, so they can watch and try a game ri
   With the AppImage, call `./laufzeit_*.AppImage` instead of `laufzeit`; with the Flatpak,
   `flatpak run io.github.firsttris.Laufzeit`.
 - **Long commands run in the background**: `game launch` (waits until the game exits),
-  `game install`, `store install`, `runner download`. Ctrl+C or your timeout cancels them cleanly.
+  `game install`, `store install`, `store update`, `store repair`, `runner download`.
+  Ctrl+C or your timeout cancels them cleanly.
 - **Nothing here deletes game files or prefixes**, except `store uninstall` (deletes a store
   game's files, like Uninstall in the window). `game remove` and `prefix remove` only take things
   off Laufzeit's lists.
@@ -89,6 +90,7 @@ laufzeit store login gog
 laufzeit store connect gog "<what the page shows>"
 laufzeit library list --json
 laufzeit store install gog:1207658924
+laufzeit store update --check
 ```
 
 The user signs in in the browser and gives you what the page shows (Epic: the page's text, GOG and

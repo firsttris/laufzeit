@@ -48,6 +48,7 @@ before editing the file.
 | `artwork/` | Images chosen from SteamGridDB, named after the game's ID, and the covers of store games (`store-epic-<app>.jpg`, `store-gog-<id>.jpg`, `store-amazon-<id>.jpg`). |
 | `helpers/` | The store tools (Legendary, gogdl, Nile), one file per pinned version. Removed when you disconnect the store. |
 | `stores/<store>/install.lock` | Held while one of the store's games installs, so the window and the command line never install from the same store at once. |
+| `stores/<store>/updates.json` | Which installed games had an update at the last look. |
 | `stores/epic/` | Legendary's own config (`legendary/`, including your Epic login) and the cached game list (`library.json`). |
 | `stores/gog/` | gogdl's login and manifests (`gogdl/`), your account name (`account.json`), the cached game list (`library.json`) and GOG's shared redistributables (`redist/`). |
 | `stores/amazon/` | Nile's config (`nile-config/nile/`: your Amazon login, the game list, the installed games and their manifests, the Amazon Games SDK) and the cached game list (`library.json`). |
