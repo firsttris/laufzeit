@@ -10,6 +10,7 @@ use super::amazon::Nile;
 use super::epic::Legendary;
 use super::library::file_safe;
 use super::partial::resolved;
+use super::running::ensure_not_changing;
 use super::tools::{command_failed, legendary, nile, store_dir};
 use super::{amazon, epic, gog};
 use crate::commands::games::{remove_game, LaunchingGames};
@@ -80,6 +81,8 @@ pub async fn uninstall_store_game(
         let Some(_guard) = launching.claim(game_id) else {
             return Err(AppError::GameRunning);
         };
+        // Nor during its update or repair, which only briefly claim it.
+        ensure_not_changing(&app, &link)?;
         match link.store {
             StoreKind::Epic => {
                 let legendary = legendary(&app).await?;
