@@ -53,6 +53,7 @@ use crate::models::{ArtworkKind, Game, GameInput, Runner, RunnerChoice};
 use crate::tray::WindowVisible;
 
 mod backup;
+mod import;
 mod install;
 mod library;
 mod saves;
@@ -154,6 +155,9 @@ enum GameCommand {
     /// Run a game's installer (a setup .exe or .msi, or a disc image) in a
     /// prefix, then add the game it installed
     Install(install::InstallGame),
+    /// Take over the games of Heroic and Lutris, with their prefixes and play
+    /// times; lists them when none is named
+    Import(import::ImportGames),
     /// Change a game; what isn't given stays as it is
     Edit(EditGame),
     /// Remove a game from the library; its prefix and files stay. A game
@@ -410,8 +414,12 @@ enum UmuCommand {
 fn changes_config(command: &Command) -> bool {
     matches!(
         command,
-        Command::Game(GameCommand::Add(_) | GameCommand::Edit(_) | GameCommand::Remove { .. })
-            | Command::Prefix(PrefixCommand::Add { .. } | PrefixCommand::Remove { .. })
+        Command::Game(
+            GameCommand::Add(_)
+                | GameCommand::Import(_)
+                | GameCommand::Edit(_)
+                | GameCommand::Remove { .. }
+        ) | Command::Prefix(PrefixCommand::Add { .. } | PrefixCommand::Remove { .. })
     ) || match command {
         Command::Backup(command) => backup::changes_config(command),
         Command::Library(command) => library::changes_config(command),
@@ -1035,6 +1043,7 @@ async fn game_command(app: &AppHandle, out: Out, command: GameCommand) -> Result
             }
             out.print(&latest, || latest.display().to_string())
         }
+        GameCommand::Import(args) => import::import_command(app, out, args),
         GameCommand::Saves(command) => saves::saves_command(app, out, command),
         GameCommand::Artwork(args) => artwork(app, out, args).await,
         GameCommand::Shortcut { game, place } => {

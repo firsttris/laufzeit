@@ -377,6 +377,7 @@ export function demoData(version, today = new Date()) {
     releases,
     answers: {
       list_games: games,
+      list_importable_games: [],
       list_save_backups: { backups: [], shared_with: [] },
       list_store_games: storeGames,
       list_store_installs: [

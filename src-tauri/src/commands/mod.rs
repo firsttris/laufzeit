@@ -13,6 +13,7 @@ pub mod graphics;
 pub mod graphics_layers;
 pub mod icons;
 pub mod igdb;
+pub mod import;
 pub mod latest_runners;
 pub mod library;
 pub mod locale;

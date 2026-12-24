@@ -455,9 +455,10 @@ pub fn post_install(fuel: &Value) -> Vec<StorePrerequisites> {
 
 /// Arguments as one Windows command line, the way `split_launch_args`
 /// splits them again: quoted where they hold whitespace.
-fn join_args(args: &[&str]) -> String {
+pub(crate) fn join_args<S: AsRef<str>>(args: &[S]) -> String {
     args.iter()
         .map(|arg| {
+            let arg = arg.as_ref();
             if arg.is_empty() || arg.chars().any(char::is_whitespace) {
                 format!("\"{arg}\"")
             } else {

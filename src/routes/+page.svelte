@@ -30,6 +30,7 @@
   import GameSourcesSettings from "#lib/components/GameSourcesSettings.svelte";
   import SteamGridDbSettings from "#lib/components/SteamGridDbSettings.svelte";
   import ArtworkPicker from "#lib/components/ArtworkPicker.svelte";
+  import ImportDialog from "#lib/components/ImportDialog.svelte";
   import InstallDialog from "#lib/components/InstallDialog.svelte";
   import StoreInstallDialog from "#lib/components/StoreInstallDialog.svelte";
   import StatisticsView from "#lib/components/StatisticsView.svelte";
@@ -125,6 +126,7 @@
   });
   // The game whose page is open in the library.
   let openGameKey = $state<string | null>(null);
+  let importing = $state(false);
   let editing = $state<Game | "new" | null>(null);
   let pickingArtworkFor = $state<Game | null>(null);
   // As it is now: the dialog stays open and shows what was chosen
@@ -322,6 +324,7 @@
           editing = "new";
         }}
         onRunSetup={() => attempt(pickSetup)}
+        onImport={() => (importing = true)}
         onConnectStore={() => show("stores")}
         onInstallStoreGame={(game) => (installingStoreGame = game)}
         onShowPrefix={(path) => {
@@ -418,8 +421,14 @@
       editing = null;
       openInstaller(path);
     }}
+    onImport={() => {
+      editing = null;
+      importing = true;
+    }}
   />
 </Modal>
+
+<ImportDialog open={importing} onClose={() => (importing = false)} />
 
 <Modal
   open={artworkGame !== null}

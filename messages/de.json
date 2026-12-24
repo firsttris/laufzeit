@@ -1005,5 +1005,17 @@
   "saves_deleteTitle": "Diese Sicherung löschen?",
   "saves_deleteMessage": "Die Sicherung vom {date} wird endgültig gelöscht. Die Spielstände selbst bleiben.",
   "backendErrors_no_saves": "Im Prefix liegen noch keine Spielstände. Speichert ein Spiel sie in seinem eigenen Ordner, lassen sie sich hier nicht sichern.",
-  "backendErrors_prefix_not_set_up": "Der Prefix ist noch nicht eingerichtet. Starte das Spiel einmal und stelle die Spielstände dann wieder her."
+  "backendErrors_prefix_not_set_up": "Der Prefix ist noch nicht eingerichtet. Starte das Spiel einmal und stelle die Spielstände dann wieder her.",
+  "import_title": "Aus Heroic oder Lutris übernehmen",
+  "import_looking": "Suche nach Spielen…",
+  "import_hint": "Die Spiele kommen mit Prefix, Einstellungen und Spielzeit. Nichts wird verschoben, sie laufen also auch im anderen Launcher weiter.",
+  "import_all": "Alle {count} Spiele",
+  "import_storeHint": "Spiele aus Stores starten ohne deren Anmeldung. Verlangt ein Spiel sie, installiere es stattdessen in Laufzeit aus dem Store.",
+  "import_none": "In Heroic und Lutris sind keine installierten Windows-Spiele zu finden.",
+  "import_allThere": "Alle Spiele aus Heroic und Lutris sind schon in deiner Bibliothek.",
+  "import_submit": "{count} übernehmen",
+  "import_busy": "Wird übernommen…",
+  "firstSteps_importText": "{count} auf diesem Rechner gefunden, mit Prefix und Spielzeit.",
+  "gameForm_importHint": "Hast du schon Spiele in Heroic oder Lutris?",
+  "gameForm_import": "Übernehmen…"
 }

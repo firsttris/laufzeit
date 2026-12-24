@@ -127,7 +127,7 @@ In short per area; the details are on the linked page of the [documentation](htt
 | 🩺 [Compatibility](https://firsttris.github.io/laufzeit/user-guide.html#the-games-page) | The [ProtonDB](https://www.protondb.com) rating and whether umu-protonfixes has fixes, on every card; test results (works, with issues, broken) with a note |
 | 📦 [Installers](https://firsttris.github.io/laufzeit/user-guide.html#installing-a-game-from-its-setup-program) | Setup files and disc images run in the prefix you choose, from the app, the command line or your file manager's *Open With*; the shortcut they create becomes the game |
 | 🛒 [Stores](https://firsttris.github.io/laufzeit/user-guide.html#stores-epic-games-gog-amazon) | Epic Games, GOG and Amazon Games in the library, installed with one click into a prefix of their own; a *Downloads* page with speed and time left; powered by [Legendary](https://github.com/Heroic-Games-Launcher/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) and [Nile](https://github.com/imLinguin/nile) |
-| 🍷 [Prefixes](https://firsttris.github.io/laufzeit/user-guide.html#prefixes) | Create new ones or import those of Steam, Lutris, Bottles and PortProton; listed by the games that use them, with filters for a few hundred; [winetricks](https://github.com/Winetricks/winetricks), `winecfg` and `regedit` from the app |
+| 🍷 [Prefixes](https://firsttris.github.io/laufzeit/user-guide.html#prefixes) | Create new ones or use those of Steam, Lutris, Bottles and PortProton; listed by the games that use them, with filters for a few hundred; [winetricks](https://github.com/Winetricks/winetricks), `winecfg` and `regedit` from the app |
 | ⬇️ [Runners](https://firsttris.github.io/laufzeit/user-guide.html#runners) | Proton-GE, Proton-CachyOS and Wine (Kron4ek) from their GitHub releases, checksum-verified; any build in the runners folder shows up too |
 | 🚀 [Launching](https://firsttris.github.io/laufzeit/configuration.html#what-a-launch-sets-up) | Proton through umu-launcher in the Steam Linux Runtime with the UMU ID looked up; Wine with DXVK, VKD3D-Proton and wine-mono set up by itself |
 | 🎛️ [Tuning](https://firsttris.github.io/laufzeit/user-guide.html#game-settings) | [MangoHud](https://github.com/flightlessmango/MangoHud) with presets and a live preview, [Gamescope](https://github.com/ValveSoftware/gamescope), [GameMode](https://github.com/FeralInteractive/gamemode), [vkBasalt](https://github.com/DadSchoorse/vkBasalt), frame generation with [MAKO](https://github.com/eugeniosegala/MAKO), power profiles and every `PROTON_*` switch; set once for all games, changed per game |
@@ -201,8 +201,8 @@ All of them are good launchers; Laufzeit's focus is prefixes, with a command lin
 | | What it is | Next to Laufzeit |
 |---|---|---|
 | **Steam** | Valve's store, with Proton built in | Keep it for your Steam games. Laufzeit adds everything else to Steam as non-Steam games, artwork included, and can use Steam's prefixes |
-| **Lutris** | Launcher with install scripts from its community | Its prefixes can be imported; Laufzeit sets games up by itself or through an agent instead of scripts |
-| **Heroic** | Launcher for Epic, GOG and Amazon | Laufzeit uses the same tools (Legendary, gogdl, Nile) for these stores, next to your own games, discs and installers |
+| **Lutris** | Launcher with install scripts from its community | Its games can be imported, with prefixes and play times; Laufzeit sets games up by itself or through an agent instead of scripts |
+| **Heroic** | Launcher for Epic, GOG and Amazon | Its games can be imported; Laufzeit uses the same tools (Legendary, gogdl, Nile) for these stores, next to your own games, discs and installers |
 | **Bottles** | Wine environments ("bottles") for apps and games | Its bottles can be imported as prefixes; Laufzeit adds Proton through umu, store games and a library |
 | **PortProton** | Proton-based launcher | Its prefixes can be imported |
 
@@ -249,9 +249,9 @@ through Laufzeit, or add Laufzeit itself as a non-Steam game. In Game Mode it op
 </details>
 
 <details>
-<summary><b>Can I use my prefixes from Lutris, Bottles, Heroic or PortProton?</b></summary>
+<summary><b>Can I use my games and prefixes from Lutris, Bottles, Heroic or PortProton?</b></summary>
 
-Yes. Add the prefix folder under **Prefixes** and point the game at it. Laufzeit uses it as it is and
+Yes. **Add game** → **Import…** takes over the games of Heroic and Lutris. For the others, add the prefix folder under **Prefixes** and point the game at it. Laufzeit uses it as it is and
 doesn't move or convert anything.
 </details>
 

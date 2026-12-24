@@ -79,6 +79,9 @@ Laufzeit also picks up any Proton or Wine build placed in its runners folder, fo
 symlinked from Steam's `compatibilitytools.d`. See [Configuration & files](configuration.md#data) for
 where that folder is.
 
+**Games you have in Heroic or Lutris:** click **Import…** in the *Add game* dialog. See
+[Importing from Heroic and Lutris](user-guide.md#importing-from-heroic-and-lutris).
+
 **A prefix you already have**, for example from Lutris, Bottles, PortProton or Heroic, or a game's
 `compatdata/<appid>` folder from Steam: add it under **Prefixes** → **Add prefix** first. Laufzeit uses
 it as it is; for Steam's folders it picks the `pfx` folder inside automatically.

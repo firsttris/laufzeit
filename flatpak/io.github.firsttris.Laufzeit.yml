@@ -31,6 +31,10 @@ finish-args:
   - --filesystem=/run/udev:ro
   - --filesystem=xdg-data/umu:create
   - --filesystem=~/.var/app/com.valvesoftware.Steam
+  # Heroic's and Lutris' own Flatpaks, whose games can be taken over (read only).
+  - --filesystem=~/.var/app/com.heroicgameslauncher.hgl/config/heroic:ro
+  - --filesystem=~/.var/app/net.lutris.Lutris/config/lutris:ro
+  - --filesystem=~/.var/app/net.lutris.Lutris/data/lutris:ro
   - --filesystem=xdg-config/MangoHud:ro
   - --filesystem=xdg-run/gamescope-0
   - --talk-name=org.kde.StatusNotifierWatcher

@@ -15,7 +15,7 @@ use tauri::{AppHandle, Listener, Manager};
 use super::library::{all_entries, find_entry, LibraryEntry};
 use super::{absolute, config, table, Out};
 use crate::commands::games::LaunchingGames;
-use crate::commands::runners::{scan_runners, version_cmp};
+use crate::commands::runners::{default_runner, scan_runners};
 use crate::commands::stores::maintain::{
     check_store_updates, maintain_store_game, StoreMaintenance,
 };
@@ -28,7 +28,7 @@ use crate::commands::stores::{
 use crate::error::AppError;
 use crate::host_env::xdg_open;
 use crate::lock::LockExt;
-use crate::models::{Runner, RunnerChoice, RunnerKind, StoreKind};
+use crate::models::{Runner, RunnerChoice, StoreKind};
 
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum StoreArg {
@@ -93,18 +93,6 @@ pub(super) enum StoreCommand {
 /// (see `config::update_config` and `uninstall_store_game`).
 pub(super) fn changes_config(_command: &StoreCommand) -> bool {
     false
-}
-
-/// The runner a store game gets unless one is given: the newest Proton, or
-/// the newest runner of any kind without one.
-pub(crate) fn default_runner(runners: &[Runner]) -> Option<&Runner> {
-    let newest = |kind: Option<RunnerKind>| {
-        runners
-            .iter()
-            .filter(|r| kind.is_none_or(|kind| r.kind == kind))
-            .max_by(|a, b| version_cmp(&a.name, &b.name))
-    };
-    newest(Some(RunnerKind::Proton)).or_else(|| newest(None))
 }
 
 /// What `--runner` takes for the newest installed one, now and later.

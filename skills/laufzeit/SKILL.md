@@ -18,6 +18,8 @@ open: it shows every change within a second, so they can watch and try a game ri
 - **Back up before a larger change** (many games, a restore, moving prefixes):
   `laufzeit backup create`. `laufzeit backup restore <file>` undoes it, and a restore is itself
   undoable with `laufzeit backup restore 1`.
+- **Games the user has in Heroic or Lutris** are taken over with `laufzeit game import` (lists them)
+  and `laufzeit game import <key>…`, prefix and settings included; don't set those up by hand.
 - **Back up a game's saves before you move or change its prefix**: `laufzeit game saves backup <game>`,
   and `laufzeit game saves restore <game> 1` puts them back, in another prefix too.
 - **Run it on the user's desktop**, not over SSH: launches and installers need the desktop session.

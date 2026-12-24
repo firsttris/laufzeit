@@ -56,6 +56,7 @@ its name, or by a part of its name that only one game has: `laufzeit game launch
 | `game show <game>` | Shows all of a game's settings |
 | `game add --exe <exe> --prefix <dir> --runner <id> [settings]` | Adds a game. A prefix Laufzeit doesn't know yet is added (and created) first. Without `--name`, the name comes from the `.exe` |
 | `game install <installer> --prefix <dir> [--runner <id>] [--name] [--exe] [--setup] [settings] [-- <installer args>…]` | Runs a game's installer in a prefix and adds the game it installed. The installer is a setup `.exe` or `.msi`, or a disc image (`.iso`). Without `--runner`, the newest Proton. See [Installing from a setup file or a disc](#installing-from-a-setup-file-or-a-disc) |
+| `game import [<game>…] [--all] [--from heroic\|lutris]` | Lists the games [Heroic and Lutris](user-guide.md#importing-from-heroic-and-lutris) have installed. With games named by key or name, or `--all`, adds them with their prefixes, settings and play times |
 | `game edit <game> [--name] [--exe] [--prefix] [--runner] [--clear-env] [settings]` | Changes a game. Whatever you don't pass stays as it is |
 | `game saves backup <game>` | Backs up the game's [saves](user-guide.md#save-games) |
 | `game saves list <game>` | Lists the backups of its saves, newest first |

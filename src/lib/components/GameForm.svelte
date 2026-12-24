@@ -52,6 +52,7 @@
     initialRunnerId,
     onSuccess,
     onRunSetup,
+    onImport,
   }: {
     existingGame?: Game;
     // Prefills a fresh (non-`existingGame`) form, e.g. from a shortcut
@@ -63,6 +64,8 @@
     onSuccess?: () => void;
     // Offered when the chosen program is a setup, not a game.
     onRunSetup?: (exePath: string) => void;
+    // To the games of Heroic and Lutris, offered while nothing's chosen yet.
+    onImport?: () => void;
   } = $props();
 
   // A new game gets a prefix of its own unless one is picked.
@@ -424,6 +427,11 @@
           {m.gameForm_setupHint()}
           <button type="button" class="small" onclick={() => onRunSetup?.(exePath)}>{m.library_runSetup()}</button>
         </span>
+      {:else if !existingGame && onImport && !exePath}
+        <span class="setup-hint import">
+          {m.gameForm_importHint()}
+          <button type="button" class="small" onclick={onImport}>{m.gameForm_import()}</button>
+        </span>
       {/if}
     </label>
 
@@ -634,6 +642,10 @@
     color: var(--text-muted);
     font-size: 0.87rem;
     margin: 0;
+  }
+
+  .setup-hint.import {
+    color: var(--text-muted);
   }
 
   .setup-hint {

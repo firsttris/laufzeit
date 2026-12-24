@@ -45,6 +45,7 @@ use commands::graphics_layers::{
     get_directx_layers_status, list_directx_layer_versions, set_directx_layer_version,
     update_directx_layers,
 };
+use commands::import::{import_games, list_importable_games};
 use commands::latest_runners::use_latest_runners;
 use commands::library::{
     create_category, delete_category, get_library, rename_category, set_favorite, set_hidden,
@@ -506,6 +507,8 @@ pub fn run() {
             list_backups,
             inspect_backup,
             restore_backup,
+            list_importable_games,
+            import_games,
             list_save_backups,
             back_up_saves,
             restore_saves,

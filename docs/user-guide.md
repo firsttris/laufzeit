@@ -4,6 +4,7 @@ A tour of everything Laufzeit does. New to Laufzeit? Start with [Getting started
 
 - [The library](#the-library)
 - [Adding and editing games](#adding-and-editing-games)
+- [Importing from Heroic and Lutris](#importing-from-heroic-and-lutris)
 - [Installing a game from its setup program](#installing-a-game-from-its-setup-program)
 - [Stores (Epic Games, GOG, Amazon)](#stores-epic-games-gog-amazon)
 - [Prefixes](#prefixes)
@@ -225,6 +226,20 @@ you see when editing a game. The **General** tab holds what every game needs:
 
 The other tabs (**Performance**, **Graphics**, **Overlay**, and **Proton** for a Proton runner)
 override the global settings for this game only. See [Game settings](#game-settings).
+
+## Importing from Heroic and Lutris
+
+**Add game** → **Import…** lists the Windows games [Heroic](https://heroicgameslauncher.com/) and
+[Lutris](https://lutris.net/) have installed, from their normal installs and their Flatpaks. Pick the
+ones you want; an empty library offers it right on its page.
+
+A game comes with its prefix, so its saves are there, its variables, arguments and DLL overrides, and
+how long you've played it. It keeps the runner it had if Laufzeit has one of the same name, and gets
+the newest Proton otherwise. Nothing is moved or changed: the game still works in the other launcher
+too. Gamescope, wrapper scripts and the like aren't taken over; set those under **Settings**.
+
+Laufzeit starts imported store games directly, without their store's login. Most don't mind. For one
+that does, connect the account under **Stores** and install the game from there.
 
 ## Installing a game from its setup program
 

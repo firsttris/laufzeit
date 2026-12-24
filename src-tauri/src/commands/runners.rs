@@ -114,6 +114,18 @@ pub(crate) fn newest_of<'a>(runners: &'a [Runner], family: &str) -> Option<&'a R
         .max_by(|a, b| version_cmp(&a.name, &b.name))
 }
 
+/// The runner a game gets unless one is given: the newest Proton, or
+/// the newest runner of any kind without one.
+pub(crate) fn default_runner(runners: &[Runner]) -> Option<&Runner> {
+    let newest = |kind: Option<RunnerKind>| {
+        runners
+            .iter()
+            .filter(|r| kind.is_none_or(|kind| r.kind == kind))
+            .max_by(|a, b| version_cmp(&a.name, &b.name))
+    };
+    newest(Some(RunnerKind::Proton)).or_else(|| newest(None))
+}
+
 /// Scans `runners_dir` for valid runner folders. Shared by `list_runners` and
 /// `find_runner` so both see the exact same set of recognized runners.
 pub fn scan_runners(runners_dir: &Path) -> Result<Vec<Runner>, String> {

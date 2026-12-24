@@ -74,6 +74,7 @@
     onEditArtwork,
     onAddNew,
     onRunSetup,
+    onImport,
     onConnectStore,
     onInstallStoreGame,
     onShowPrefix,
@@ -85,6 +86,8 @@
     onEditArtwork: (game: Game) => void;
     onAddNew: () => void;
     onRunSetup: () => void;
+    // Taking over the games of Heroic and Lutris.
+    onImport: () => void;
     onConnectStore: () => void;
     onInstallStoreGame: (game: StoreGame) => void;
     onShowPrefix?: (path: string) => void;
@@ -546,7 +549,7 @@
       {#if nativeLibrary}
         <p class="native-library">{m.gameList_emptyLibrary_nativeFound({ path: nativeLibrary })}</p>
       {/if}
-      <FirstSteps {onAddNew} {onRunSetup} {onConnectStore} />
+      <FirstSteps {onAddNew} {onRunSetup} {onConnectStore} {onImport} />
     </div>
   {:else if shown.installed.length === 0 && shown.available.length === 0}
     {#if query.trim()}

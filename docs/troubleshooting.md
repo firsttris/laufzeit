@@ -83,6 +83,10 @@ No. For games you own on Steam, Steam's Proton integration is the simplest choic
 everything else: GOG, Epic, itch.io, EA, Ubisoft and Battle.net installers, standalone games and old
 CD games. You can still add those to Steam through Laufzeit.
 
+**Can I take my games over from Heroic or Lutris?**
+Yes, with their prefixes and play times: **Add game** → **Import…**. See
+[Importing from Heroic and Lutris](user-guide.md#importing-from-heroic-and-lutris).
+
 **Can I use my existing prefixes from Lutris, Bottles, Heroic or PortProton?**
 Yes. Add the prefix folder under **Prefixes** and point the game at it. Laufzeit uses the prefix as it
 is and doesn't move or convert anything.

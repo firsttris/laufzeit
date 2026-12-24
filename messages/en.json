@@ -1005,5 +1005,17 @@
   "saves_deleteTitle": "Delete this backup?",
   "saves_deleteMessage": "The backup from {date} is deleted for good. The game's saves stay.",
   "backendErrors_no_saves": "There are no saves in the prefix yet. A game that keeps them in its own folder can't be backed up here.",
-  "backendErrors_prefix_not_set_up": "The prefix isn't set up yet. Start the game once, then restore the saves."
+  "backendErrors_prefix_not_set_up": "The prefix isn't set up yet. Start the game once, then restore the saves.",
+  "import_title": "Import from Heroic or Lutris",
+  "import_looking": "Looking for games…",
+  "import_hint": "The games come with their prefixes, settings and play times. Nothing is moved, so they still work in the other launcher.",
+  "import_all": "All {count} games",
+  "import_storeHint": "Store games start without their store's login. If one asks for it, install it from the store in Laufzeit instead.",
+  "import_none": "No installed Windows games found in Heroic or Lutris.",
+  "import_allThere": "Every game from Heroic and Lutris is in your library already.",
+  "import_submit": "Import {count}",
+  "import_busy": "Importing…",
+  "firstSteps_importText": "{count} found on this computer, with their prefixes and play times.",
+  "gameForm_importHint": "Already have games in Heroic or Lutris?",
+  "gameForm_import": "Import…"
 }
