@@ -54,7 +54,7 @@ before editing the file.
 | `stores/amazon/` | Nile's config (`nile-config/nile/`: your Amazon login, the game list, the installed games and their manifests, the Amazon Games SDK) and the cached game list (`library.json`). |
 | `prefixes/` | The prefixes created for store games, one per game (`epic-<app>`, `gog-<id>`, `amazon-<id>`), and those of games added without choosing one, named after the game. |
 | `exe-icons/` | Icons extracted from the games' `.exe` files. |
-| `backups/` | The automatic backups, when turned on under **Backup**, and the one made before every restore. Another folder can be picked there. |
+| `backups/` | The automatic backups, unless turned off under **Backup**, and the one made before every restore. Another folder can be picked there. |
 | `saves/<game-id>/` | The backups of each game's saves. They stay when the game is removed. |
 | `mangohud/`, `vkbasalt/` | The MangoHud and vkBasalt config of each game, written on every launch. |
 | `logs/<game-id>/` | The last 10 launch logs of each game. |
@@ -155,12 +155,12 @@ VKD3D-Proton.
 - **To back up your library**, use **Backup** in the sidebar or `laufzeit backup create` (see
   [Backup and restore](user-guide.md#backup-and-restore)): one file with `config.json`, the artwork
   and the exe icons. Copying `~/.config/com.tristan.laufzeit/config.json` and
-  `~/.local/share/com.tristan.laufzeit/artwork/` by hand works too. Save games live in the prefixes,
-  so back those up separately.
-- **Automatic backups** are off until you turn them on under **Backup**. They go to
+  `~/.local/share/com.tristan.laufzeit/artwork/` by hand works too. Save games are
+  [backed up per game](user-guide.md#save-games), into `saves/` there.
+- **Automatic backups** are made every week unless you turn them off under **Backup**. They go to
   `~/.local/share/com.tristan.laufzeit/backups/` unless you pick another folder there, which gets a
-  `laufzeit-<computer>` folder of its own: one every few days (daily by default), and one before
-  every restore; the newest 7 are kept unless you set another number.
+  `laufzeit-<computer>` folder of its own: one every few days (weekly by default), and one before
+  every restore; the newest 4 are kept unless you set another number.
 - **To start over**, quit Laufzeit and remove `~/.config/com.tristan.laufzeit/`. To free the space
   runners and caches take, also remove `~/.local/share/com.tristan.laufzeit/`. Neither touches your
   prefixes or games.

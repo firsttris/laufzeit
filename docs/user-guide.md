@@ -681,9 +681,10 @@ back those up [per game](#save-games)), nor are your store logins.
   API keys and the GitHub token only go in when you tick the box.
 - **Restore from file…** replaces the library and all settings with a backup's. Laufzeit shows what's
   in it first and asks.
-- **Automatic backups** are off by default. Turned on, Laufzeit backs up by itself when it starts,
-  once the last backup is old enough (every day by default, or every few days as you set it) and
-  something changed since. You can also set how many are kept and the folder they go to. Laufzeit
+- **Automatic backups** are on in a new installation: Laufzeit backs up by itself when it starts, once
+  the last backup is old enough (a week, or as you set it) and something changed since. The newest
+  four are kept; you can change that and the folder they go to, or turn them off. If you've used
+  Laufzeit since before this was the default, your setting stays as it was. Laufzeit
   always backs up right before a restore, even with automatic backups off. They're listed with
   **Restore**, so a restore, or a change an agent made, can be undone. Each takes about as much space
   as your covers and icons together.

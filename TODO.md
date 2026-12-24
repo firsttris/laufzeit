@@ -15,7 +15,7 @@ What the review of 0.3.6 found, in the order it's worked through. `[x]` done, `[
 
 - [x] Update and repair installed store games (against the tools' code and output; not tried with a store account yet)
 - [x] Back up and restore save games, per game
-- [ ] Automatic backups on by default
+- [x] Automatic backups on by default
 - [ ] Import games from Heroic and Lutris, not only their prefixes
 - [ ] Explain a failed start: known patterns in the log, with the fix one click away
 - [ ] Cloud saves for Epic and GOG

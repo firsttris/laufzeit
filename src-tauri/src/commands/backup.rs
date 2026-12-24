@@ -7,7 +7,7 @@
 //!
 //! Laufzeit also backs up by itself, into `backups/` under the data dir or
 //! the folder the user picked: before every restore, so a restore can
-//! always be undone, and when the user turned automatic backups on, every
+//! always be undone, and unless the user turned automatic backups off, every
 //! few days when the window opens. The newest few of those are kept (see
 //! `BackupConfig`).
 
@@ -713,9 +713,16 @@ fn automatic_backup(
     Ok(info)
 }
 
+/// Whether to make automatic backups. Not of a library without games: on
+/// the very first start it would only put off the first real one, and after
+/// the config was lost, it would push out the backups that still have them.
+fn automatic_wanted(settings: &BackupConfig, has_games: bool) -> bool {
+    settings.automatic && has_games
+}
+
 /// The automatic backup, when the window opens (or they were just turned
-/// on): only when the user turned them on, it's due, and something changed
-/// since the last one. Best-effort; the window's Backup page is told.
+/// on): only when they're on, one is due, and something changed since the
+/// last one. Best-effort; the window's Backup page is told.
 pub fn daily_backup(app: &AppHandle) {
     let Ok(locations) = Locations::of(app) else {
         return;
@@ -723,7 +730,10 @@ pub fn daily_backup(app: &AppHandle) {
     let now = SystemTime::now();
     clean_leftovers(&locations, now);
     let settings = app.state::<ConfigState>().locked().backup.clone();
-    if !settings.automatic || !automatic_due(&locations.backups_dir, now, settings.interval_days) {
+    let has_games = !app.state::<ConfigState>().locked().games.is_empty();
+    if !automatic_wanted(&settings, has_games)
+        || !automatic_due(&locations.backups_dir, now, settings.interval_days)
+    {
         return;
     }
     let newest = automatic_backups(&locations.backups_dir)

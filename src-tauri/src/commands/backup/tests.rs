@@ -246,14 +246,18 @@ fn automatic_backups_are_kept_to_the_newest_and_daily_once_a_day() {
 }
 
 #[test]
-fn automatic_backups_are_off_unless_turned_on_and_go_where_the_user_says() {
+fn automatic_backups_are_on_unless_turned_off_and_go_where_the_user_says() {
     let defaults = BackupConfig::default();
-    assert!(!defaults.automatic);
-    assert_eq!((defaults.interval_days, defaults.keep), (1, 7));
-    // An older config without the settings reads as off.
+    assert!(automatic_wanted(&defaults, true));
+    assert!(!automatic_wanted(&defaults, false));
+    assert_eq!((defaults.interval_days, defaults.keep), (7, 4));
     let config: AppConfig =
         serde_json::from_value(serde_json::json!({ "runners_dir": "/r" })).unwrap();
     assert_eq!(config.backup, defaults);
+    // One that says they're off, by the user or as the default once was.
+    let off: BackupConfig =
+        serde_json::from_value(serde_json::json!({ "automatic": false })).unwrap();
+    assert!(!automatic_wanted(&off, true));
 
     let data = Path::new("/data");
     assert_eq!(backups_dir(data, &defaults), Path::new("/data/backups"));
