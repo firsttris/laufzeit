@@ -989,5 +989,21 @@
   "downloads_updates": "Updates",
   "downloads_updateAll": "Update all",
   "downloads_checkUpdates": "Look for updates",
-  "downloads_checking": "Looking for updates…"
+  "downloads_checking": "Looking for updates…",
+  "saves_title": "Save games",
+  "saves_none": "No backup of this game's saves yet.",
+  "saves_shared": "Its prefix is shared, so the saves of these games are in the backup too: {games}.",
+  "saves_backUp": "Back up now",
+  "saves_busy": "Working…",
+  "saves_restore": "Restore",
+  "saves_restoreTitle": "Restore these saves?",
+  "saves_restoreMessage": "The saves and settings from {date} replace the ones there are now. Those are backed up first, so you can undo it.",
+  "saves_restored": "Restored. The saves from before are in the list too.",
+  "saves_beforeRestore": "Before a restore",
+  "saves_delete": "Delete",
+  "saves_deleteFrom": "Delete the backup from {date}",
+  "saves_deleteTitle": "Delete this backup?",
+  "saves_deleteMessage": "The backup from {date} is deleted for good. The game's saves stay.",
+  "backendErrors_no_saves": "There are no saves in the prefix yet. A game that keeps them in its own folder can't be backed up here.",
+  "backendErrors_prefix_not_set_up": "The prefix isn't set up yet. Start the game once, then restore the saves."
 }

@@ -55,6 +55,7 @@ use crate::tray::WindowVisible;
 mod backup;
 mod install;
 mod library;
+mod saves;
 mod skill;
 mod store;
 
@@ -174,6 +175,9 @@ enum GameCommand {
         #[arg(long)]
         print: bool,
     },
+    /// Back up and restore a game's saves
+    #[command(subcommand)]
+    Saves(saves::SavesCommand),
     /// Pick artwork from SteamGridDB (needs its API key)
     Artwork(ArtworkArgs),
     /// Create a desktop or start menu shortcut
@@ -1031,6 +1035,7 @@ async fn game_command(app: &AppHandle, out: Out, command: GameCommand) -> Result
             }
             out.print(&latest, || latest.display().to_string())
         }
+        GameCommand::Saves(command) => saves::saves_command(app, out, command),
         GameCommand::Artwork(args) => artwork(app, out, args).await,
         GameCommand::Shortcut { game, place } => {
             let game = lookup_game(app, &game)?;

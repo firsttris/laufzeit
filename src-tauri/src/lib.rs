@@ -62,6 +62,7 @@ use commands::runner_downloads::{
     download_runner, list_runner_releases, list_runner_sources, remove_leftovers,
 };
 use commands::runners::{delete_runner, list_runners};
+use commands::saves::{back_up_saves, delete_save_backup, list_save_backups, restore_saves};
 use commands::steam::{export_to_steam, list_steam_games, remove_from_steam};
 use commands::steam_match::{search_steam_games, set_steam_game};
 use commands::steamgriddb::{
@@ -505,6 +506,10 @@ pub fn run() {
             list_backups,
             inspect_backup,
             restore_backup,
+            list_save_backups,
+            back_up_saves,
+            restore_saves,
+            delete_save_backup,
             get_backup_config,
             save_backup_config,
             get_library,

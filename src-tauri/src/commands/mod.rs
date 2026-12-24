@@ -25,6 +25,7 @@ pub mod proton_options;
 pub mod rawg;
 pub mod runner_downloads;
 pub mod runners;
+pub mod saves;
 pub mod shell_link;
 pub mod steam;
 pub mod steam_features;

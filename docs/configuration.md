@@ -55,6 +55,7 @@ before editing the file.
 | `prefixes/` | The prefixes created for store games, one per game (`epic-<app>`, `gog-<id>`, `amazon-<id>`), and those of games added without choosing one, named after the game. |
 | `exe-icons/` | Icons extracted from the games' `.exe` files. |
 | `backups/` | The automatic backups, when turned on under **Backup**, and the one made before every restore. Another folder can be picked there. |
+| `saves/<game-id>/` | The backups of each game's saves. They stay when the game is removed. |
 | `mangohud/`, `vkbasalt/` | The MangoHud and vkBasalt config of each game, written on every launch. |
 | `logs/<game-id>/` | The last 10 launch logs of each game. |
 | `logs/prefixes/<prefix>/` | The last 10 logs of setup programs, winetricks and Wine tools run in a prefix. |

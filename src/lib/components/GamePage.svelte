@@ -53,6 +53,7 @@
   import NotesBox from "./NotesBox.svelte";
   import QuickSettings from "./QuickSettings.svelte";
   import Requirements from "./Requirements.svelte";
+  import SavesBox from "./SavesBox.svelte";
   import SetupBox from "./SetupBox.svelte";
   import TrailerPlayer from "./TrailerPlayer.svelte";
   import StoreInstallError from "./StoreInstallError.svelte";
@@ -421,6 +422,7 @@
       {#if game}
         <QuickSettings {game} onMore={() => onEdit(game)} />
         <NotesBox {game} />
+        <SavesBox {game} />
         <SetupBox {game} added={activity?.added_at ? date(activity.added_at) : null} {onShowPrefix} />
       {/if}
 

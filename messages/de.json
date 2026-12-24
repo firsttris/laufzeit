@@ -989,5 +989,21 @@
   "downloads_updates": "Updates",
   "downloads_updateAll": "Alle aktualisieren",
   "downloads_checkUpdates": "Nach Updates suchen",
-  "downloads_checking": "Suche nach Updates…"
+  "downloads_checking": "Suche nach Updates…",
+  "saves_title": "Spielstände",
+  "saves_none": "Noch keine Sicherung der Spielstände.",
+  "saves_shared": "Der Prefix wird geteilt, in der Sicherung sind also auch die Spielstände von: {games}.",
+  "saves_backUp": "Jetzt sichern",
+  "saves_busy": "Einen Moment…",
+  "saves_restore": "Wiederherstellen",
+  "saves_restoreTitle": "Spielstände wiederherstellen?",
+  "saves_restoreMessage": "Die Spielstände und Einstellungen vom {date} ersetzen die jetzigen. Diese werden vorher gesichert, du kannst es also rückgängig machen.",
+  "saves_restored": "Wiederhergestellt. Die Spielstände von vorher stehen auch in der Liste.",
+  "saves_beforeRestore": "Vor einer Wiederherstellung",
+  "saves_delete": "Löschen",
+  "saves_deleteFrom": "Sicherung vom {date} löschen",
+  "saves_deleteTitle": "Diese Sicherung löschen?",
+  "saves_deleteMessage": "Die Sicherung vom {date} wird endgültig gelöscht. Die Spielstände selbst bleiben.",
+  "backendErrors_no_saves": "Im Prefix liegen noch keine Spielstände. Speichert ein Spiel sie in seinem eigenen Ordner, lassen sie sich hier nicht sichern.",
+  "backendErrors_prefix_not_set_up": "Der Prefix ist noch nicht eingerichtet. Starte das Spiel einmal und stelle die Spielstände dann wieder her."
 }

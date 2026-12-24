@@ -675,7 +675,7 @@ the latest with **Show log** after an error. All logs are plain text files; see
 **Backup** in the sidebar keeps your library safe: the games, the prefix list, every setting, your
 categories, favorites and play times, and the covers and icons, in one `.tar.gz` file. The prefixes
 and the games' own files stay where they are and aren't in it (save games live in the prefixes, so
-back those up separately), nor are your store logins.
+back those up [per game](#save-games)), nor are your store logins.
 
 - **Create backup…** saves one to a file you pick, to keep or to take to another computer. The
   API keys and the GitHub token only go in when you tick the box.
@@ -692,6 +692,26 @@ A restore keeps your API keys when the backup has none, this computer's runners 
 settings. On
 another computer, the prefixes and
 games have to be at the same paths for the games to start, and the stores need connecting again.
+
+### Save games
+
+**Save games** on a game's page backs up its saves and puts them back:
+
+- **Back up now** saves them, with the game's settings, to Laufzeit's data folder.
+- **Restore** puts a backup in place of what's there. The saves from before are backed up first and
+  show up in the list, so a restore can be undone. The last three of those are kept; your own backups
+  stay until you delete them.
+
+Windows games keep their saves in the user folder of the prefix (*Documents*, *Saved Games* and
+*AppData*), and Laufzeit backs that up as a whole, without the caches. A few things follow from it:
+
+- Games that share a prefix share the backup as well. Laufzeit names them before you restore one.
+- A game that saves in its own install folder isn't covered.
+- With some prefixes made outside of Laufzeit, *Documents* leads to your own documents folder. It's
+  left out then.
+
+If you remove a game and add it again under the same name, its backups are back too. The game, and any
+other in its prefix, has to be closed for either.
 
 ## Language
 

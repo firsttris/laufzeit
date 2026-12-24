@@ -69,6 +69,8 @@ export type { StoreInstallFinishedPayload } from "./bindings/StoreInstallFinishe
 export type { StoreInstallInfo } from "./bindings/StoreInstallInfo";
 export type { StoreInstallOptions } from "./bindings/StoreInstallOptions";
 export type { StoreInstallProgressPayload } from "./bindings/StoreInstallProgressPayload";
+export type { SaveBackup } from "./bindings/SaveBackup";
+export type { SaveBackups } from "./bindings/SaveBackups";
 export type { StoreKind } from "./bindings/StoreKind";
 export type { StoreLink } from "./bindings/StoreLink";
 export type { StoreMaintenance } from "./bindings/StoreMaintenance";

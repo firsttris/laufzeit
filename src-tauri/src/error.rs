@@ -38,6 +38,10 @@ pub enum AppError {
     PrefixInUse {
         game_name: String,
     },
+    /// saves::back_up_saves — nothing in the prefix looks like a save.
+    NoSaves,
+    /// saves::restore_saves — the prefix has no folders to put saves in yet.
+    PrefixNotSetUp,
     /// updates::fetch_manifest — GitHub couldn't be reached, or the newest
     /// release has no update information.
     UpdateCheckFailed {
