@@ -162,7 +162,7 @@ pub fn list_importable_games(state: State<ConfigState>) -> Result<Vec<Importable
 }
 
 /// Adds the games with these keys to the library, with their prefixes, and
-/// how long they've been played.
+/// how long they've been played. One whose exe is there already is left out.
 #[tauri::command(async)]
 pub fn import_games(
     app: AppHandle,
@@ -173,6 +173,15 @@ pub fn import_games(
     let mut added = Vec::new();
     for game in found_games() {
         if !keys.contains(&game.key) {
+            continue;
+        }
+        // Both launchers may have it, and the first one's was just added.
+        let present = state
+            .locked()
+            .games
+            .iter()
+            .any(|known| same_file(&known.exe_path, &game.exe_path));
+        if present {
             continue;
         }
         let (runner_id, runner_choice) = runner_for(&game, &runners)?;
