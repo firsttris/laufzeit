@@ -4,28 +4,11 @@
   import type { Entry } from "#lib/libraryView.ts";
   import { gameRunState } from "#lib/stores/games.ts";
   import { storeCoverUrl, storeInstalls } from "#lib/stores/gameStores.ts";
-  import { getGameCover } from "#lib/stores/steamgriddb.ts";
+  import { gameCoverUrl } from "#lib/stores/steamgriddb.ts";
 
   let { entry, start, onOpen, onFocus }: { entry: Entry; start: boolean; onOpen: () => void; onFocus: () => void } = $props();
 
-  // Only what decides on the cover, or every refresh would fetch it again.
-  let gameId = $derived(entry.kind === "game" && entry.game.cover_url ? entry.game.id : null);
-  let gridId = $derived(entry.kind === "game" ? entry.game.cover_grid_id : null);
-  let cover = $state<string | null>(null);
-  let coverSrc = $derived(entry.kind === "store" ? storeCoverUrl(entry.storeGame) : cover);
-  $effect(() => {
-    cover = null;
-    if (!gameId) return;
-    let stale = false;
-    getGameCover(gameId, gridId)
-      .then((src) => {
-        if (!stale) cover = src;
-      })
-      .catch(() => {});
-    return () => {
-      stale = true;
-    };
-  });
+  let coverSrc = $derived(entry.kind === "store" ? storeCoverUrl(entry.storeGame) : gameCoverUrl(entry.game));
 
   // A cover that doesn't load leaves the name.
   let broken = $state<string | null>(null);

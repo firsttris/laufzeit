@@ -179,6 +179,7 @@ await nav("Downloads").click();
 await page.getByText("Skyforge Arena").waitFor();
 await shot("downloads");
 
+await nav("Settings").click();
 await nav("Overlay").click();
 await page.getByText("Background opacity").waitFor();
 await shot("settings");

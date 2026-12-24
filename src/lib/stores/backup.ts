@@ -17,7 +17,7 @@ export async function saveBackupConfig(config: BackupConfig): Promise<BackupConf
   return await invoke<BackupConfig>("save_backup_config", { config });
 }
 
-/** The automatic backups (when turned on, and before every restore), newest first. */
+/** The automatic backups (unless turned off, and before every restore), newest first. */
 export async function listBackups(): Promise<BackupInfo[]> {
   return await invoke<BackupInfo[]>("list_backups");
 }

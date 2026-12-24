@@ -644,6 +644,33 @@ fn cached_asset(
     Ok(path.exists().then(|| path.to_string_lossy().into_owned()))
 }
 
+/// A game as the window lists it: with its cover, which every card shows.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct ListedGame {
+    #[serde(flatten)]
+    pub game: Game,
+    /// The cached cover's file; none is chosen, or it's missing, without.
+    pub cover_path: Option<String>,
+}
+
+pub(crate) fn listed(games: Vec<Game>, artwork_dir: &Path) -> Vec<ListedGame> {
+    games
+        .into_iter()
+        .map(|game| {
+            let cover_path = Slot::Cover
+                .url(&game)
+                .map(|url| {
+                    let extension = image_extension(url);
+                    asset_cache_path(artwork_dir, game.id, Slot::Cover.suffix(), extension)
+                })
+                .filter(|path| path.exists())
+                .map(|path| path.to_string_lossy().into_owned());
+            ListedGame { game, cover_path }
+        })
+        .collect()
+}
+
 /// Clears a game's image for a slot and deletes its cached file.
 /// Deliberately keeps `steamgriddb_id`, so the picker can jump straight back
 /// to that game's images rather than making the user search again.
@@ -676,15 +703,6 @@ pub async fn set_game_cover(
         image_url,
     )
     .await
-}
-
-#[tauri::command(async)]
-pub fn get_game_cover(
-    app: AppHandle,
-    state: State<ConfigState>,
-    game_id: String,
-) -> Result<Option<String>, AppError> {
-    cached_asset(&app, &state, &game_id, Slot::Cover)
 }
 
 #[tauri::command(async)]

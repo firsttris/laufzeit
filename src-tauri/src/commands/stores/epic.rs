@@ -19,6 +19,9 @@ use super::{StoreInstallInfo, StoreLaunch, StoreLibraryEntry};
 use crate::host_env::host_command;
 use crate::models::StorePrerequisites;
 
+mod updates;
+pub use updates::{maintain_args, parse_outdated, update_check_args};
+
 /// Where Legendary's own login page sends the user: Epic's login, which
 /// ends on a JSON page holding the one-time `authorizationCode` to pass to
 /// `legendary auth --code`.
@@ -231,9 +234,13 @@ pub fn install_args(app_name: &str, base_dir: &Path) -> Vec<OsString> {
 /// The percentage from one of Legendary's progress lines
 /// (`[DLManager] INFO: = Progress: 12.34% (123/1000), Running for …`), or
 /// gogdl's, which are the same without the `%`
-/// (`[PROGRESS] INFO: = Progress: 12.34 1234/10000, Running for …`).
+/// (`[PROGRESS] INFO: = Progress: 12.34 1234/10000, Running for …`), or a
+/// repair's while it checks the files (`Verification progress: 3/40 (7.5%)`).
 pub fn parse_progress(line: &str) -> Option<f64> {
-    let rest = line.split_once("= Progress:")?.1.trim_start();
+    let rest = match line.split_once("Verification progress:") {
+        Some((_, rest)) => rest.split_once('(')?.1,
+        None => line.split_once("= Progress:")?.1.trim_start(),
+    };
     let number: String = rest
         .chars()
         .take_while(|c| c.is_ascii_digit() || *c == '.')
@@ -303,7 +310,7 @@ pub fn launch_args(app_name: &str, offline: bool) -> Vec<String> {
         "launch".to_string(),
         app_name.to_string(),
         "--json".to_string(),
-        // Laufzeit doesn't update games yet; an outdated install should
+        // When to update is the user's choice; an outdated install should
         // still start rather than be refused.
         "--skip-version-check".to_string(),
     ];

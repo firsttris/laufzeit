@@ -48,6 +48,7 @@ const games = GAMES.map(([id, name, runner, store]) => {
     launch_args: "",
     notes: "",
     icon: null,
+    cover_path: `/demo/artwork/${id}.svg`,
     steamgriddb_id: null,
     cover_grid_id: null,
     cover_url: `https://cdn2.steamgriddb.com/grid/${id}.svg`,
@@ -63,6 +64,7 @@ const games = GAMES.map(([id, name, runner, store]) => {
           app_name: store[1],
           install_path: `${HOME}/Games/${folder}`,
           prerequisites: [],
+          cloud_saves: false,
         }
       : null,
   };
@@ -79,12 +81,14 @@ const storeGames = [
     .map((g) => ({
       store: g.store.store,
       app_name: g.store.app_name,
+      update_available: false,
       title: g.name,
       cover_path: `${ART}/${g.id}.svg`,
       game_id: g.id,
     })),
   ...STORE_ONLY.map(([store, app, title]) => ({
     store,
+    update_available: false,
     app_name: app,
     title,
     cover_path: `${ART}/${store}-${app}.svg`,
@@ -375,6 +379,8 @@ export function demoData(version, today = new Date()) {
     releases,
     answers: {
       list_games: games,
+      list_importable_games: [],
+      list_save_backups: { backups: [], shared_with: [] },
       list_store_games: storeGames,
       list_store_installs: [
         { store: "epic", app_name: "Juniper", percent: 63 },
@@ -499,11 +505,6 @@ export function installDemo(data) {
     return id;
   }
 
-  const coverOf = (gameId) => {
-    const game = data.games.find((g) => g.id === gameId);
-    return game?.cover_url ? `/demo/artwork/${game.id}.svg` : null;
-  };
-
   function answer(cmd, args = {}) {
     switch (cmd) {
       case "plugin:event|listen":
@@ -527,8 +528,6 @@ export function installDemo(data) {
         return null;
       case "plugin:app|version":
         return data.version;
-      case "get_game_cover":
-        return coverOf(args.gameId);
       case "get_game_icon":
         return null;
       case "get_compatibility":

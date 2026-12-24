@@ -69,7 +69,8 @@ bun run tauri build   # release binary and bundles
 | `bun run format` | Formats the frontend with Biome |
 | `bun run test` | Frontend tests (Vitest) |
 | `bun run screenshots` | Takes the screenshots in `docs/` from a demo library (see [Screenshots](#screenshots)) |
-| `cargo test` | Backend tests; also regenerates `src/lib/bindings` |
+| `cargo test` | Backend tests, the [end-to-end tests](#end-to-end-tests) included; also regenerates `src/lib/bindings` |
+| `cargo llvm-cov --summary-only` | Measures how much of the backend the tests reach (needs [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov)) |
 | `cargo clippy --all-targets -- -D warnings` | Backend lints, as CI runs them |
 | `cargo fmt` | Formats the backend |
 
@@ -102,6 +103,8 @@ src-tauri/
     models.rs           The persisted data model (games, settings)
     error.rs            AppError, the structured error every command returns
     tray.rs, locale.rs  Tray menu, and the texts Rust renders itself
+    browser_profile.rs  Which Chromium profile a process uses: one each
+  tests/                End-to-end tests of the program itself
   tauri.conf.json       Window, CSP, asset protocol scope, bundling
 .cargo/config.toml      Where ts-rs writes the TypeScript bindings
 ```
@@ -111,7 +114,7 @@ src-tauri/
 | Module | Responsibility |
 | --- | --- |
 | `backup` | Backups and restoring them, the automatic backups and their settings |
-| `games` | The library, launching and stopping games, installers, shortcuts, the `--run` headless mode |
+| `games` | The library, launching and stopping games, installers, shortcuts, the `--run` headless mode. `games/plan.rs` works out a launch's command and variables without starting anything |
 | `prefixes` | The prefix list, and finding the real prefix inside a Steam compatdata folder |
 | `runners` | Detecting runners and building the commands that run them |
 | `runner_downloads` | Listing, downloading, verifying and unpacking runner releases |
@@ -221,6 +224,19 @@ differ from what the Rust types generate.
   `env::fake(...)`. Temporary folders are `TestDir`s, removed when the test ends.
 - **Frontend:** Vitest tests in `tests/` cover the pure helpers, the games store with a mocked Tauri
   API, and the message files.
+
+### End-to-end tests
+
+`src-tauri/tests/play_a_game.rs` runs the real program, with a home of its own and a shell script in
+place of Wine: it adds a game, starts it, stops it, and uses the command line next to the open window.
+Chromium needs a display for that, so install `xvfb` (the tests then never touch your desktop); without
+`xvfb-run` they use your X display. On Ubuntu 24.04 and newer, Chromium's sandbox can't start in a
+program from `target/` while AppArmor restricts user namespaces. Allow them until the next restart
+with:
+
+```bash
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+```
 
 ### Shared checks
 

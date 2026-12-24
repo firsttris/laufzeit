@@ -4,6 +4,7 @@ A tour of everything Laufzeit does. New to Laufzeit? Start with [Getting started
 
 - [The library](#the-library)
 - [Adding and editing games](#adding-and-editing-games)
+- [Importing from Heroic and Lutris](#importing-from-heroic-and-lutris)
 - [Installing a game from its setup program](#installing-a-game-from-its-setup-program)
 - [Stores (Epic Games, GOG, Amazon)](#stores-epic-games-gog-amazon)
 - [Prefixes](#prefixes)
@@ -169,7 +170,8 @@ there. To type something, such as in the search of the desktop view, open Steam'
 
 **Downloads** in the sidebar lists the store installs that are running, with their speed and the
 time left, and the ones that failed, to try again. The number next to it counts both. Below them
-are the installs you cancelled: go on with one, or delete what it downloaded.
+are the installs you cancelled: go on with one, or delete what it downloaded. **Updates** lists the
+installed store games with a newer version; see [Updating and repairing](#updating-and-repairing).
 
 Each game shows its SteamGridDB cover if you picked one, otherwise the icon from its `.exe`.
 
@@ -208,7 +210,9 @@ The **⋮** menu on a card (while you point at it) or in a list row has:
 
 ## Adding and editing games
 
-**Add game** opens the game dialog. The **General** tab holds what every game needs:
+**Add game** opens the game dialog. A new game only needs its **Program (.exe)**: it gets a prefix of its
+own and follows the newest runner. **Prefix, runner and more settings** opens the rest, which is what
+you see when editing a game. The **General** tab holds what every game needs:
 
 | Field | Notes |
 | --- | --- |
@@ -223,15 +227,30 @@ The **⋮** menu on a card (while you point at it) or in a list row has:
 The other tabs (**Performance**, **Graphics**, **Overlay**, and **Proton** for a Proton runner)
 override the global settings for this game only. See [Game settings](#game-settings).
 
+## Importing from Heroic and Lutris
+
+**Add game** → **Import…** lists the Windows games [Heroic](https://heroicgameslauncher.com/) and
+[Lutris](https://lutris.net/) have installed, from their normal installs and their Flatpaks. Pick the
+ones you want; an empty library offers it right on its page.
+
+A game comes with its prefix, so its saves are there, its variables, arguments and DLL overrides, and
+how long you've played it. It keeps the runner it had if Laufzeit has one of the same name, and gets
+the newest Proton otherwise. Nothing is moved or changed: the game still works in the other launcher
+too. Gamescope, wrapper scripts and the like aren't taken over; set those under **Settings**.
+
+Laufzeit starts imported store games directly, without their store's login. Most don't mind. For one
+that does, connect the account under **Stores** and install the game from there.
+
 ## Installing a game from its setup program
 
 For games that come as an installer:
 
-1. Right-click the setup `.exe` in your file manager → **Open With** → **Install Laufzeit**.
-   Laufzeit opens the **Install with Laufzeit** dialog. If Laufzeit is already running, the existing
-   window takes over.
-2. Choose a prefix (or create one with **+**) and a runner, then click **Run setup**. The prefix is
-   prepared first, exactly as for a game.
+1. Click **Run setup file** in the library and choose the setup `.exe`, an `.msi` or a disc image
+   (`.iso`). Or right-click it in your file manager → **Open With** → **Install Laufzeit**. Laufzeit
+   opens the **Install with Laufzeit** dialog. If Laufzeit is already running, the existing window
+   takes over.
+2. Click **Run setup**. The game gets a new prefix and the newest runner unless you choose others
+   (**+** creates a prefix in a folder of yours). The prefix is prepared first, exactly as for a game.
 3. Go through the installer. While it runs, the dialog stays open.
 4. When the installer exits, Laufzeit scans the prefix's desktop and start menu for shortcuts the
    installer created. Pick the one that starts the game, or choose the `.exe` yourself.
@@ -240,7 +259,8 @@ For games that come as an installer:
 If no shortcut is found or setup failed, **Show setup log** shows what the installer printed.
 
 From a terminal, or for an AI agent, [`laufzeit game install`](cli.md#installing-from-a-setup-file-or-a-disc)
-does the same in one step, also from a disc image (`.iso`).
+does the same in one step. A disc image is mounted for the installation and unmounted after it; the
+command line can also name another installer on the disc.
 
 ## Stores (Epic Games, GOG, Amazon)
 
@@ -259,7 +279,7 @@ distribution has installed; Nile brings its own.
 
 ### Connecting your account
 
-Open **Stores** in the sidebar. There are two ways to sign in:
+Open **Settings › Stores** in the sidebar. There are two ways to sign in:
 
 - **Connect** opens the store's login page in a window of Laufzeit's own. Sign in there; the window
   takes the code by itself, closes, and the store is connected. Nothing to copy. The window keeps no
@@ -307,6 +327,20 @@ Once installed, the game is an ordinary library game: you can change its prefix,
 settings and artwork in the game dialog. Its cover comes from the store; pick another one under
 **Select artwork** if you like.
 
+### Updating and repairing
+
+Once a day, Laufzeit asks the stores whether your installed games have a newer version. One that does
+says **Update** in the library. Update it from its page or its **⋮** menu, or all of them under
+**Downloads**, where **Look for updates** asks right away. Nothing updates by itself, and an outdated
+game still starts, except a few online games that insist on the newest version.
+
+**Check and repair files** in the **⋮** menu compares every file of the game with the store's list and
+downloads the broken and missing ones again. An Amazon game is updated along with it.
+
+Both run like an install: under **Downloads**, one after another per store, and with **Cancel**. The game
+doesn't start until it's done. Go on with a cancelled update before you play: part of the files may
+be new already.
+
 ### Starting a store game
 
 An **Epic** game's start asks Legendary for its command line first, because online games need
@@ -331,7 +365,9 @@ happened.
 installed), and a GOG game's folder (only once it's certain to be the game's: its
 `goggame-<id>.info` is in it). A prefix inside that folder stays.
 
-Not supported yet: updating installed games, cloud saves (use your own backup), DLC picked one by
+**Cloud saves** of Epic and GOG games can be synced; see [Save games](#save-games).
+
+Not supported yet: cloud saves of Amazon games, DLC picked one by
 one (the DLC you own is installed with the game), GOG's install scripts for a few older games and
 Galaxy features such as achievements, choosing a game's language, and importing games installed by
 another launcher.
@@ -481,7 +517,7 @@ in the **GitHub** section on the Runners page. It raises the limit to 5000 reque
 
 ## Game settings
 
-The four pages under **Default for all games** (Performance, Graphics, Overlay, Proton) set how every
+The four pages under **Settings › Default for all games** (Performance, Graphics, Overlay, Proton) set how every
 game launches. Each game can override any of them in the matching tab of its game dialog:
 
 - Changing a value in the game dialog makes it an override for that game, highlighted in the dialog.
@@ -653,18 +689,19 @@ the latest with **Show log** after an error. All logs are plain text files; see
 
 ## Backup and restore
 
-**Backup** in the sidebar keeps your library safe: the games, the prefix list, every setting, your
+**Settings › Backup** in the sidebar keeps your library safe: the games, the prefix list, every setting, your
 categories, favorites and play times, and the covers and icons, in one `.tar.gz` file. The prefixes
 and the games' own files stay where they are and aren't in it (save games live in the prefixes, so
-back those up separately), nor are your store logins.
+back those up [per game](#save-games)), nor are your store logins.
 
 - **Create backup…** saves one to a file you pick, to keep or to take to another computer. The
   API keys and the GitHub token only go in when you tick the box.
 - **Restore from file…** replaces the library and all settings with a backup's. Laufzeit shows what's
   in it first and asks.
-- **Automatic backups** are off by default. Turned on, Laufzeit backs up by itself when it starts,
-  once the last backup is old enough (every day by default, or every few days as you set it) and
-  something changed since. You can also set how many are kept and the folder they go to. Laufzeit
+- **Automatic backups** are on in a new installation: Laufzeit backs up by itself when it starts, once
+  the last backup is old enough (a week, or as you set it) and something changed since. The newest
+  four are kept; you can change that and the folder they go to, or turn them off. If you've used
+  Laufzeit since before this was the default, your setting stays as it was. Laufzeit
   always backs up right before a restore, even with automatic backups off. They're listed with
   **Restore**, so a restore, or a change an agent made, can be undone. Each takes about as much space
   as your covers and icons together.
@@ -673,6 +710,40 @@ A restore keeps your API keys when the backup has none, this computer's runners 
 settings. On
 another computer, the prefixes and
 games have to be at the same paths for the games to start, and the stores need connecting again.
+
+### Save games
+
+**Save games** on a game's page backs up its saves and puts them back:
+
+- **Back up now** saves them, with the game's settings, to Laufzeit's data folder.
+- **Restore** puts a backup in place of what's there. The saves from before are backed up first and
+  show up in the list, so a restore can be undone. The last three of those are kept; your own backups
+  stay until you delete them.
+
+Windows games keep their saves in the user folder of the prefix (*Documents*, *Saved Games* and
+*AppData*), and Laufzeit backs that up as a whole, without the caches. A few things follow from it:
+
+- Games that share a prefix share the backup as well. Laufzeit names them before you restore one.
+- A game that saves in its own install folder isn't covered.
+- With some prefixes made outside of Laufzeit, *Documents* leads to your own documents folder. It's
+  left out then.
+
+**Sync with Epic Games** or **GOG**, for games from there, keeps the saves the same as the store's
+cloud: they're compared before the game starts and after it ends, and the newer ones replace the
+older. It's off until you turn it on for a game, and Laufzeit says so when the game has no cloud
+saves. A few things to know:
+
+- When the saves changed on both sides, or differ the first time, nothing is replaced. Laufzeit asks
+  which to keep, on the game's page and its card.
+- Before the cloud's saves replace yours, yours are backed up into the list above. Saves the game
+  keeps outside of the prefix's user folder are copied to `saves/<game-id>/replaced/` in the data
+  folder.
+- Without a connection the game starts all the same, with the saves on this computer, and Laufzeit
+  tells you that they weren't synced.
+- While a download from the same store runs, there's no syncing.
+
+If you remove a game and add it again under the same name, its backups are back too. The game, and any
+other in its prefix, has to be closed for either.
 
 ## Language
 

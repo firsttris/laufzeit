@@ -10,23 +10,26 @@
 
 ## A game doesn't start
 
-1. **Read the log.** After a failed start the game shows the error and a **Show log** button. The
-   log contains everything Wine/Proton and the game printed. The last lines usually name the
+1. **Read what Laufzeit says.** For the most common causes it names what's wrong, and where a click
+   can solve it, offers that: **Install and start again** for a missing runtime such as `MSVCP140.dll`
+   or .NET, **Use OpenGL and start again** when there's no working Vulkan driver.
+2. **Read the log.** After any other failed start the game shows the exit status and a **Show log**
+   button. The log contains everything Wine/Proton and the game printed. The last lines usually name the
    problem, such as a missing DLL.
-2. **Wait out the first launch.** The first start in a new prefix sets it up. With Proton it also
+3. **Wait out the first launch.** The first start in a new prefix sets it up. With Proton it also
    downloads umu-launcher and the Steam Linux Runtime (a few hundred MB). The card shows
    *Starting…* until then.
-3. **Set the protonfixes match** (Proton runners). In the game's **Proton** tab, search for the game
+4. **Set the protonfixes match** (Proton runners). In the game's **Proton** tab, search for the game
    so umu applies its known fixes.
-4. **Try another runner.** Some games need a newer Proton-GE, some an older one, and some run better
+5. **Try another runner.** Some games need a newer Proton-GE, some an older one, and some run better
    on plain Wine or the other way round.
-5. **Install missing dependencies.** A log mentioning `MSVCP140.dll`, `VCRUNTIME140.dll`,
+6. **Install missing dependencies.** A log mentioning `MSVCP140.dll`, `VCRUNTIME140.dll`,
    `d3dx9_43.dll`, `xinput1_3.dll` or similar means a runtime is missing. Install it in the prefix
    with **Dependencies** on the Prefixes page (see [winetricks](user-guide.md#installing-dependencies-winetricks)).
-6. **Check the Proton switches.** For old DirectX 8/9 games with graphical glitches, try
+7. **Check the Proton switches.** For old DirectX 8/9 games with graphical glitches, try
    **OpenGL instead of DXVK (WineD3D)**. For crashes related to Nvidia detection, try
    **Disable NVAPI**.
-7. **Look the game up on [ProtonDB](https://www.protondb.com/).** Other players' reports often name
+8. **Look the game up on [ProtonDB](https://www.protondb.com/).** Other players' reports often name
    the exact runner, switches or launch arguments that work. Most of them translate directly into a
    game's settings in Laufzeit.
 
@@ -64,7 +67,7 @@ The window is Chromium (CEF), whose profile lives in `~/.cache/com.tristan.laufz
 and in its LocalStorage the remembered language and library view. Quit Laufzeit first, then:
 
 ```bash
-rm -rf ~/.cache/com.tristan.laufzeit/cef
+rm -rf ~/.cache/com.tristan.laufzeit/cef ~/.cache/com.tristan.laufzeit/cef-spare
 ```
 
 Your library and settings are not stored there and stay.
@@ -82,6 +85,10 @@ so you can always get back to it to stop the game.
 No. For games you own on Steam, Steam's Proton integration is the simplest choice. Laufzeit is for
 everything else: GOG, Epic, itch.io, EA, Ubisoft and Battle.net installers, standalone games and old
 CD games. You can still add those to Steam through Laufzeit.
+
+**Can I take my games over from Heroic or Lutris?**
+Yes, with their prefixes and play times: **Add game** → **Import…**. See
+[Importing from Heroic and Lutris](user-guide.md#importing-from-heroic-and-lutris).
 
 **Can I use my existing prefixes from Lutris, Bottles, Heroic or PortProton?**
 Yes. Add the prefix folder under **Prefixes** and point the game at it. Laufzeit uses the prefix as it

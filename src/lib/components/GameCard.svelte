@@ -9,7 +9,7 @@
   import type { Compatibility, Game } from "#lib/types.ts";
   import { cancelLaunch, killGame, launchGame, type GameRunState } from "#lib/stores/games.ts";
   import { exeIconUrl } from "#lib/stores/steamgriddb.ts";
-  import { storeName } from "#lib/stores/gameStores.ts";
+  import { storeInstalls, storeName, storeUpdates } from "#lib/stores/gameStores.ts";
   import type { GameTest } from "#lib/stores/libraryMeta.ts";
   import GameActionsMenu from "./GameActionsMenu.svelte";
   import TestDot from "./TestDot.svelte";
@@ -108,10 +108,15 @@
       <CompatBadges {compat} />
       <div class="bottom-row">
         <div class="pills">
+          {#if item.storeKey && item.storeKey in $storeInstalls}
+            <span class="pill update">{m.storeGame_updating({ percent: Math.floor($storeInstalls[item.storeKey] ?? 0) })}</span>
+          {:else if $storeUpdates.has(game.id)}
+            <span class="pill update">{m.storeGame_updateAvailable()}</span>
+          {/if}
           {#if game.store}
             <span class="pill">{storeName(game.store.store)}</span>
           {/if}
-          <span class="pill" title={game.runner_id}>{game.runner_id}</span>
+          <span class="pill runner" title={game.runner_id}>{game.runner_id}</span>
         </div>
 
         <button
@@ -368,6 +373,21 @@
     font-size: 0.76rem;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* Only on the card that's pointed at; the list and the game's page always say it. */
+  .pill.runner {
+    display: none;
+  }
+
+  .card:is(:hover, :focus-within) .pill.runner {
+    display: block;
+  }
+
+  .pill.update {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   .bottom-row {

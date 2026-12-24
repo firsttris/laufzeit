@@ -9,7 +9,6 @@ use std::collections::HashSet;
 use std::fs;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Arc;
 use std::sync::Mutex;
 
@@ -53,8 +52,11 @@ use crate::models::{ArtworkKind, Game, GameInput, Runner, RunnerChoice};
 use crate::tray::WindowVisible;
 
 mod backup;
+mod cloud_saves;
+mod import;
 mod install;
 mod library;
+mod saves;
 mod skill;
 mod store;
 
@@ -153,6 +155,9 @@ enum GameCommand {
     /// Run a game's installer (a setup .exe or .msi, or a disc image) in a
     /// prefix, then add the game it installed
     Install(install::InstallGame),
+    /// Take over the games of Heroic and Lutris, with their prefixes and play
+    /// times; lists them when none is named
+    Import(import::ImportGames),
     /// Change a game; what isn't given stays as it is
     Edit(EditGame),
     /// Remove a game from the library; its prefix and files stay. A game
@@ -174,6 +179,9 @@ enum GameCommand {
         #[arg(long)]
         print: bool,
     },
+    /// Back up and restore a game's saves
+    #[command(subcommand)]
+    Saves(saves::SavesCommand),
     /// Pick artwork from SteamGridDB (needs its API key)
     Artwork(ArtworkArgs),
     /// Create a desktop or start menu shortcut
@@ -406,8 +414,12 @@ enum UmuCommand {
 fn changes_config(command: &Command) -> bool {
     matches!(
         command,
-        Command::Game(GameCommand::Add(_) | GameCommand::Edit(_) | GameCommand::Remove { .. })
-            | Command::Prefix(PrefixCommand::Add { .. } | PrefixCommand::Remove { .. })
+        Command::Game(
+            GameCommand::Add(_)
+                | GameCommand::Import(_)
+                | GameCommand::Edit(_)
+                | GameCommand::Remove { .. }
+        ) | Command::Prefix(PrefixCommand::Add { .. } | PrefixCommand::Remove { .. })
     ) || match command {
         Command::Backup(command) => backup::changes_config(command),
         Command::Library(command) => library::changes_config(command),
@@ -419,9 +431,6 @@ fn changes_config(command: &Command) -> bool {
 
 /// `config.json.lock`, held for as long as the command line runs.
 struct ConfigLock(#[allow(dead_code)] Arc<fs::File>);
-
-/// The exit code `run` ends with, set by the command before it ends the app.
-static EXIT_CODE: AtomicI32 = AtomicI32::new(0);
 
 /// Runs the command line in `args` and exits. Usage errors exit with 2, a
 /// failed command with 1.
@@ -449,7 +458,7 @@ pub fn run(args: &[String], context: tauri::Context) -> ! {
 
     // Chromium starts with the app even though the command line opens no window: no GPU process
     // for it, and only fatal messages on stderr, which carries the command's own output.
-    let runtime = crate::runtime()
+    let runtime = crate::runtime(false)
         .command_line_arg("--disable-gpu", None::<String>)
         .command_line_arg("--log-level", Some("3"));
     let result = tauri::Builder::default()
@@ -490,8 +499,7 @@ pub fn run(args: &[String], context: tauri::Context) -> ! {
                         1
                     }
                 };
-                EXIT_CODE.store(code, Ordering::SeqCst);
-                handle.exit(code);
+                crate::exit_with(&handle, code);
             });
             Ok(())
         })
@@ -500,7 +508,7 @@ pub fn run(args: &[String], context: tauri::Context) -> ! {
         eprintln!("error: {e}");
         std::process::exit(1);
     }
-    std::process::exit(EXIT_CODE.load(Ordering::SeqCst))
+    std::process::exit(crate::exit_code())
 }
 
 async fn execute(app: &AppHandle, cli: Cli) -> Result<(), AppError> {
@@ -1031,6 +1039,8 @@ async fn game_command(app: &AppHandle, out: Out, command: GameCommand) -> Result
             }
             out.print(&latest, || latest.display().to_string())
         }
+        GameCommand::Import(args) => import::import_command(app, out, args),
+        GameCommand::Saves(command) => saves::saves_command(app, out, command).await,
         GameCommand::Artwork(args) => artwork(app, out, args).await,
         GameCommand::Shortcut { game, place } => {
             let game = lookup_game(app, &game)?;

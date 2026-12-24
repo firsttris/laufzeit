@@ -6,7 +6,7 @@
   import type { Compatibility, Game } from "#lib/types.ts";
   import { cancelLaunch, killGame, launchGame, type GameRunState } from "#lib/stores/games.ts";
   import { exeIconUrl } from "#lib/stores/steamgriddb.ts";
-  import { storeName } from "#lib/stores/gameStores.ts";
+  import { storeInstalls, storeName, storeUpdates } from "#lib/stores/gameStores.ts";
   import type { GameTest } from "#lib/stores/libraryMeta.ts";
   import GameActionsMenu from "./GameActionsMenu.svelte";
   import TestDot from "./TestDot.svelte";
@@ -90,6 +90,10 @@
       <span class="status-badge init"><span class="dot"></span>{m.gameCard_initializing()}</span>
     {:else if runState?.error}
       <span class="status-badge error">{m.gameCard_error()}</span>
+    {:else if item.storeKey && item.storeKey in $storeInstalls}
+      <span class="status-badge update">{m.storeGame_updating({ percent: Math.floor($storeInstalls[item.storeKey] ?? 0) })}</span>
+    {:else if $storeUpdates.has(game.id)}
+      <span class="status-badge update">{m.storeGame_updateAvailable()}</span>
     {/if}
   </div>
 
@@ -220,6 +224,11 @@
   .status-badge.running {
     background: var(--success-bg);
     color: var(--success);
+  }
+
+  .status-badge.update {
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   .status-badge.init {

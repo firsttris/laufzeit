@@ -15,6 +15,7 @@
 //! As in `epic`, everything that reads Nile's output or files is a plain
 //! function, tested against fixtures (`amazon/fixtures/`).
 
+use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -327,6 +328,17 @@ pub fn install_args(id: &str, base_dir: &Path) -> Vec<OsString> {
     ]
 }
 
+/// The command line updating (`update`) or checking (`verify`) the game in
+/// `game_dir`.
+pub fn maintain_args(command: &str, id: &str, game_dir: &Path) -> Vec<OsString> {
+    vec![command.into(), "--path".into(), game_dir.into(), id.into()]
+}
+
+/// The games with an update, from `list-updates --json`.
+pub fn parse_outdated(json: &str) -> Result<BTreeSet<String>, String> {
+    serde_json::from_str(json.trim()).map_err(|e| format!("Could not read Nile's updates: {e}"))
+}
+
 /// The folder Nile makes for a game, its `save_directory_name`.
 pub fn folder_name(title: &str) -> String {
     title.replace([':', '/', '*', '?', '<', '>', '\\', '|', '™', '"', '®'], "")
@@ -443,9 +455,10 @@ pub fn post_install(fuel: &Value) -> Vec<StorePrerequisites> {
 
 /// Arguments as one Windows command line, the way `split_launch_args`
 /// splits them again: quoted where they hold whitespace.
-fn join_args(args: &[&str]) -> String {
+pub(crate) fn join_args<S: AsRef<str>>(args: &[S]) -> String {
     args.iter()
         .map(|arg| {
+            let arg = arg.as_ref();
             if arg.is_empty() || arg.chars().any(char::is_whitespace) {
                 format!("\"{arg}\"")
             } else {

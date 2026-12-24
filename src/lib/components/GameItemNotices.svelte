@@ -8,8 +8,12 @@
   import type { Game } from "#lib/types.ts";
   import type { GameRunState } from "#lib/stores/games.ts";
   import { showLog } from "#lib/logViewer.ts";
+  import { dismissStoreInstallError, storeInstallErrors } from "#lib/stores/gameStores.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
+  import { cloudStates, dismissCloudState } from "#lib/stores/cloudSaves.ts";
+  import CloudConflict from "./CloudConflict.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
+  import LaunchFixButton from "./LaunchFixButton.svelte";
   import type { GameItem } from "./gameItem.svelte";
 
   let {
@@ -27,16 +31,41 @@
     inline?: boolean;
     onRemove: () => void;
   } = $props();
+
+  const cloud = $derived(game.store?.cloud_saves ? $cloudStates[game.id] : undefined);
+  const active = $derived(runState?.running || runState?.initializing);
 </script>
 
 {#if runState?.error}
   <div class="toast" class:inline>
     <span>{backendError(runState.error)}</span>
+    <LaunchFixButton {game} error={runState.error} />
     {#if runState.logPath}
       <button type="button" class="small" onclick={() => showLog(runState.logPath!)}>
         {m.gameCard_showLog()}
       </button>
     {/if}
+  </div>
+{/if}
+
+{#if cloud && !active && (cloud.error || cloud.result === "conflict")}
+  <div class="toast" class:inline>
+    {#if cloud.error}
+      <span>{m.cloudSaves_failed({ error: backendError(cloud.error) })}</span>
+      <button type="button" class="small" onclick={() => dismissCloudState(game.id)}>{m.downloads_dismiss()}</button>
+    {:else}
+      <span>{m.cloudSaves_conflict()}</span>
+      <CloudConflict {game} store={game.store?.store === "gog" ? "GOG" : "Epic Games"} />
+    {/if}
+  </div>
+{/if}
+
+{#if game.store && item.storeKey && $storeInstallErrors[item.storeKey]}
+  <div class="toast" class:inline>
+    <span>{backendError($storeInstallErrors[item.storeKey])}</span>
+    <button type="button" class="small" onclick={() => game.store && dismissStoreInstallError(game.store.store, game.store.app_name)}>
+      {m.downloads_dismiss()}
+    </button>
   </div>
 {/if}
 
@@ -92,5 +121,10 @@
     gap: 0.6em;
     padding: 0.5em 0.8em;
     margin: 0.4em 0 0;
+  }
+
+  .toast.inline :global(button) {
+    flex: none;
+    white-space: nowrap;
   }
 </style>

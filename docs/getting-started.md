@@ -3,10 +3,8 @@
 This guide takes you from a fresh install to a running game in a few minutes.
 
 - [1. Install Laufzeit](#1-install-laufzeit)
-- [2. Get a runner](#2-get-a-runner)
-- [3. Create a prefix](#3-create-a-prefix)
-- [4. Add your game](#4-add-your-game)
-- [5. Start it](#5-start-it)
+- [2. Add your game](#2-add-your-game)
+- [3. Start it](#3-start-it)
 - [Installing a game from its setup program](#installing-a-game-from-its-setup-program)
 - [Optional extras](#optional-extras)
 - [Next steps](#next-steps)
@@ -54,9 +52,22 @@ Download a package from the [latest release](https://github.com/firsttris/laufze
 Start Laufzeit as your normal user, not with `sudo`. A prefix created as root would be owned by
 root, and your desktop session couldn't use it afterwards, so Laufzeit refuses to start as root.
 
-## 2. Get a runner
+## 2. Add your game
 
-Open **Runners** in the sidebar and switch to **Download**. Pick a source and a version:
+An empty library offers three ways to start. For a game whose files are on your computer already,
+take **Add an installed game** (later: **Add game** at the top):
+
+1. **Program (.exe)**: choose the game's executable. The name is filled in from the file name.
+2. If no runner is installed yet, the dialog offers the newest **Proton-GE**: click **Download** and
+   wait for it. Laufzeit verifies the download against the checksum the release publishes.
+3. Click **Add**.
+
+The game gets a prefix of its own in Laufzeit's data folder and always runs with the newest runner
+you have. To choose another prefix or runner, open **Prefix, runner and more settings** in the
+dialog. With a Proton runner, the **Proton** tab there offers a **protonfixes match**: search for your
+game, so umu applies the fixes known for it. Without a match, only general fixes apply.
+
+**Another runner:** the **Runners** page has more of them under **Download**:
 
 | Source | Kind | Good for |
 | --- | --- | --- |
@@ -64,36 +75,18 @@ Open **Runners** in the sidebar and switch to **Download**. Pick a source and a 
 | **Proton-CachyOS** | Proton | An alternative Proton build with CachyOS's patches. |
 | **Wine (Kron4ek)** | Wine | Plain Wine (staging, WoW64), for games or apps that run better outside Proton. |
 
-If you're not sure, take the newest **Proton-GE**. Laufzeit verifies each download against the
-checksum the release publishes.
+Laufzeit also picks up any Proton or Wine build placed in its runners folder, for example copied or
+symlinked from Steam's `compatibilitytools.d`. See [Configuration & files](configuration.md#data) for
+where that folder is.
 
-Laufzeit picks up any Proton or Wine build placed in its runners folder, so you can also copy or
-symlink a build there, for example from Steam's `compatibilitytools.d`. See
-[Configuration & files](configuration.md#data) for where that folder is.
+**Games you have in Heroic or Lutris:** click **Import…** in the *Add game* dialog. See
+[Importing from Heroic and Lutris](user-guide.md#importing-from-heroic-and-lutris).
 
-## 3. Create a prefix
+**A prefix you already have**, for example from Lutris, Bottles, PortProton or Heroic, or a game's
+`compatdata/<appid>` folder from Steam: add it under **Prefixes** → **Add prefix** first. Laufzeit uses
+it as it is; for Steam's folders it picks the `pfx` folder inside automatically.
 
-Open **Prefixes**, click **Add prefix** and choose an empty folder (or type a path that doesn't
-exist yet). The folder is set up the first time a game starts in it.
-
-You can also add a prefix that already exists, for example one from Lutris, Bottles, PortProton,
-Heroic, or a game's `compatdata/<appid>` folder from Steam. Laufzeit uses it as it is; for Steam's
-compatdata folders it picks the `pfx` folder inside automatically.
-
-## 4. Add your game
-
-In the **Library**, click **Add game** and fill in the **General** tab:
-
-1. **Program (.exe)**: choose the game's executable. The name is filled in from the file name.
-2. **Prefix**: the prefix from step 3.
-3. **Runner**: the runner from step 2.
-
-With a Proton runner, the **Proton** tab offers a **protonfixes match**. Search for your game there
-so umu applies the fixes known for it. Without a match, only general fixes apply.
-
-Click **Add**.
-
-## 5. Start it
+## 3. Start it
 
 Click the play button on the game's card (or **Start** in the list view). The first launch of
 a new prefix takes a while: Laufzeit downloads umu-launcher and the Steam Linux Runtime (a few
@@ -107,10 +100,11 @@ If it fails, the card shows the error and a **Show log** button. The
 
 Many games come as an installer (`setup.exe`) rather than a ready-to-run folder:
 
-1. In your file manager, right-click the installer → **Open With** → **Install Laufzeit**. Laufzeit
-   registers this entry the first time it starts.
-2. Choose a prefix (or create a new one with **+**) and a runner, then click **Run setup** and go
-   through the installer as on Windows.
+1. Click **Run setup file** in the library and choose the installer (`.exe` or `.msi`) or a disc image
+   (`.iso`). Or right-click it in your file manager → **Open With** → **Install Laufzeit**, an entry
+   Laufzeit registers the first time it starts.
+2. Click **Run setup** and go through the installer as on Windows. A new prefix and the newest
+   runner are chosen already.
 3. When the installer closes, Laufzeit looks for the shortcuts it created and offers them as the
    game to add. Pick the right one (or choose the `.exe` yourself) and add the game.
 

@@ -228,6 +228,10 @@ pub struct StoreLink {
     /// once, on the first launch, and is then marked as installed.
     #[serde(default, deserialize_with = "one_or_many_prerequisites")]
     pub prerequisites: Vec<StorePrerequisites>,
+    /// Whether the saves are synced with the store before and after each
+    /// launch (see `stores::cloud`).
+    #[serde(default)]
+    pub cloud_saves: bool,
 }
 
 /// A list of prerequisites, as well as what a config written before GOG
@@ -876,8 +880,10 @@ pub struct GitHubConfig {
     pub token: Option<String>,
 }
 
-/// The automatic backups — see `commands::backup`. Off unless the user
-/// turns them on, so they never fill a disk nobody asked them to.
+/// The automatic backups — see `commands::backup`. On from the start, as
+/// nobody thinks of a backup before they need one, but weekly and few, so
+/// they stay small. A config from when they were off by default says so,
+/// and is left at that.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 #[serde(default)]
@@ -895,9 +901,9 @@ pub struct BackupConfig {
 impl Default for BackupConfig {
     fn default() -> Self {
         Self {
-            automatic: false,
-            interval_days: 1,
-            keep: 7,
+            automatic: true,
+            interval_days: 7,
+            keep: 4,
             dir: None,
         }
     }

@@ -22,6 +22,29 @@ pub enum AppError {
     },
     /// games::launch_game — the game is already starting or running.
     GameAlreadyRunning,
+    /// launch_problem::explain — the game's exe isn't there (any more).
+    GameExeMissing {
+        path: String,
+    },
+    /// launch_problem — a library is missing that these winetricks packages
+    /// (separated by spaces) bring; the window installs them on a click.
+    GameLibraryMissing {
+        library: String,
+        packages: String,
+    },
+    /// launch_problem — a library is missing that belongs to the game.
+    GameFileMissing {
+        library: String,
+    },
+    GameNeedsDotnet,
+    GameNeedsVulkan,
+    GamePrefixNotOwned {
+        path: String,
+    },
+    GamePrefixNot64 {
+        path: String,
+    },
+    GameDiskFull,
     /// games::remove_game — the game is still starting or running.
     GameRunning,
     /// games::stop_game_in_other_instance — another Laufzeit process runs the
@@ -38,6 +61,12 @@ pub enum AppError {
     PrefixInUse {
         game_name: String,
     },
+    /// stores::cloud — the store keeps no saves of this game.
+    CloudSavesUnsupported,
+    /// saves::back_up_saves — nothing in the prefix looks like a save.
+    NoSaves,
+    /// saves::restore_saves — the prefix has no folders to put saves in yet.
+    PrefixNotSetUp,
     /// updates::fetch_manifest — GitHub couldn't be reached, or the newest
     /// release has no update information.
     UpdateCheckFailed {

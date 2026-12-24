@@ -3,20 +3,21 @@
   import RunnerSelect from "#lib/components/RunnerSelect.svelte";
   import PrefixSelect from "#lib/components/PrefixSelect.svelte";
   import Message from "#lib/components/Message.svelte";
+  import FirstRunner from "#lib/components/FirstRunner.svelte";
   import { onMount, untrack } from "svelte";
   import { guardUnsaved, sameSettings } from "#lib/unsaved.ts";
   import { loadAll } from "#lib/load.ts";
   import { open } from "@tauri-apps/plugin-dialog";
-  import { latestValue, runnerFields, runnerIdOf, runnerValue } from "#lib/runnerChoice.ts";
-  import { runners, refreshRunners } from "#lib/stores/runners.ts";
-  import { prefixes, refreshPrefixes } from "#lib/stores/prefixes.ts";
+  import { latestValue, newestRunner, runnerFields, runnerIdOf, runnerValue } from "#lib/runnerChoice.ts";
+  import { runners, runnersLoaded, refreshRunners } from "#lib/stores/runners.ts";
+  import { createPrefix, refreshPrefixes } from "#lib/stores/prefixes.ts";
   import { addGame, updateGame } from "#lib/stores/games.ts";
   import { gameKey, refreshCompatibility, refreshLibraryMeta } from "#lib/stores/libraryMeta.ts";
   import { performanceConfig, refreshPerformanceConfig } from "#lib/stores/performance.ts";
   import { graphicsConfig, refreshGraphicsConfig } from "#lib/stores/graphics.ts";
   import { mangoHudConfig, refreshMangoHudConfig } from "#lib/stores/mangohud.ts";
   import { listProtonOptions, protonConfig, refreshProtonConfig } from "#lib/stores/proton.ts";
-  import { prettifyExeName } from "#lib/gameName.ts";
+  import { looksLikeSetup, prettifyExeName } from "#lib/gameName.ts";
   import { formatEnvVars, invalidEnvLines, parseEnvVars } from "#lib/envVars.ts";
   import { PRESETS } from "#lib/mangohudPresets.ts";
   import { onOff, sameBlock, sameFields, type OverrideHooks } from "#lib/settings.ts";
@@ -50,6 +51,8 @@
     initialPrefixPath,
     initialRunnerId,
     onSuccess,
+    onRunSetup,
+    onImport,
   }: {
     existingGame?: Game;
     // Prefills a fresh (non-`existingGame`) form, e.g. from a shortcut
@@ -59,7 +62,14 @@
     initialPrefixPath?: string;
     initialRunnerId?: string;
     onSuccess?: () => void;
+    // Offered when the chosen program is a setup, not a game.
+    onRunSetup?: (exePath: string) => void;
+    // To the games of Heroic and Lutris, offered while nothing's chosen yet.
+    onImport?: () => void;
   } = $props();
+
+  // A new game gets a prefix of its own unless one is picked.
+  const NEW_PREFIX = "";
 
   // The runner a setup ran with: when it's the newest, the game follows it.
   function initialRunner(): string {
@@ -85,7 +95,13 @@
   let name = $state(defaults.name);
   let exePath = $state(defaults.exePath);
   let prefixPath = $state(defaults.prefixPath);
-  let runner = $state(defaults.runner);
+  // What was picked; a new game starts out following the newest runner.
+  let pickedRunner = $state(defaults.runner);
+  const runner = $derived.by(() => {
+    if (pickedRunner || existingGame) return pickedRunner;
+    const newest = newestRunner($runners);
+    return newest ? latestValue(newest.id) : "";
+  });
   const runnerId = $derived(runnerIdOf(runner));
   let envVarsText = $state(defaults.envVarsText);
   let launchArgs = $state(defaults.launchArgs);
@@ -292,11 +308,10 @@
       filters: [{ name: m.gameForm_exeFilterName(), extensions: ["exe"] }],
     });
     if (typeof selected === "string") {
+      const nameOf = (path: string) => prettifyExeName(path.split(/[/\\]/).pop() ?? "");
+      // A name taken from the program chosen before follows this one.
+      if (!name || (!existingGame && name === nameOf(exePath))) name = nameOf(selected);
       exePath = selected;
-      if (!name) {
-        const fileName = selected.split(/[/\\]/).pop() ?? "";
-        name = prettifyExeName(fileName);
-      }
     }
   }
 
@@ -304,9 +319,13 @@
   const missing = $derived({
     name: !name.trim(),
     exe: !exePath,
-    prefix: !prefixPath,
+    prefix: existingGame !== undefined && !prefixPath,
     runner: !runnerId,
   });
+  // A new game needs only its program; the rest is filled in, and there
+  // for whoever wants something else.
+  let advanced = $state(untrack(() => existingGame) !== undefined);
+  const setupChosen = $derived(!existingGame && !!onRunSetup && looksLikeSetup(exePath));
   let showMissing = $state(false);
   const wrongEnvLines = $derived(invalidEnvLines(envVarsText));
 
@@ -332,6 +351,8 @@
           Promise.allSettled([refreshLibraryMeta(), refreshCompatibility([gameKey(existingGame)], true)]);
         }
       } else {
+        // Kept, so another try after a failed one uses the same.
+        if (prefixPath === NEW_PREFIX) prefixPath = await createPrefix(name);
         await addGame(input());
       }
       onSuccess?.();
@@ -358,8 +379,10 @@
   }
 
   // Compared with what the form opened with.
-  const opened = untrack(input);
-  guardUnsaved(() => !sameSettings(input(), opened) || envVarsText !== defaults.envVarsText);
+  // The newest runner, known only later, is no change of the user's.
+  const written = () => ({ ...input(), ...runnerFields(pickedRunner) });
+  const opened = untrack(written);
+  guardUnsaved(() => !sameSettings(written(), opened) || envVarsText !== defaults.envVarsText);
 </script>
 
 {#snippet protonTabLink()}
@@ -377,24 +400,21 @@
 {/snippet}
 
 <form onsubmit={handleSubmit}>
-  <div class="tabs" role="tablist">
-    {#each tabs as tabItem (tabItem.id)}
-      <button type="button" role="tab" aria-selected={activeTab === tabItem.id} class:active={activeTab === tabItem.id} onclick={() => (tab = tabItem.id)}>
-        {tabItem.label}
-        {#if tabItem.count > 0}
-          <span class="count" title={m.gameForm_tabCount({ count: tabItem.count })}>{tabItem.count}</span>
-        {/if}
-      </button>
-    {/each}
-  </div>
+  {#if advanced}
+    <div class="tabs" role="tablist">
+      {#each tabs as tabItem (tabItem.id)}
+        <button type="button" role="tab" aria-selected={activeTab === tabItem.id} class:active={activeTab === tabItem.id} onclick={() => (tab = tabItem.id)}>
+          {tabItem.label}
+          {#if tabItem.count > 0}
+            <span class="count" title={m.gameForm_tabCount({ count: tabItem.count })}>{tabItem.count}</span>
+          {/if}
+        </button>
+      {/each}
+    </div>
+  {/if}
 
   {#if activeTab === "general"}
-    <label>
-      {m.gameForm_nameLabel()}
-      <input bind:value={name} placeholder={m.gameForm_namePlaceholder()} aria-invalid={showMissing && missing.name}>
-      {@render requiredHint(missing.name)}
-    </label>
-
+    <!-- The program first: the name follows from it. -->
     <label>
       {m.gameForm_exeLabel()}
       <div class="row">
@@ -402,45 +422,72 @@
         <button type="button" onclick={pickExe}>{m.gameForm_exeChoose()}</button>
       </div>
       {@render requiredHint(missing.exe)}
-    </label>
-
-    <label>
-      {m.gameForm_prefixLabel()}
-      <PrefixSelect bind:value={prefixPath} invalid={showMissing && missing.prefix}>
-        {#snippet first()}
-          <option value="" disabled selected>{m.gameForm_prefixChoose()}</option>
-        {/snippet}
-      </PrefixSelect>
-      {#if $prefixes.length === 0}
-        <span class="hint">{m.gameForm_prefixEmptyHint()}</span>
-      {/if}
-      {@render requiredHint(missing.prefix)}
-    </label>
-
-    <label>
-      {m.gameForm_runnerLabel()}
-      <RunnerSelect withLatest bind:value={runner} invalid={showMissing && missing.runner} />
-      {#if isProton && !umuId}
-        <span class="hint">
-          <Message message={m.gameForm_runnerNoProtonfixesHint} parts={{ tab: protonTabLink }} />
+      {#if setupChosen}
+        <span class="setup-hint">
+          {m.gameForm_setupHint()}
+          <button type="button" class="small" onclick={() => onRunSetup?.(exePath)}>{m.library_runSetup()}</button>
+        </span>
+      {:else if !existingGame && onImport && !exePath}
+        <span class="setup-hint import">
+          {m.gameForm_importHint()}
+          <button type="button" class="small" onclick={onImport}>{m.gameForm_import()}</button>
         </span>
       {/if}
-      {@render requiredHint(missing.runner)}
     </label>
 
     <label>
-      {m.gameForm_envVarsLabel()}
-      <textarea placeholder={m.gameForm_envVarsPlaceholder()} bind:value={envVarsText} aria-invalid={wrongEnvLines.length > 0}></textarea>
-      {#if wrongEnvLines.length > 0}
-        <span class="error">{m.gameForm_envVarsInvalid({ lines: wrongEnvLines.join(", ") })}</span>
+      {m.gameForm_nameLabel()}
+      <input bind:value={name} placeholder={m.gameForm_namePlaceholder()} aria-invalid={showMissing && missing.name}>
+      {@render requiredHint(missing.name)}
+    </label>
+
+    {#if advanced}
+      <label>
+        {m.gameForm_prefixLabel()}
+        <PrefixSelect bind:value={prefixPath} invalid={showMissing && missing.prefix}>
+          {#snippet first()}
+            {#if existingGame}
+              <option value="" disabled selected>{m.gameForm_prefixChoose()}</option>
+            {:else}
+              <option value={NEW_PREFIX}>{m.storeInstall_newPrefix()}</option>
+            {/if}
+          {/snippet}
+        </PrefixSelect>
+        {@render requiredHint(missing.prefix)}
+      </label>
+
+      <label>
+        {m.gameForm_runnerLabel()}
+        <RunnerSelect withLatest bind:value={() => runner, (picked) => (pickedRunner = picked)} invalid={showMissing && missing.runner} />
+        {#if isProton && !umuId}
+          <span class="hint">
+            <Message message={m.gameForm_runnerNoProtonfixesHint} parts={{ tab: protonTabLink }} />
+          </span>
+        {/if}
+        {@render requiredHint(missing.runner)}
+      </label>
+
+      <label>
+        {m.gameForm_envVarsLabel()}
+        <textarea placeholder={m.gameForm_envVarsPlaceholder()} bind:value={envVarsText} aria-invalid={wrongEnvLines.length > 0}></textarea>
+        {#if wrongEnvLines.length > 0}
+          <span class="error">{m.gameForm_envVarsInvalid({ lines: wrongEnvLines.join(", ") })}</span>
+        {/if}
+        <span class="hint">{m.gameForm_envVarsHint()}</span>
+      </label>
+
+      <label>
+        {m.gameForm_launchArgsLabel()}
+        <input placeholder={m.gameForm_launchArgsPlaceholder()} bind:value={launchArgs}>
+      </label>
+    {:else}
+      {#if $runnersLoaded && $runners.length === 0}
+        <FirstRunner />
+      {:else}
+        <p class="hint">{prefixPath === NEW_PREFIX ? m.gameForm_automatic({ runner: runnerId }) : m.gameForm_automaticPrefix({ runner: runnerId })}</p>
       {/if}
-      <span class="hint">{m.gameForm_envVarsHint()}</span>
-    </label>
-
-    <label>
-      {m.gameForm_launchArgsLabel()}
-      <input placeholder={m.gameForm_launchArgsPlaceholder()} bind:value={launchArgs}>
-    </label>
+      <button type="button" class="link more" onclick={() => (advanced = true)}>{m.gameForm_advanced()}</button>
+    {/if}
   {:else if activeTab === "notes"}
     <label>
       {m.gameForm_notesLabel()}
@@ -595,6 +642,24 @@
     color: var(--text-muted);
     font-size: 0.87rem;
     margin: 0;
+  }
+
+  .setup-hint.import {
+    color: var(--text-muted);
+  }
+
+  .setup-hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--warning);
+    font-size: 0.87rem;
+  }
+
+  .more {
+    align-self: flex-start;
+    font-size: 0.93rem;
   }
 
   .link {

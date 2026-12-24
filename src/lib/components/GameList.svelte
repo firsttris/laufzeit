@@ -58,12 +58,14 @@
   import { isNumberIn, isOneOf, isStringList, loadSetting, saveSetting } from "#lib/persisted.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import BigPicture from "./BigPicture.svelte";
+  import FirstSteps from "./FirstSteps.svelte";
   import GameCard from "./GameCard.svelte";
   import GameListRow from "./GameListRow.svelte";
   import StoreGameCard from "./StoreGameCard.svelte";
   import StoreGameRow from "./StoreGameRow.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import NotesDialog from "./NotesDialog.svelte";
+  import LazyEntry from "./LazyEntry.svelte";
   import LibraryChips from "./LibraryChips.svelte";
   import GamePage from "./GamePage.svelte";
   import type { Game, StoreGame, StoreKind } from "#lib/types.ts";
@@ -72,6 +74,9 @@
     onEdit,
     onEditArtwork,
     onAddNew,
+    onRunSetup,
+    onImport,
+    onConnectStore,
     onInstallStoreGame,
     onShowPrefix,
     openKey = $bindable(null),
@@ -80,7 +85,11 @@
   }: {
     onEdit: (game: Game) => void;
     onEditArtwork: (game: Game) => void;
-    onAddNew?: () => void;
+    onAddNew: () => void;
+    onRunSetup: () => void;
+    // Taking over the games of Heroic and Lutris.
+    onImport: () => void;
+    onConnectStore: () => void;
     onInstallStoreGame: (game: StoreGame) => void;
     onShowPrefix?: (path: string) => void;
     // The key of the game whose page is open, instead of the list.
@@ -400,19 +409,12 @@
 {/snippet}
 
 {#snippet entryList(list: Entry[])}
-  {#if viewMode === "grid"}
-    <div class="grid" style:--card-min="{cardSize}px">
-      {#each list as entry (entry.key)}
-        {@render entryView(entry, false)}
-      {/each}
-    </div>
-  {:else}
-    <div class="list">
-      {#each list as entry (entry.key)}
-        {@render entryView(entry, true)}
-      {/each}
-    </div>
-  {/if}
+  {@const grid = viewMode === "grid"}
+  <div class={grid ? "grid" : "list"} style:--card-min="{cardSize}px">
+    {#each list as entry, index (entry.key)}
+      <LazyEntry row={!grid} near={index < 24}> {@render entryView(entry, !grid)} </LazyEntry>
+    {/each}
+  </div>
 {/snippet}
 
 {#snippet section(id: string, title: string, list: Entry[])}
@@ -541,9 +543,7 @@
       {#if nativeLibrary}
         <p class="native-library">{m.gameList_emptyLibrary_nativeFound({ path: nativeLibrary })}</p>
       {/if}
-      {#if onAddNew}
-        <button type="button" class="primary" onclick={onAddNew}>{m.library_addGame()}</button>
-      {/if}
+      <FirstSteps {onAddNew} {onRunSetup} {onConnectStore} {onImport} />
     </div>
   {:else if shown.installed.length === 0 && shown.available.length === 0}
     {#if query.trim()}
@@ -659,6 +659,27 @@
     width: auto;
   }
 
+  /* One line in a small window too: the cards' size stays as it was set. */
+  @media (max-width: 1100px) {
+    .toolbar {
+      flex-wrap: nowrap;
+    }
+
+    .toolbar select {
+      flex: 0 1 9rem;
+      min-width: 6rem;
+      white-space: nowrap;
+    }
+
+    .toolbar .search {
+      min-width: 7rem;
+    }
+
+    .size {
+      display: none;
+    }
+  }
+
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(var(--card-min, 170px), 1fr));
@@ -758,9 +779,5 @@
 
   .search input {
     padding-left: 2.3rem;
-  }
-
-  .empty-state .primary {
-    margin-top: 0.8rem;
   }
 </style>

@@ -56,7 +56,13 @@ its name, or by a part of its name that only one game has: `laufzeit game launch
 | `game show <game>` | Shows all of a game's settings |
 | `game add --exe <exe> --prefix <dir> --runner <id> [settings]` | Adds a game. A prefix Laufzeit doesn't know yet is added (and created) first. Without `--name`, the name comes from the `.exe` |
 | `game install <installer> --prefix <dir> [--runner <id>] [--name] [--exe] [--setup] [settings] [-- <installer args>…]` | Runs a game's installer in a prefix and adds the game it installed. The installer is a setup `.exe` or `.msi`, or a disc image (`.iso`). Without `--runner`, the newest Proton. See [Installing from a setup file or a disc](#installing-from-a-setup-file-or-a-disc) |
+| `game import [<game>…] [--all] [--from heroic\|lutris]` | Lists the games [Heroic and Lutris](user-guide.md#importing-from-heroic-and-lutris) have installed. With games named by key or name, or `--all`, adds them with their prefixes, settings and play times |
 | `game edit <game> [--name] [--exe] [--prefix] [--runner] [--clear-env] [settings]` | Changes a game. Whatever you don't pass stays as it is |
+| `game saves backup <game>` | Backs up the game's [saves](user-guide.md#save-games) |
+| `game saves list <game>` | Lists the backups of its saves, newest first |
+| `game saves restore <game> <backup>` | Puts a backup's saves back: a file, or a number from `game saves list`. The ones from now are backed up first |
+| `game saves cloud <game> <on\|off>` | Whether an Epic or GOG game's saves are synced with the store before and after each launch |
+| `game saves sync <game> [--keep local\|cloud]` | Syncs them now. When both sides changed, nothing happens until `--keep` says which one stays |
 | `game remove <game> [--keep-files]` | Removes the game from the library, like **Remove** in the window, and from Steam if Steam isn't running. Prefix and game files stay. A store game needs `--keep-files`; without it, use `store uninstall` |
 | `game launch <game>` | Starts the game and waits until it exits; prints the log's path |
 | `game stop <game>` | Ends the game's whole session, also one the window or Steam started |
@@ -89,7 +95,7 @@ laufzeit game add --name "Fallout 4" \
 
 ### Installing from a setup file or a disc
 
-`game install` does what **Run installer** does in the window, in one step:
+`game install` does what **Run setup file** does in the window, in one step:
 
 1. It adds the prefix if Laufzeit doesn't know it yet.
 2. A disc image is mounted read-only with `udisksctl` (no root needed) and unmounted again at the
@@ -162,6 +168,8 @@ per game, and calls `laufzeit category assign Kinder epic:Fortnite gog:120765892
 | `store disconnect <store>` | Signs out; games installed from the store stay installed |
 | `store sync <store>` | Fetches the store's game list again, for example after buying a game |
 | `store install <game> [--dir <dir>] [--prefix <dir>] [--runner <id>]` | Installs a store game and adds it to the library. Without options: the store's last install folder, a new prefix of its own and the newest Proton |
+| `store update [<game>…] [--check]` | Brings the named store games to the newest version, or all that have an update. `--check` only lists those |
+| `store repair <game>` | Checks a store game's files and downloads the broken and missing ones again |
 | `store uninstall <game>` | Deletes a store game's files and takes it out of the library; it stays in the store's list |
 
 The games are named as in `library list`: by key (`epic:<app>`, `gog:<id>`, …) or name. All of a
@@ -181,7 +189,10 @@ in the background. Ctrl+C, or the agent's own timeout, stops the download as the
 disconnected from the command line shows up in the window after its next start or **Refresh
 library**.
 
-Only one install per store runs at a time, also across the window and the command line: a second
+`store update` and `store repair` show their progress and are stopped the same way. While one runs,
+the game doesn't start.
+
+Only one install, update or repair per store runs at a time, also across the window and the command line: a second
 one is refused while the first runs.
 
 ## Prefixes
@@ -219,7 +230,7 @@ two use it when you leave `--runner` out. Any other value fixes the game to that
 | Command | Does |
 | --- | --- |
 | `backup create [<file>] [--with-secrets]` | Backs up the library, all settings, categories, play times and artwork to one file: the one given, or `laufzeit-backup-<UTC date>-<time>.tar.gz` in the current folder. The API keys only with `--with-secrets` |
-| `backup list` | Lists the automatic backups (when turned on under **Backup**, and before every restore), newest first and numbered. A `backup create` file isn't among them |
+| `backup list` | Lists the automatic backups (unless turned off under **Backup**, and before every restore), newest first and numbered. A `backup create` file isn't among them |
 | `backup restore <file or number>` | Restores a backup: a file, or a number from `backup list`. What is now is backed up first, so `laufzeit backup restore 1` undoes it |
 
 See [Backup and restore](user-guide.md#backup-and-restore) for what a backup holds.
@@ -346,9 +357,9 @@ A good way to work with an agent:
 5. **Write down what you found.** `--notes` keeps it with the game: an offline login, why an
    override is set, which config file holds the resolution. The next person (or agent) sees it on
    the card.
-6. **Save games live in the prefix.** When a game moves to a new prefix, have the agent copy its
-   saves from the old prefix's `drive_c/users/…` (`Documents`, `Saved Games`, `AppData`) into the
-   new one's `drive_c/users/steamuser/…`.
+6. **Save games live in the prefix.** When a game moves to a new prefix, its saves
+   have to move along: `laufzeit game saves backup <game>` before, and once the game has started in
+   the new prefix, `laufzeit game saves restore <game> 1`.
 
 Moving and copying files is up to the agent's own tools; Laufzeit's command line takes over from
 there. Nothing an agent does through it deletes game files or prefixes, with one exception:

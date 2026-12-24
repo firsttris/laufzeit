@@ -135,9 +135,14 @@ jobs:
         if: inputs.run-tests
         run: bun run test
 
+      # The end-to-end tests start Laufzeit itself, whose Chromium sandbox needs user namespaces.
+      # Restricted again afterwards: the packages below have to start where they are.
       - name: Rust tests
         if: inputs.run-tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          cargo test --manifest-path src-tauri/Cargo.toml --locked
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
 
       - name: Build Tauri release bundles
         run: bun run tauri build

@@ -1,5 +1,22 @@
-use super::*;
+use super::amazon::Nile;
+use super::epic::Legendary;
+use super::install::*;
+use super::install_defaults::*;
+use super::launch::*;
+use super::library::*;
+use super::partial::*;
+use super::running::*;
+use super::tools::*;
+use super::uninstall::*;
+use crate::config::AppConfig;
+use crate::error::AppError;
+use crate::lock::LockExt;
+use crate::models::{Game, PrefixInfo, StoreKind, StoreLink, StoresConfig};
 use crate::test_util::TestDir;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 fn entry(app_name: &str, title: &str, cover: Option<&str>) -> StoreLibraryEntry {
     StoreLibraryEntry {
@@ -23,6 +40,7 @@ fn game(id: &str, store: Option<(StoreKind, &str)>) -> Game {
         app_name: app_name.to_string(),
         install_path: None,
         prerequisites: Vec::new(),
+        cloud_saves: false,
     });
     game
 }
@@ -40,7 +58,7 @@ fn joins_the_library_with_the_installed_games() {
         // A game added by hand with the same name is no store game.
         game("6f2c1a3e-0000-4000-8000-000000000002", None),
     ];
-    let listed = store_games(StoreKind::Epic, &entries, &games, None);
+    let listed = store_games(StoreKind::Epic, &entries, &games, &BTreeSet::new(), None);
     assert_eq!(listed.len(), 2);
     assert_eq!(listed[0].game_id.as_deref(), Some(INSTALLED_ID));
     assert_eq!(listed[0].title, "Hollow Lantern");
@@ -65,7 +83,13 @@ fn shows_a_cover_once_it_is_cached() {
         entry("Iron", "Iron Vale", None),
     ];
     fs::write(artwork.join("store-epic-Lantern.jpg"), b"jpg").unwrap();
-    let listed = store_games(StoreKind::Epic, &entries, &[], Some(&artwork));
+    let listed = store_games(
+        StoreKind::Epic,
+        &entries,
+        &[],
+        &BTreeSet::new(),
+        Some(&artwork),
+    );
     assert_eq!(
         listed[0].cover_path.as_deref(),
         Some(artwork.join("store-epic-Lantern.jpg").to_str().unwrap())
@@ -523,4 +547,30 @@ fn reads_where_a_game_goes_from_the_log() {
     log_install_path(&log, Path::new("/g/Jotun"));
     let written = fs::read_to_string(&log).unwrap();
     assert_eq!(logged_install_path(&written), Some("/g/Jotun".into()));
+}
+
+#[test]
+fn an_update_shows_on_the_installed_game_only() {
+    let entries = [
+        entry("Lantern", "Hollow Lantern", None),
+        entry("Ashen", "Ashen Road", None),
+    ];
+    let games = [game(INSTALLED_ID, Some((StoreKind::Epic, "Lantern")))];
+    // Ashen was uninstalled since the last look.
+    let outdated = ["Lantern".to_string(), "Ashen".to_string()].into();
+    let listed = store_games(StoreKind::Epic, &entries, &games, &outdated, None);
+    assert!(listed[0].update_available);
+    assert!(!listed[1].update_available);
+}
+
+#[test]
+fn a_line_rewritten_in_place_is_progress_and_only_logged_once() {
+    let (result, percent, log) = install_by(
+        r"printf 'Verification progress: 1/4 (25.0%%)\t\rVerification progress: 2/4 (50.0%%)\t\r'; printf 'Verification progress: 3/4 (75.0%%)\t\nplain\r\nlast'",
+        0.0,
+    );
+    assert!(result.is_ok());
+    assert_eq!(percent, 75.0);
+    assert_eq!(log.matches("Verification").count(), 1, "{log}");
+    assert!(log.contains("plain\nlast\n"), "{log}");
 }

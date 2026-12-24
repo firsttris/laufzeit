@@ -4,6 +4,7 @@
 //! in still takes a person: `store login` opens the store's page in the
 //! browser, and the code it shows goes to `store connect`.
 
+use std::future::Future;
 use std::io::IsTerminal;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -14,16 +15,20 @@ use tauri::{AppHandle, Listener, Manager};
 use super::library::{all_entries, find_entry, LibraryEntry};
 use super::{absolute, config, table, Out};
 use crate::commands::games::LaunchingGames;
-use crate::commands::runners::{scan_runners, version_cmp};
+use crate::commands::runners::{default_runner, scan_runners};
+use crate::commands::stores::maintain::{
+    check_store_updates, maintain_store_game, StoreMaintenance,
+};
 use crate::commands::stores::{
     cancel_store_install, connect_store, disconnect_store, get_store_install_defaults,
-    install_store_game, list_store_accounts, prepare_store_login, sync_store_library,
-    uninstall_store_game, StoreInstallOptions, StoreInstallProgressPayload, StoreInstalls,
+    install_store_game, list_store_accounts, list_store_games, prepare_store_login,
+    sync_store_library, uninstall_store_game, StoreInstallOptions, StoreInstallProgressPayload,
+    StoreInstalls,
 };
 use crate::error::AppError;
 use crate::host_env::xdg_open;
 use crate::lock::LockExt;
-use crate::models::{Runner, RunnerChoice, RunnerKind, StoreKind};
+use crate::models::{Runner, RunnerChoice, StoreKind};
 
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum StoreArg {
@@ -68,6 +73,15 @@ pub(super) enum StoreCommand {
         #[arg(long)]
         runner: Option<String>,
     },
+    /// Bring installed store games to the newest version: the ones named, or all with an update
+    Update {
+        games: Vec<String>,
+        /// Only list the games with an update
+        #[arg(long, conflicts_with = "games")]
+        check: bool,
+    },
+    /// Check a store game's files and download the broken and missing ones again
+    Repair { game: String },
     /// Uninstall a store game: deletes its files; it stays in the store's list
     Uninstall { game: String },
 }
@@ -79,18 +93,6 @@ pub(super) enum StoreCommand {
 /// (see `config::update_config` and `uninstall_store_game`).
 pub(super) fn changes_config(_command: &StoreCommand) -> bool {
     false
-}
-
-/// The runner a store game gets unless one is given: the newest Proton, or
-/// the newest runner of any kind without one.
-pub(crate) fn default_runner(runners: &[Runner]) -> Option<&Runner> {
-    let newest = |kind: Option<RunnerKind>| {
-        runners
-            .iter()
-            .filter(|r| kind.is_none_or(|kind| r.kind == kind))
-            .max_by(|a, b| version_cmp(&a.name, &b.name))
-    };
-    newest(Some(RunnerKind::Proton)).or_else(|| newest(None))
 }
 
 /// What `--runner` takes for the newest installed one, now and later.
@@ -285,6 +287,13 @@ pub(super) async fn store_command(
             prefix,
             runner,
         } => install(app, out, &game, dir, prefix, runner).await,
+        StoreCommand::Update { games, check } => update(app, out, &games, check).await,
+        StoreCommand::Repair { game } => {
+            let entries = all_entries(app)?;
+            let entry = find_store_game(&entries, &game)?;
+            maintain(app, out, entry, StoreMaintenance::Repair).await?;
+            out.print(&entry.key, || format!("Repaired {}", entry.name))
+        }
         StoreCommand::Uninstall { game } => {
             let entries = all_entries(app)?;
             let entry = find_store_game(&entries, &game)?;
@@ -311,6 +320,144 @@ fn files_missing(path: &str, game_id: uuid::Uuid) -> String {
         "{path} is missing. If it's on a drive that isn't connected, connect it. \
          If it was deleted, run `laufzeit game remove {game_id} --keep-files`."
     )
+}
+
+/// Waits for a store's download, printing its progress.
+///
+/// Ended from outside (Ctrl+C, an agent's timeout), the store's tool runs in
+/// a process group of its own and would go on downloading, so it's stopped
+/// like the window's Cancel does, and the download ends as cancelled.
+async fn with_progress<T>(
+    app: &AppHandle,
+    out: Out,
+    name: &str,
+    store: StoreKind,
+    app_name: &str,
+    work: impl Future<Output = Result<T, AppError>>,
+) -> Result<T, AppError> {
+    let last = Arc::new(Mutex::new(None));
+    let interactive = std::io::stderr().is_terminal();
+    let (name, key_app) = (name.to_string(), app_name.to_string());
+    let listener = app.listen_any("store-install-progress", move |event| {
+        let Ok(progress) = serde_json::from_str::<StoreInstallProgressPayload>(event.payload())
+        else {
+            return;
+        };
+        if progress.app_name != key_app {
+            return;
+        }
+        let mut last = last.locked();
+        if let Some(line) = progress_line(&name, *last, progress.percent, interactive) {
+            eprint!("{line}");
+            *last = Some(progress.percent.floor() as i64);
+        }
+    });
+    let work = Box::pin(work);
+    let result = match futures_util::future::select(work, Box::pin(stop_signal())).await {
+        futures_util::future::Either::Left((result, _)) => result,
+        futures_util::future::Either::Right((_, work)) => {
+            out.note("\nStopping…");
+            let _ = cancel_store_install(app.state::<StoreInstalls>(), store, app_name.to_string());
+            work.await
+        }
+    };
+    app.unlisten(listener);
+    if interactive {
+        eprintln!();
+    }
+    result
+}
+
+/// Updates or repairs an installed store game.
+async fn maintain(
+    app: &AppHandle,
+    out: Out,
+    entry: &LibraryEntry,
+    action: StoreMaintenance,
+) -> Result<(), AppError> {
+    let (Some(id), Some((store, app_name))) = (entry.game_id.clone(), split_key(&entry.key)) else {
+        return Err(format!("{} is not installed", entry.name).into());
+    };
+    let work = maintain_store_game(
+        app.clone(),
+        app.state(),
+        app.state(),
+        app.state(),
+        id,
+        action,
+    );
+    with_progress(app, out, &entry.name, store, &app_name, work).await
+}
+
+/// `store update`: asks the stores what's new, then updates one game after
+/// the other. One that fails doesn't keep the rest from being updated.
+async fn update(
+    app: &AppHandle,
+    out: Out,
+    queries: &[String],
+    check: bool,
+) -> Result<(), AppError> {
+    let entries = all_entries(app)?;
+    let games: Vec<&LibraryEntry> = if queries.is_empty() {
+        for store in StoreKind::ALL {
+            if entries
+                .iter()
+                .any(|e| e.installed && e.source == store.slug())
+            {
+                out.note(&format!("Asking {} for updates…", store.display_name()));
+                if let Err(e) = check_store_updates(app.clone(), app.state(), store, true).await {
+                    out.note(&e.localized(crate::locale::Locale::En));
+                }
+            }
+        }
+        let outdated: Vec<String> = list_store_games(app.clone(), app.state())?
+            .into_iter()
+            .filter(|game| game.update_available)
+            .filter_map(|game| game.game_id)
+            .collect();
+        entries
+            .iter()
+            .filter(|e| e.game_id.as_ref().is_some_and(|id| outdated.contains(id)))
+            .collect()
+    } else {
+        queries
+            .iter()
+            .map(|query| find_store_game(&entries, query))
+            .collect::<Result<_, _>>()?
+    };
+    let keys: Vec<&str> = games.iter().map(|e| e.key.as_str()).collect();
+    if check {
+        return out.print(&keys, || {
+            if games.is_empty() {
+                return "No updates".to_string();
+            }
+            let rows: Vec<Vec<String>> = games
+                .iter()
+                .map(|e| vec![e.key.clone(), e.name.clone()])
+                .collect();
+            table(&["KEY", "NAME"], &rows)
+        });
+    }
+    let mut failed = Vec::new();
+    for entry in &games {
+        match maintain(app, out, entry, StoreMaintenance::Update).await {
+            Ok(()) => out.note(&format!("Updated {}", entry.name)),
+            Err(AppError::StoreInstallCancelled) => return Err(AppError::StoreInstallCancelled),
+            Err(e) => failed.push(format!(
+                "{}: {}",
+                entry.name,
+                e.localized(crate::locale::Locale::En)
+            )),
+        }
+    }
+    if !failed.is_empty() {
+        return Err(failed.join("\n").into());
+    }
+    out.print(&keys, || match games.len() {
+        0 => "No updates".to_string(),
+        1 => "Updated 1 game".to_string(),
+        count => format!("Updated {count} games"),
+    })
 }
 
 async fn install(
@@ -348,23 +495,6 @@ async fn install(
         "Installing {} with {runner_id} into {install_dir}…",
         entry.name
     ));
-    let last = Arc::new(Mutex::new(None));
-    let interactive = std::io::stderr().is_terminal();
-    let (name, key_app) = (entry.name.clone(), app_name.clone());
-    let listener = app.listen_any("store-install-progress", move |event| {
-        let Ok(progress) = serde_json::from_str::<StoreInstallProgressPayload>(event.payload())
-        else {
-            return;
-        };
-        if progress.app_name != key_app {
-            return;
-        }
-        let mut last = last.locked();
-        if let Some(line) = progress_line(&name, *last, progress.percent, interactive) {
-            eprint!("{line}");
-            *last = Some(progress.percent.floor() as i64);
-        }
-    });
     let install = Box::pin(install_store_game(
         app.clone(),
         app.state(),
@@ -378,22 +508,7 @@ async fn install(
             runner_choice,
         },
     ));
-    // Ended from outside (Ctrl+C, an agent's timeout): the store's tool runs
-    // in a process group of its own and would go on downloading, so it's
-    // stopped like the window's Cancel does, and the install ends as one.
-    let result = match futures_util::future::select(install, Box::pin(stop_signal())).await {
-        futures_util::future::Either::Left((result, _)) => result,
-        futures_util::future::Either::Right((_, install)) => {
-            out.note("\nStopping the install…");
-            let _ = cancel_store_install(app.state::<StoreInstalls>(), store, app_name);
-            install.await
-        }
-    };
-    app.unlisten(listener);
-    if interactive {
-        eprintln!();
-    }
-    let game = result?;
+    let game = with_progress(app, out, &entry.name, store, &app_name, install).await?;
     out.print(&game, || {
         format!("Installed {} ({})", game.name, &game.id.to_string()[..8])
     })

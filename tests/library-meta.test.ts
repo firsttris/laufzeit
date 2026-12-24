@@ -36,6 +36,7 @@ describe("the library's organization", () => {
         title: "",
         cover_path: null,
         game_id: null,
+        update_available: false,
       }),
     ).toBe("epic:Fn");
   });

@@ -56,6 +56,10 @@ symphonia = { version = "0.6", default-features = false, features = ["aac", "iso
 # the tree.
 minisign-verify = "0.3"
 semver = "1"
+# Lutris' games (commands/import/lutris.rs): the list is a SQLite database, each game's settings
+# are YAML. SQLite is built in, as the Flatpak and a user's system may have none.
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde_yaml_ng = "0.10"
 libc = "0.2"
 clap = { version = "4", features = ["derive"] }
 # D-Bus: `laufzeit game stop` in a Flatpak (game_control.rs), the portals and

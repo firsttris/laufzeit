@@ -1,3 +1,4 @@
+mod browser_profile;
 mod cli;
 mod commands;
 mod config;
@@ -18,6 +19,7 @@ mod tray;
 mod udisks;
 
 use std::path::Path;
+use std::sync::atomic::{AtomicI32, Ordering};
 
 use tauri::{Emitter, Manager, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
@@ -45,6 +47,7 @@ use commands::graphics_layers::{
     get_directx_layers_status, list_directx_layer_versions, set_directx_layer_version,
     update_directx_layers,
 };
+use commands::import::{import_games, list_importable_games};
 use commands::latest_runners::use_latest_runners;
 use commands::library::{
     create_category, delete_category, get_library, rename_category, set_favorite, set_hidden,
@@ -56,20 +59,23 @@ use commands::mangohud::{get_mangohud_config, save_mangohud_config};
 use commands::performance::{
     check_max_map_count, fix_max_map_count, get_performance_config, save_performance_config,
 };
-use commands::prefixes::{add_prefix, delete_prefix, list_prefixes, prefix_states};
+use commands::prefixes::{add_prefix, create_prefix, delete_prefix, list_prefixes, prefix_states};
 use commands::proton_options::{get_proton_config, list_proton_options, save_proton_config};
 use commands::runner_downloads::{
     download_runner, list_runner_releases, list_runner_sources, remove_leftovers,
 };
 use commands::runners::{delete_runner, list_runners};
+use commands::saves::{back_up_saves, delete_save_backup, list_save_backups, restore_saves};
 use commands::steam::{export_to_steam, list_steam_games, remove_from_steam};
 use commands::steam_match::{search_steam_games, set_steam_game};
 use commands::steamgriddb::{
-    get_game_cover, get_game_icon, get_steamgriddb_config, list_steamgriddb_artwork,
-    list_steamgriddb_grids, list_steamgriddb_icons, remove_game_artwork, remove_game_cover,
-    remove_game_icon, save_steamgriddb_config, search_steamgriddb_games, set_game_artwork,
-    set_game_cover, set_game_icon,
+    get_game_icon, get_steamgriddb_config, list_steamgriddb_artwork, list_steamgriddb_grids,
+    list_steamgriddb_icons, remove_game_artwork, remove_game_cover, remove_game_icon,
+    save_steamgriddb_config, search_steamgriddb_games, set_game_artwork, set_game_cover,
+    set_game_icon,
 };
+use commands::stores::cloud::{set_cloud_saves, sync_cloud_saves};
+use commands::stores::maintain::{check_store_updates, maintain_store_game};
 use commands::stores::{
     cancel_store_install, connect_store, delete_partial_install, disconnect_store, free_disk_space,
     get_store_install_defaults, install_store_game, list_partial_installs, list_store_accounts,
@@ -125,6 +131,20 @@ fn find_run_arg(args: &[String]) -> Option<String> {
     find_flag_arg(args, "--run")
 }
 
+/// The exit code set by `exit_with`.
+static EXIT_CODE: AtomicI32 = AtomicI32::new(0);
+
+/// Ends the app with an exit code. The CEF runtime ends with 0 whatever
+/// `AppHandle::exit` was given, so it's kept here until the app has ended.
+pub(crate) fn exit_with(app: &tauri::AppHandle, code: i32) {
+    EXIT_CODE.store(code, Ordering::SeqCst);
+    app.exit(code);
+}
+
+pub(crate) fn exit_code() -> i32 {
+    EXIT_CODE.load(Ordering::SeqCst)
+}
+
 /// Looks for `--install <exe-path>` among the process args, as invoked by the
 /// "Mit Laufzeit installieren" file-manager context menu entry (see
 /// `ensure_install_desktop_entry`).
@@ -147,7 +167,7 @@ fn find_flag_arg(args: &[String], flag: &str) -> Option<String> {
 /// the runtime appends them as plain arguments, which Chromium ignores. The same switches as
 /// Schreibzeug's (Speicherstadt/schreibzeug, apps/desktop/src-tauri/src/lib.rs), which checked
 /// them against a net log.
-pub(crate) fn runtime() -> tauri_runtime_cef::Cef {
+pub(crate) fn runtime(with_window: bool) -> tauri_runtime_cef::Cef {
     const NOWHERE: &str = "http://127.0.0.1:9";
     const OFF: [&str; 6] = [
         "--disable-background-networking",
@@ -179,6 +199,10 @@ pub(crate) fn runtime() -> tauri_runtime_cef::Cef {
         .global_preference("dns_over_https.mode", "off")
         .spell_checking(false)
         .disable_features(["DnsOverHttps", "NetworkTimeServiceQuerying"]);
+    let cef = match browser_profile::claim(&env::process, with_window) {
+        Some(profile) => cef.root_cache_path(profile),
+        None => cef,
+    };
     let cef = OFF.into_iter().fold(cef, |cef, switch| {
         cef.command_line_arg(switch, None::<String>)
     });
@@ -221,7 +245,7 @@ pub fn run() {
         glib::set_prgname(Some(id.as_str()));
     }
 
-    let mut builder = tauri::Builder::default().runtime(runtime());
+    let mut builder = tauri::Builder::default().runtime(runtime(run_game_id.is_none()));
     // A `--run` game runs in a process of its own, next to an open Laufzeit,
     // so it stays out of the single-instance handoff.
     if run_game_id.is_none() {
@@ -424,6 +448,7 @@ pub fn run() {
             remove_from_steam,
             list_steam_games,
             add_prefix,
+            create_prefix,
             delete_prefix,
             list_prefixes,
             prefix_states,
@@ -459,7 +484,6 @@ pub fn run() {
             list_steamgriddb_grids,
             list_steamgriddb_icons,
             set_game_cover,
-            get_game_cover,
             remove_game_cover,
             set_game_icon,
             get_game_icon,
@@ -497,10 +521,20 @@ pub fn run() {
             delete_partial_install,
             free_disk_space,
             uninstall_store_game,
+            check_store_updates,
+            maintain_store_game,
             create_backup,
             list_backups,
             inspect_backup,
             restore_backup,
+            list_importable_games,
+            import_games,
+            sync_cloud_saves,
+            set_cloud_saves,
+            list_save_backups,
+            back_up_saves,
+            restore_saves,
+            delete_save_backup,
             get_backup_config,
             save_backup_config,
             get_library,
@@ -519,6 +553,7 @@ pub fn run() {
         ])
         .run(context)
         .expect("error while running tauri application");
+    std::process::exit(exit_code());
 }
 
 #[cfg(test)]

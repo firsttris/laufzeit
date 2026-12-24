@@ -6,10 +6,11 @@
   import { onMount } from "svelte";
   import { loadAll } from "#lib/load.ts";
   import { open } from "@tauri-apps/plugin-dialog";
-  import { refreshPrefixes, addPrefix } from "#lib/stores/prefixes.ts";
-  import { refreshRunners } from "#lib/stores/runners.ts";
+  import { refreshPrefixes, addPrefix, createPrefix } from "#lib/stores/prefixes.ts";
+  import { newestRunner } from "#lib/runnerChoice.ts";
+  import { refreshRunners, runners } from "#lib/stores/runners.ts";
   import { runInstaller } from "#lib/stores/games.ts";
-  import { prettifyExeName } from "#lib/gameName.ts";
+  import { nameFromSetup, prettifyExeName } from "#lib/gameName.ts";
   import { showLog } from "#lib/logViewer.ts";
   import GameForm from "./GameForm.svelte";
   import type { DetectedShortcut } from "#lib/types.ts";
@@ -29,8 +30,14 @@
 
   let exeName = $derived(exePath.split(/[/\\]/).pop() ?? exePath);
 
-  let prefixPath = $state("");
+  // "" is a prefix of the game's own, created when the setup starts.
+  const NEW_PREFIX = "";
+  let prefixPath = $state(NEW_PREFIX);
   let runnerId = $state("");
+  // The newest runner until another is picked.
+  $effect(() => {
+    if (!runnerId) runnerId = newestRunner($runners)?.id ?? "";
+  });
   let busy = $state(false);
   $effect(() => onBusyChange?.(busy));
   let creatingPrefix = $state(false);
@@ -71,10 +78,12 @@
 
   async function handleStart(event: Event) {
     event.preventDefault();
-    if (!runnerId || !prefixPath) return;
+    if (!runnerId) return;
     busy = true;
     error = null;
     try {
+      // Kept, so another try after a failed one uses the same.
+      if (prefixPath === NEW_PREFIX) prefixPath = await createPrefix(nameFromSetup(exePath));
       const result = await runInstaller(prefixPath, runnerId, exePath);
       candidates = result.shortcuts;
       logPath = result.log_path;
@@ -117,7 +126,7 @@
         {m.gameForm_prefixLabel()}
         <PrefixSelect bind:value={prefixPath} disabled={creatingPrefix || busy}>
           {#snippet first()}
-            <option value="" disabled selected>{m.gameForm_prefixChoose()}</option>
+            <option value={NEW_PREFIX}>{m.storeInstall_newPrefix()}</option>
           {/snippet}
           {#snippet beside()}
             <button
@@ -139,7 +148,7 @@
         <RunnerSelect bind:value={runnerId} disabled={busy} />
       </label>
 
-      <button type="submit" class="primary" disabled={busy || !runnerId || !prefixPath}>
+      <button type="submit" class="primary" disabled={busy || !runnerId}>
         {busy ? m.installDialog_runBusy() : m.installDialog_runStart()}
       </button>
     </form>

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { get } from "svelte/store";
+import type { Game } from "#lib/types.ts";
 
 const listeners = new Map<string, (event: { payload: unknown }) => void>();
 const invoke = vi.fn();
@@ -37,6 +38,7 @@ const game = (app_name: string, game_id: string | null = null) => ({
   title: app_name,
   cover_path: null,
   game_id,
+  update_available: false,
 });
 
 function answer(commands: Record<string, (args: Record<string, unknown>) => unknown>) {
@@ -237,5 +239,52 @@ describe("a game that is installed or uninstalled", () => {
     library.stop();
     expect(library.seen.at(-1)).toBe("store");
     expect(library.seen).not.toContain("gone");
+  });
+});
+
+describe("updates", () => {
+  const installed = { id: "g1", name: "Lantern", store: { store: "epic", app_name: "Lantern" } } as unknown as Game;
+
+  beforeEach(() => {
+    storeInstalls.set({});
+    storeInstallErrors.set({});
+  });
+
+  it("knows the installed games with an update", () => {
+    storeGames.set([{ ...game("Lantern", "g1"), update_available: true }, game("Ashen", "g2")]);
+    expect([...get(stores.storeUpdates)]).toEqual(["g1"]);
+  });
+
+  it("asks every store, and still shows what the others found when one fails", async () => {
+    const asked: unknown[] = [];
+    invoke.mockImplementation(async (command: string, args: { store: string }) => {
+      if (command === "check_store_updates") {
+        asked.push(args);
+        if (args.store === "gog") throw "offline";
+        return args.store === "epic";
+      }
+      return [{ ...game("Lantern", "g1"), update_available: true }];
+    });
+    storeGames.set([]);
+    await expect(stores.checkStoreUpdates(true)).rejects.toBe("offline");
+    expect(asked).toHaveLength(3);
+    expect(get(stores.storeUpdates).size).toBe(1);
+    // In the background it's no news.
+    await stores.checkStoreUpdates();
+  });
+
+  it("tries the same again after a failed repair", async () => {
+    const actions: unknown[] = [];
+    invoke.mockImplementation(async (command: string, args: { action: string }) => {
+      if (command !== "maintain_store_game") return [];
+      actions.push(args.action);
+      if (actions.length === 1) throw "broken";
+    });
+    await stores.maintainStoreGame(installed, "repair");
+    expect(get(storeInstallErrors)["epic:Lantern"]).toBe("broken");
+    await stores.maintainStoreGame(installed);
+    expect(actions).toEqual(["repair", "repair"]);
+    expect(get(storeInstallErrors)["epic:Lantern"]).toBeUndefined();
+    expect(get(storeInstalls)).toEqual({});
   });
 });
