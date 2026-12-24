@@ -1017,5 +1017,17 @@
   "import_busy": "Wird übernommen…",
   "firstSteps_importText": "{count} auf diesem Rechner gefunden, mit Prefix und Spielzeit.",
   "gameForm_importHint": "Hast du schon Spiele in Heroic oder Lutris?",
-  "gameForm_import": "Übernehmen…"
+  "gameForm_import": "Übernehmen…",
+  "backendErrors_game_exe_missing": "Das Programm des Spiels ist nicht mehr da: {path}. Liegt es auf einem Laufwerk, das gerade nicht verbunden ist, verbinde es. Hast du das Spiel verschoben, wähle den neuen Ort in seinen Einstellungen.",
+  "backendErrors_game_library_missing": "Das Spiel ist nicht gestartet, weil {library} in seinem Prefix fehlt. Das passende Paket: {packages}.",
+  "backendErrors_game_file_missing": "Das Spiel ist nicht gestartet, weil seine Datei {library} fehlt. Repariere das Spiel oder installiere es neu.",
+  "backendErrors_game_needs_dotnet": "Das Spiel ist nicht gestartet, weil es das .NET Framework braucht (Paket: dotnet48).",
+  "backendErrors_game_needs_vulkan": "Das Spiel ist nicht gestartet, weil es keinen funktionierenden Vulkan-Treiber gefunden hat. Installiere oder aktualisiere deinen Grafiktreiber, auch den 32-Bit-Teil. Mit einem Proton-Runner kann OpenGL einspringen.",
+  "backendErrors_game_prefix_not_owned": "Das Spiel ist nicht gestartet, weil {path} einem anderen Benutzer gehört, vermutlich weil etwas als root lief. So gehört es wieder dir: sudo chown -R $USER \"{path}\"",
+  "backendErrors_game_prefix_not64": "Das Spiel ist ein 64-Bit-Programm, sein Prefix {path} aber ein 32-Bit-Prefix. Wähle oder erstelle in den Einstellungen des Spiels einen anderen.",
+  "backendErrors_game_disk_full": "Das Spiel ist nicht gestartet, weil ein Datenträger voll ist. Schaffe Platz und versuche es noch einmal.",
+  "launchFix_install": "Installieren und neu starten",
+  "launchFix_installing": "Wird installiert … Das kann ein paar Minuten dauern.",
+  "launchFix_opengl": "OpenGL nutzen und neu starten",
+  "launchFix_failed": "Das hat nicht geklappt: {error}"
 }

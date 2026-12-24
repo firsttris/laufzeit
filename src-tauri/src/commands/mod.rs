@@ -15,6 +15,7 @@ pub mod icons;
 pub mod igdb;
 pub mod import;
 pub mod latest_runners;
+pub mod launch_problem;
 pub mod library;
 pub mod locale;
 pub mod logs;

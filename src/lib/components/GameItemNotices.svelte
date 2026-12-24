@@ -11,6 +11,7 @@
   import { dismissStoreInstallError, storeInstallErrors } from "#lib/stores/gameStores.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import ConfirmDialog from "./ConfirmDialog.svelte";
+  import LaunchFixButton from "./LaunchFixButton.svelte";
   import type { GameItem } from "./gameItem.svelte";
 
   let {
@@ -33,6 +34,7 @@
 {#if runState?.error}
   <div class="toast" class:inline>
     <span>{backendError(runState.error)}</span>
+    <LaunchFixButton {game} error={runState.error} />
     {#if runState.logPath}
       <button type="button" class="small" onclick={() => showLog(runState.logPath!)}>
         {m.gameCard_showLog()}
@@ -102,5 +104,10 @@
     gap: 0.6em;
     padding: 0.5em 0.8em;
     margin: 0.4em 0 0;
+  }
+
+  .toast.inline :global(button) {
+    flex: none;
+    white-space: nowrap;
   }
 </style>

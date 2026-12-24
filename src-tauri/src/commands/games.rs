@@ -24,6 +24,7 @@ use crate::commands::graphics::{
 use crate::commands::graphics_layers::{ensure_directx_layer_cache, ensure_wine_mono_msi};
 use crate::commands::icons::{exe_icon_path, extract_icon_png, save_exe_icon};
 use crate::commands::latest_runners::follow_latest;
+use crate::commands::launch_problem;
 use crate::commands::library::{game_key, now_secs, record_play_session};
 use crate::commands::logs::{game_log_dir, new_log_file, prefix_log_dir};
 use crate::commands::mangohud::{ensure_mangohud_conf, mangohud_conf_path};
@@ -1641,6 +1642,9 @@ pub(crate) async fn prepare_prefix(
 
     let binary = match runner.kind {
         RunnerKind::Proton => {
+            env.extend(launch_problem::proton_debug_env(|name| {
+                std::env::var_os(name).is_some()
+            }));
             prepare_proton(
                 app,
                 token,
@@ -1655,9 +1659,13 @@ pub(crate) async fn prepare_prefix(
         RunnerKind::Wine => {
             // Proton turns wine's debug channels off itself unless asked to
             // log; plain Wine would write every `fixme:` into the log, which
-            // costs some games noticeable performance. A game's own
+            // costs some games noticeable performance. What tells why a game
+            // didn't start stays on (see `launch_problem`). A game's own
             // `WINEDEBUG` comes later and still wins.
-            env.push(("WINEDEBUG".to_string(), "-all".to_string()));
+            env.push((
+                "WINEDEBUG".to_string(),
+                launch_problem::WINEDEBUG.to_string(),
+            ));
             prepare_wine(
                 app,
                 token,
@@ -2182,6 +2190,7 @@ async fn run_game(
         env.extend(settings.proton_env());
     }
     add_game_env(&mut env, &game.env_vars);
+    launch_problem::yield_to_proton_log(&mut env);
     if runner.kind == RunnerKind::Wine {
         keep_dxvk_frame_rate(&mut env);
     }
@@ -2416,7 +2425,8 @@ async fn run_game(
 
     // Recorded along the way, so a crash or a power cut costs minutes, not
     // the evening.
-    let recorded_until = Mutex::new(Instant::now());
+    let started = Instant::now();
+    let recorded_until = Mutex::new(started);
     let record_played = || {
         let (app, key) = (app.clone(), game_key(&game));
         let played = {
@@ -2456,6 +2466,7 @@ async fn run_game(
     rebuild_tray_menu(app);
     let _ = record_played().await;
 
+    let played = started.elapsed();
     let status = wait_result.map_err(|e| format!("Game process failed: {e}"))?;
 
     let _ = app.emit(
@@ -2468,7 +2479,9 @@ async fn run_game(
 
     // What a launcher that left the game running exited with says nothing.
     if !status.success() && !outlasted && !killed.load(Ordering::SeqCst) {
-        return Err(format!("Game exited with status {status}").into());
+        let cause =
+            tokio::task::block_in_place(|| launch_problem::explain(&exe_path, log_path, played));
+        return Err(cause.unwrap_or_else(|| format!("Game exited with status {status}").into()));
     }
 
     Ok(())

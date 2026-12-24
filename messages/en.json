@@ -1017,5 +1017,17 @@
   "import_busy": "Importing…",
   "firstSteps_importText": "{count} found on this computer, with their prefixes and play times.",
   "gameForm_importHint": "Already have games in Heroic or Lutris?",
-  "gameForm_import": "Import…"
+  "gameForm_import": "Import…",
+  "backendErrors_game_exe_missing": "The game's program isn't there any more: {path}. If it's on a drive that isn't connected, connect it; if you moved the game, choose the new place in its settings.",
+  "backendErrors_game_library_missing": "The game didn't start because {library} is missing in its prefix. The package that has it: {packages}.",
+  "backendErrors_game_file_missing": "The game didn't start because its file {library} is missing. Repair or reinstall the game.",
+  "backendErrors_game_needs_dotnet": "The game didn't start because it needs the .NET Framework (package: dotnet48).",
+  "backendErrors_game_needs_vulkan": "The game didn't start because it found no working Vulkan driver. Install or update your graphics driver, the 32-bit part included. With a Proton runner, OpenGL can stand in.",
+  "backendErrors_game_prefix_not_owned": "The game didn't start because {path} belongs to another user, probably from running something as root. Make it yours again with: sudo chown -R $USER \"{path}\"",
+  "backendErrors_game_prefix_not64": "The game is 64-bit, but its prefix {path} is a 32-bit one. Choose or create another prefix in the game's settings.",
+  "backendErrors_game_disk_full": "The game didn't start because a disk is full. Free some space and try again.",
+  "launchFix_install": "Install and start again",
+  "launchFix_installing": "Installing… This can take a few minutes.",
+  "launchFix_opengl": "Use OpenGL and start again",
+  "launchFix_failed": "That didn't work: {error}"
 }
