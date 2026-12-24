@@ -1029,5 +1029,17 @@
   "launchFix_install": "Installieren und neu starten",
   "launchFix_installing": "Wird installiert … Das kann ein paar Minuten dauern.",
   "launchFix_opengl": "OpenGL nutzen und neu starten",
-  "launchFix_failed": "Das hat nicht geklappt: {error}"
+  "launchFix_failed": "Das hat nicht geklappt: {error}",
+  "backendErrors_cloud_saves_unsupported": "Dieses Spiel hat keine Cloud-Spielstände.",
+  "cloudSaves_sync": "Mit {store} abgleichen",
+  "cloudSaves_now": "Jetzt abgleichen",
+  "cloudSaves_busy": "Wird abgeglichen …",
+  "cloudSaves_hint": "Vor dem Start und nach dem Beenden des Spiels.",
+  "cloudSaves_upToDate": "Die Spielstände sind auf dem neuesten Stand.",
+  "cloudSaves_uploaded": "Die Spielstände dieses Computers wurden hochgeladen.",
+  "cloudSaves_downloaded": "Die Spielstände aus der Cloud wurden heruntergeladen. Die vorherigen stehen in der Liste.",
+  "cloudSaves_conflict": "Die Spielstände hier und in der Cloud unterscheiden sich. Welche sollen bleiben?",
+  "cloudSaves_keepLocal": "Die von hier",
+  "cloudSaves_keepCloud": "Die von {store}",
+  "cloudSaves_failed": "Die Spielstände wurden nicht abgeglichen: {error}"
 }

@@ -18,7 +18,7 @@ What the review of 0.3.6 found, in the order it's worked through. `[x]` done, `[
 - [x] Automatic backups on by default
 - [x] Import games from Heroic and Lutris, not only their prefixes
 - [x] Explain a failed start: known patterns in the log, with the fix one click away
-- [ ] Cloud saves for Epic and GOG
+- [x] Cloud saves for Epic and GOG (built against the tools' source; still to be tried with real accounts)
 
 ## Interface
 

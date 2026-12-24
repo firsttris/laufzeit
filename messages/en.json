@@ -1029,5 +1029,17 @@
   "launchFix_install": "Install and start again",
   "launchFix_installing": "Installing… This can take a few minutes.",
   "launchFix_opengl": "Use OpenGL and start again",
-  "launchFix_failed": "That didn't work: {error}"
+  "launchFix_failed": "That didn't work: {error}",
+  "backendErrors_cloud_saves_unsupported": "This game has no cloud saves.",
+  "cloudSaves_sync": "Sync with {store}",
+  "cloudSaves_now": "Sync now",
+  "cloudSaves_busy": "Syncing…",
+  "cloudSaves_hint": "Before the game starts and after it ends.",
+  "cloudSaves_upToDate": "The saves are up to date.",
+  "cloudSaves_uploaded": "This computer’s saves were uploaded.",
+  "cloudSaves_downloaded": "The cloud’s saves were downloaded. The ones from before are in the list.",
+  "cloudSaves_conflict": "The saves here and in the cloud differ. Which ones should stay?",
+  "cloudSaves_keepLocal": "This computer’s",
+  "cloudSaves_keepCloud": "The ones from {store}",
+  "cloudSaves_failed": "The saves weren’t synced: {error}"
 }

@@ -184,3 +184,26 @@ fn only_a_few_backups_from_before_restores_are_kept() {
     assert_eq!(left.len(), KEEP_BEFORE_RESTORE + 1);
     assert_eq!(left.iter().filter(|before| !**before).count(), 1);
 }
+
+#[test]
+fn saves_outside_the_profile_are_copied_before_a_change() {
+    let (prefix, dir) = (TestDir::new("saves-out"), TestDir::new("saves-dir-out"));
+    let game = game(ID, "Quake", &prefix);
+    let inside = prefix.join("drive_c/users/steamuser/Documents/Quake");
+    write(&inside.join("1.sav"), "in");
+    let own = prefix.join("drive_c/Quake/save");
+    write(&own.join("slot/1.sav"), "one");
+
+    back_up_folder(&dir, &game, &inside).unwrap();
+    assert_eq!(archives(&dir).len(), 1);
+    assert!(!dir.join("replaced").exists());
+
+    back_up_folder(&dir, &game, &own).unwrap();
+    assert_eq!(read(&dir.join("replaced/save/slot/1.sav")), "one");
+    // The copy before doesn't mix with the new one.
+    fs::remove_file(own.join("slot/1.sav")).unwrap();
+    write(&own.join("2.sav"), "two");
+    back_up_folder(&dir, &game, &own).unwrap();
+    assert!(!dir.join("replaced/save/slot").exists());
+    assert_eq!(read(&dir.join("replaced/save/2.sav")), "two");
+}

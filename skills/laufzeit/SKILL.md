@@ -22,6 +22,8 @@ open: it shows every change within a second, so they can watch and try a game ri
   and `laufzeit game import <key>…`, prefix and settings included; don't set those up by hand.
 - **Back up a game's saves before you move or change its prefix**: `laufzeit game saves backup <game>`,
   and `laufzeit game saves restore <game> 1` puts them back, in another prefix too.
+- **Cloud saves (Epic, GOG)**: `laufzeit game saves cloud <game> on` syncs them around each launch,
+  `laufzeit game saves sync <game>` now. On a conflict, ask the user which side to `--keep`; never pick one yourself.
 - **Run it on the user's desktop**, not over SSH: launches and installers need the desktop session.
   With the AppImage, call `./laufzeit_*.AppImage` instead of `laufzeit`; with the Flatpak,
   `flatpak run io.github.firsttris.Laufzeit`.

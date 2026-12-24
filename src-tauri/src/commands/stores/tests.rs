@@ -23,6 +23,7 @@ fn game(id: &str, store: Option<(StoreKind, &str)>) -> Game {
         app_name: app_name.to_string(),
         install_path: None,
         prerequisites: Vec::new(),
+        cloud_saves: false,
     });
     game
 }

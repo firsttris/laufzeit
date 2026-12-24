@@ -365,7 +365,9 @@ happened.
 installed), and a GOG game's folder (only once it's certain to be the game's: its
 `goggame-<id>.info` is in it). A prefix inside that folder stays.
 
-Not supported yet: cloud saves (use your own backup), DLC picked one by
+**Cloud saves** of Epic and GOG games can be synced; see [Save games](#save-games).
+
+Not supported yet: cloud saves of Amazon games, DLC picked one by
 one (the DLC you own is installed with the game), GOG's install scripts for a few older games and
 Galaxy features such as achievements, choosing a game's language, and importing games installed by
 another launcher.
@@ -725,6 +727,20 @@ Windows games keep their saves in the user folder of the prefix (*Documents*, *S
 - A game that saves in its own install folder isn't covered.
 - With some prefixes made outside of Laufzeit, *Documents* leads to your own documents folder. It's
   left out then.
+
+**Sync with Epic Games** or **GOG**, for games from there, keeps the saves the same as the store's
+cloud: they're compared before the game starts and after it ends, and the newer ones replace the
+older. It's off until you turn it on for a game, and Laufzeit says so when the game has no cloud
+saves. A few things to know:
+
+- When the saves changed on both sides, or differ the first time, nothing is replaced. Laufzeit asks
+  which to keep, on the game's page and its card.
+- Before the cloud's saves replace yours, yours are backed up into the list above. Saves the game
+  keeps outside of the prefix's user folder are copied to `saves/<game-id>/replaced/` in the data
+  folder.
+- Without a connection the game starts all the same, with the saves on this computer, and Laufzeit
+  tells you that they weren't synced.
+- While a download from the same store runs, there's no syncing.
 
 If you remove a game and add it again under the same name, its backups are back too. The game, and any
 other in its prefix, has to be closed for either.

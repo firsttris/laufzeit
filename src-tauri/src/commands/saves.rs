@@ -27,6 +27,7 @@ use crate::lock::LockExt;
 use crate::models::Game;
 
 mod archive;
+pub(crate) use archive::user_profile;
 use archive::{put_back, read_manifest, save_files, write_archive, Manifest, SaveFile, FORMAT};
 
 /// The backups made before a restore that are kept, per game. The user's own
@@ -193,6 +194,74 @@ fn hold_prefix<'a>(
                 })
         })
         .collect()
+}
+
+/// Whether Wine has made the prefix, so its folders are where they'll stay.
+pub(crate) fn prefix_is_set_up(prefix: &Path) -> bool {
+    prefix.join("drive_c").is_dir() && prefix.join("user.reg").is_file()
+}
+
+/// Backs a game's saves up before those in `folder` are replaced: one of the
+/// backups Laufzeit makes by itself. A folder those leave out (in the game's
+/// own, or linked out of the prefix) is copied to `replaced/` beside them,
+/// in place of the copy before.
+pub(crate) fn back_up_before_change(
+    app: &AppHandle,
+    game: &Game,
+    folder: &Path,
+) -> Result<(), String> {
+    back_up_folder(&saves_dir(app)?.join(game.id.to_string()), game, folder)
+}
+
+fn back_up_folder(dir: &Path, game: &Game, folder: &Path) -> Result<(), String> {
+    let files = save_files(&game.prefix_path);
+    if !files.is_empty() {
+        back_up(game, &files, dir, true)?;
+        prune_before_restore(dir);
+    }
+    let backed_up: HashSet<PathBuf> = files
+        .iter()
+        .filter_map(|file| file.path.canonicalize().ok())
+        .collect();
+    let left_out: Vec<PathBuf> = files_below(folder)
+        .into_iter()
+        .filter(|path| {
+            !path
+                .canonicalize()
+                .is_ok_and(|path| backed_up.contains(&path))
+        })
+        .collect();
+    if left_out.is_empty() {
+        return Ok(());
+    }
+    let copy = dir
+        .join("replaced")
+        .join(folder.file_name().unwrap_or("saves".as_ref()));
+    let failed = |e: std::io::Error| format!("Could not back up {}: {e}", folder.display());
+    if copy.exists() {
+        fs::remove_dir_all(&copy).map_err(failed)?;
+    }
+    for path in left_out {
+        let dest = copy.join(path.strip_prefix(folder).unwrap_or(&path));
+        fs::create_dir_all(dest.parent().unwrap_or(&copy)).map_err(failed)?;
+        fs::copy(&path, &dest).map_err(failed)?;
+    }
+    Ok(())
+}
+
+fn files_below(dir: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() => pending.push(entry.path()),
+                Ok(kind) if kind.is_file() => found.push(entry.path()),
+                _ => {}
+            }
+        }
+    }
+    found
 }
 
 #[tauri::command(async)]

@@ -2082,6 +2082,11 @@ async fn run_game(
     )
     .await?;
 
+    // Once the prefix is there, as the saves go into it.
+    if let Some(note) = stores::cloud::sync_around_launch(app, &game).await {
+        append_log_note(log_path, &note);
+    }
+
     // A game installed from a store: what it wants in its prefix first runs
     // once, and the store's tool says how it starts — online games need the
     // account's tokens on their command line, fresh for every launch.
@@ -2467,6 +2472,10 @@ async fn run_game(
     let _ = record_played().await;
 
     let played = started.elapsed();
+    // Before the window hears of the end, so the next start can't overtake it.
+    if let Some(note) = stores::cloud::sync_around_launch(app, &game).await {
+        append_log_note(log_path, &note);
+    }
     let status = wait_result.map_err(|e| format!("Game process failed: {e}"))?;
 
     let _ = app.emit(

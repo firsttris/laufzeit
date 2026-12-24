@@ -7,6 +7,8 @@
   import { formatBytes } from "#lib/stores/gameStores.ts";
   import { backUpSaves, deleteSaveBackup, listSaveBackups, restoreSaves } from "#lib/stores/saves.ts";
   import type { Game, SaveBackup, SaveBackups } from "#lib/types.ts";
+  import { cloudStates, mayHaveCloudSaves } from "#lib/stores/cloudSaves.ts";
+  import CloudSaves from "./CloudSaves.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
 
   let { game }: { game: Game } = $props();
@@ -26,8 +28,12 @@
   const list = $derived(all ? saves.backups : saves.backups.slice(0, SHOWN));
   const shared = $derived(saves.shared_with.join(", "));
 
+  // A download backs up the saves it replaces.
+  const cloudResult = $derived($cloudStates[game.id]?.result);
+
   $effect(() => {
     void prefix;
+    void cloudResult;
     let stale = false;
     listSaveBackups(gameId)
       .then((found) => {
@@ -110,6 +116,9 @@
     <Archive size="0.9rem" aria-hidden="true" />
     {busy ? m.saves_busy() : m.saves_backUp()}
   </button>
+  {#if mayHaveCloudSaves(game)}
+    <CloudSaves {game} />
+  {/if}
 </section>
 
 <ConfirmDialog

@@ -10,6 +10,8 @@
   import { showLog } from "#lib/logViewer.ts";
   import { dismissStoreInstallError, storeInstallErrors } from "#lib/stores/gameStores.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
+  import { cloudStates, dismissCloudState } from "#lib/stores/cloudSaves.ts";
+  import CloudConflict from "./CloudConflict.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import LaunchFixButton from "./LaunchFixButton.svelte";
   import type { GameItem } from "./gameItem.svelte";
@@ -29,6 +31,9 @@
     inline?: boolean;
     onRemove: () => void;
   } = $props();
+
+  const cloud = $derived(game.store?.cloud_saves ? $cloudStates[game.id] : undefined);
+  const active = $derived(runState?.running || runState?.initializing);
 </script>
 
 {#if runState?.error}
@@ -39,6 +44,18 @@
       <button type="button" class="small" onclick={() => showLog(runState.logPath!)}>
         {m.gameCard_showLog()}
       </button>
+    {/if}
+  </div>
+{/if}
+
+{#if cloud && !active && (cloud.error || cloud.result === "conflict")}
+  <div class="toast" class:inline>
+    {#if cloud.error}
+      <span>{m.cloudSaves_failed({ error: backendError(cloud.error) })}</span>
+      <button type="button" class="small" onclick={() => dismissCloudState(game.id)}>{m.downloads_dismiss()}</button>
+    {:else}
+      <span>{m.cloudSaves_conflict()}</span>
+      <CloudConflict {game} store={game.store?.store === "gog" ? "GOG" : "Epic Games"} />
     {/if}
   </div>
 {/if}

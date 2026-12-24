@@ -53,6 +53,7 @@ use crate::models::{ArtworkKind, Game, GameInput, Runner, RunnerChoice};
 use crate::tray::WindowVisible;
 
 mod backup;
+mod cloud_saves;
 mod import;
 mod install;
 mod library;

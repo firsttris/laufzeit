@@ -41,6 +41,7 @@ use crate::lock::LockExt;
 use crate::models::{Game, PrefixInfo, RunnerChoice, StoreKind, StoreLink, StoresConfig};
 
 pub mod amazon;
+pub mod cloud;
 pub mod epic;
 pub mod gog;
 pub mod helpers;
@@ -1520,6 +1521,7 @@ async fn install(
                 .into_iter()
                 .filter(|prereq| !prereq.installed)
                 .collect(),
+            cloud_saves: false,
         }),
     };
     adopt_cover(app, store, &entry, &mut game);

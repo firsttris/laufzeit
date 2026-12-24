@@ -21,4 +21,9 @@ install_path: string | null,
  * (Visual C++ runtimes, DirectX, …), as the store lists it. Each runs
  * once, on the first launch, and is then marked as installed.
  */
-prerequisites: Array<StorePrerequisites>, };
+prerequisites: Array<StorePrerequisites>, 
+/**
+ * Whether the saves are synced with the store before and after each
+ * launch (see `stores::cloud`).
+ */
+cloud_saves: boolean, };

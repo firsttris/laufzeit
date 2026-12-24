@@ -26,6 +26,7 @@ fn config(exe: &Path, dir: &Path, prerequisites: Vec<StorePrerequisites>) -> App
         app_name: "42".to_string(),
         install_path: Some(dir.to_path_buf()),
         prerequisites,
+        cloud_saves: false,
     });
     let mut config: AppConfig = serde_json::from_value(serde_json::json!({
         "runners_dir": "/r",

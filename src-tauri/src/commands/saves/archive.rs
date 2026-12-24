@@ -68,7 +68,7 @@ pub(super) struct SaveFile {
 
 /// The profile games write to: `steamuser` with every runner Laufzeit
 /// starts; a prefix from elsewhere may only have one named after its user.
-fn user_profile(users: &Path) -> PathBuf {
+pub(crate) fn user_profile(users: &Path) -> PathBuf {
     let steamuser = users.join("steamuser");
     if steamuser.is_dir() {
         return steamuser;

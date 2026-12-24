@@ -228,6 +228,10 @@ pub struct StoreLink {
     /// once, on the first launch, and is then marked as installed.
     #[serde(default, deserialize_with = "one_or_many_prerequisites")]
     pub prerequisites: Vec<StorePrerequisites>,
+    /// Whether the saves are synced with the store before and after each
+    /// launch (see `stores::cloud`).
+    #[serde(default)]
+    pub cloud_saves: bool,
 }
 
 /// A list of prerequisites, as well as what a config written before GOG

@@ -63,6 +63,7 @@ const games = GAMES.map(([id, name, runner, store]) => {
           app_name: store[1],
           install_path: `${HOME}/Games/${folder}`,
           prerequisites: [],
+          cloud_saves: false,
         }
       : null,
   };

@@ -61,6 +61,8 @@ pub enum AppError {
     PrefixInUse {
         game_name: String,
     },
+    /// stores::cloud — the store keeps no saves of this game.
+    CloudSavesUnsupported,
     /// saves::back_up_saves — nothing in the prefix looks like a save.
     NoSaves,
     /// saves::restore_saves — the prefix has no folders to put saves in yet.

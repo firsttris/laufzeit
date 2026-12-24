@@ -18,6 +18,7 @@
   import Download from "@lucide/svelte/icons/download";
   import Library from "@lucide/svelte/icons/library";
   import * as m from "#lib/paraglide/messages.js";
+  import { initCloudSaves } from "#lib/stores/cloudSaves.ts";
   import { onMount } from "svelte";
   import GameList from "#lib/components/GameList.svelte";
   import GameForm from "#lib/components/GameForm.svelte";
@@ -169,6 +170,7 @@
     const listeners = Promise.all([
       listenForPendingLaunch((gameId) => {
         initGameEvents();
+        initCloudSaves();
         launchGame(gameId);
       }),
       listenForPendingInstall(openInstaller),
@@ -189,6 +191,7 @@
     if (pendingGameId) {
       view = "library";
       initGameEvents();
+      initCloudSaves();
       launchGame(pendingGameId);
     }
     if (pendingExePath) openInstaller(pendingExePath);

@@ -61,6 +61,8 @@ its name, or by a part of its name that only one game has: `laufzeit game launch
 | `game saves backup <game>` | Backs up the game's [saves](user-guide.md#save-games) |
 | `game saves list <game>` | Lists the backups of its saves, newest first |
 | `game saves restore <game> <backup>` | Puts a backup's saves back: a file, or a number from `game saves list`. The ones from now are backed up first |
+| `game saves cloud <game> <on\|off>` | Whether an Epic or GOG game's saves are synced with the store before and after each launch |
+| `game saves sync <game> [--keep local\|cloud]` | Syncs them now. When both sides changed, nothing happens until `--keep` says which one stays |
 | `game remove <game> [--keep-files]` | Removes the game from the library, like **Remove** in the window, and from Steam if Steam isn't running. Prefix and game files stay. A store game needs `--keep-files`; without it, use `store uninstall` |
 | `game launch <game>` | Starts the game and waits until it exits; prints the log's path |
 | `game stop <game>` | Ends the game's whole session, also one the window or Steam started |

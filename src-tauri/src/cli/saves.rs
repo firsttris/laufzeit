@@ -6,8 +6,10 @@ use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 
 use super::backup::resolve;
+use super::cloud_saves::{self, OnOff};
 use super::{lookup_game, table, Out};
 use crate::commands::saves::{back_up_saves, list_save_backups, restore_saves};
+use crate::commands::stores::cloud::CloudKeep;
 use crate::error::AppError;
 
 #[derive(clap::Subcommand, Debug)]
@@ -19,6 +21,16 @@ pub(super) enum SavesCommand {
     /// Put a backup's saves in place of the ones there are now, which are
     /// backed up first: a file, or a number from `game saves list`
     Restore { game: String, backup: String },
+    /// Whether the saves are synced with Epic or GOG before and after each
+    /// launch
+    Cloud { game: String, on: OnOff },
+    /// Sync the saves with Epic or GOG now
+    Sync {
+        game: String,
+        /// The side whose saves replace the other's, when both changed
+        #[arg(long)]
+        keep: Option<CloudKeep>,
+    },
 }
 
 pub(super) fn saves_command(
@@ -27,6 +39,8 @@ pub(super) fn saves_command(
     command: SavesCommand,
 ) -> Result<(), AppError> {
     match command {
+        SavesCommand::Cloud { game, on } => cloud_saves::cloud(app, out, &game, on),
+        SavesCommand::Sync { game, keep } => cloud_saves::sync(app, out, &game, keep),
         SavesCommand::List { game } => {
             let game = lookup_game(app, &game)?;
             let saves = list_save_backups(app.clone(), app.state(), game.id.to_string())?;
