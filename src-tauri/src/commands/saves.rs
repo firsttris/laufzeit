@@ -235,19 +235,34 @@ fn back_up_folder(dir: &Path, game: &Game, folder: &Path) -> Result<(), String> 
     if left_out.is_empty() {
         return Ok(());
     }
-    let copy = dir
-        .join("replaced")
-        .join(folder.file_name().unwrap_or("saves".as_ref()));
+    let (copy, origin) = replaced_copy(&dir.join("replaced"), folder);
     let failed = |e: std::io::Error| format!("Could not back up {}: {e}", folder.display());
     if copy.exists() {
         fs::remove_dir_all(&copy).map_err(failed)?;
     }
+    fs::create_dir_all(&copy).map_err(failed)?;
+    fs::write(origin, folder.as_os_str().as_encoded_bytes()).map_err(failed)?;
     for path in left_out {
         let dest = copy.join(path.strip_prefix(folder).unwrap_or(&path));
         fs::create_dir_all(dest.parent().unwrap_or(&copy)).map_err(failed)?;
         fs::copy(&path, &dest).map_err(failed)?;
     }
     Ok(())
+}
+
+/// Where the copy of `folder` goes, and the file beside it that says whose
+/// copy it is: a game may have several folders of the same name.
+fn replaced_copy(replaced: &Path, folder: &Path) -> (PathBuf, PathBuf) {
+    let name = folder.file_name().unwrap_or("saves".as_ref());
+    let name = name.to_string_lossy();
+    std::iter::once(name.to_string())
+        .chain((2..).map(|n| format!("{name}-{n}")))
+        .map(|name| (replaced.join(&name), replaced.join(format!("{name}.from"))))
+        .find(|(copy, origin)| {
+            !copy.exists()
+                || fs::read(origin).is_ok_and(|from| from == folder.as_os_str().as_encoded_bytes())
+        })
+        .expect("some number is free")
 }
 
 fn files_below(dir: &Path) -> Vec<PathBuf> {
