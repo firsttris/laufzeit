@@ -30,7 +30,7 @@ What the review of 0.3.6 found, in the order it's worked through. `[x]` done, `[
 
 - [x] Only render the cards in view
 - [x] Cover paths come with `list_games`, not one call per card
-- [ ] Split `run_game` into steps that can be tested, then `games.rs` and `stores.rs`
+- [x] Split `run_game` into steps that can be tested, then `games.rs` and `stores.rs`
 - [ ] An end-to-end test with a stand-in runner: add, start, stop
 - [ ] Renew or remove `docs/rust-test-coverage.md`
 

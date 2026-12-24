@@ -4,7 +4,8 @@ use std::fs;
 
 use tauri::AppHandle;
 
-use super::super::{command_failed, gog, gogdl, Gogdl};
+use super::super::gog::Gogdl;
+use super::super::{command_failed, gog, gogdl};
 use super::{finished, gog_paths, synced, write_synced, BackUp, CloudKeep, CloudSync, Found};
 use crate::commands::library::now_secs;
 use crate::error::AppError;

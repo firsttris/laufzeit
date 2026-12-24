@@ -6,7 +6,8 @@ use std::path::PathBuf;
 
 use tauri::AppHandle;
 
-use super::super::{command_failed, epic, epic_metadata_file, legendary, write_private, Legendary};
+use super::super::epic::Legendary;
+use super::super::{command_failed, epic, epic_metadata_file, legendary, write_private};
 use super::{
     finished, synced, too_wide, write_synced, BackUp, CloudKeep, CloudSync, Found, Synced,
 };

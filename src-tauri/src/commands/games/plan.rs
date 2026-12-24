@@ -3,9 +3,10 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{
-    add_game_env, keep_dxvk_frame_rate, keep_inherited_preload, mako_layer_switches, GAME_ID_VAR,
+use super::launch_env::{
+    add_game_env, keep_dxvk_frame_rate, keep_inherited_preload, mako_layer_switches,
 };
+use super::processes::GAME_ID_VAR;
 use crate::commands::graphics::{gamescope_command, mako_env};
 use crate::commands::launch_problem;
 use crate::commands::stores::StoreLaunch;
