@@ -1,7 +1,7 @@
 use super::gog_paths::{client_id, save_folders};
 use super::gogdl_saves::gog_outcome;
 use super::legendary_saves::{
-    epic_found, epic_has_cloud_saves, epic_save_folder, epic_transferred, forget_epic_saves,
+    epic_found, epic_has_cloud_saves, epic_save_folder, epic_transferred, reset_epic_saves,
 };
 use super::*;
 use crate::test_util::TestDir;
@@ -86,14 +86,14 @@ fn makes_legendary_look_for_the_folder_again() {
         "Quail": { "title": "Quail", "save_path": "/old/prefix/x", "save_timestamp": 5.0 },
         "Other": { "title": "Other", "save_path": "/keep" },
     });
-    let changed = forget_epic_saves(&installed.to_string(), "Quail").unwrap();
+    let changed = reset_epic_saves(&installed.to_string(), "Quail", None).unwrap();
     let changed: serde_json::Value = serde_json::from_str(&changed).unwrap();
     assert_eq!(
         changed["Quail"],
         json!({ "title": "Quail", "save_path": null, "save_timestamp": null })
     );
     assert_eq!(changed["Other"], installed["Other"]);
-    assert!(forget_epic_saves("{}", "Quail").is_none());
+    assert!(reset_epic_saves("{}", "Quail", None).is_none());
 }
 
 #[test]

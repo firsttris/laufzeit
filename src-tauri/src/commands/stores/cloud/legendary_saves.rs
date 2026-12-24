@@ -47,13 +47,20 @@ pub(super) fn epic_found(log: &str) -> Result<(Found, bool), String> {
     Ok((found, dates == 2))
 }
 
-/// Makes Legendary work out the save folder again, which it keeps from the
-/// first time, along with when it last synced.
-pub(super) fn forget_epic_saves(installed_json: &str, app_name: &str) -> Option<String> {
+/// Makes Legendary go by this prefix: it keeps the save folder from the first
+/// time, and when it last transferred something, whichever prefix that was
+/// in. The folder is worked out again. `last_sync` is the prefix's own, which
+/// also counts a sync that had nothing to transfer; without it Legendary sees
+/// no conflicts.
+pub(super) fn reset_epic_saves(
+    installed_json: &str,
+    app_name: &str,
+    last_sync: Option<f64>,
+) -> Option<String> {
     let mut installed: serde_json::Value = serde_json::from_str(installed_json).ok()?;
     let game = installed.get_mut(app_name)?.as_object_mut()?;
     game.insert("save_path".to_string(), serde_json::Value::Null);
-    game.insert("save_timestamp".to_string(), serde_json::Value::Null);
+    game.insert("save_timestamp".to_string(), last_sync.into());
     serde_json::to_string_pretty(&installed).ok()
 }
 
@@ -122,14 +129,17 @@ pub(super) async fn sync_epic(
         return Err(AppError::CloudSavesUnsupported);
     }
     let legendary = legendary(app).await?;
-    let first = synced(&game.prefix_path, link).is_empty();
-    if first {
-        let path = legendary.config_dir.join("installed.json");
-        let json = fs::read_to_string(&path).unwrap_or_default();
-        let json = forget_epic_saves(&json, &link.app_name)
-            .ok_or_else(|| format!("Legendary doesn't list {} as installed", link.app_name))?;
-        write_private(&path, json.as_bytes())?;
-    }
+    let last_sync = synced(&game.prefix_path, link).get("").copied();
+    let first = last_sync.is_none();
+    let installed = legendary.config_dir.join("installed.json");
+    let json = fs::read_to_string(&installed).unwrap_or_default();
+    let json = reset_epic_saves(&json, &link.app_name, last_sync)
+        .ok_or_else(|| format!("Legendary doesn't list {} as installed", link.app_name))?;
+    // Renamed into place: cut off halfway, Legendary would know of no game.
+    let new = installed.with_extension("json.new");
+    write_private(&new, json.as_bytes())?;
+    fs::rename(&new, &installed)
+        .map_err(|e| format!("Could not save {}: {e}", installed.display()))?;
     // Changes nothing, only says how things are, and works out the folder.
     let look = ["--skip-upload", "--skip-download"];
     let log = run_epic(&legendary, game, link, &look).await?;
@@ -146,7 +156,6 @@ pub(super) async fn sync_epic(
     };
     let mut result = CloudSync::UpToDate;
     if let Some(action) = action {
-        let installed = legendary.config_dir.join("installed.json");
         let folder = fs::read_to_string(&installed)
             .ok()
             .and_then(|json| epic_save_folder(&json, &link.app_name))
