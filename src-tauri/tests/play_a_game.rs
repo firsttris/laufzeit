@@ -13,6 +13,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+#[path = "play_a_game/stores.rs"]
+mod stores;
+
 /// Long enough for a loaded build server; everything here takes about a second.
 const PATIENCE: Duration = Duration::from_secs(60);
 

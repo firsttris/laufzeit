@@ -1,0 +1,169 @@
+//! Games from the stores and from other launchers. The stores' tools are
+//! stand-ins too, which keep the "cloud" in a folder.
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use serde_json::{json, Value};
+
+use super::{give_to_nobody, is_root, wait_until, Home};
+
+/// Legendary 0.20.43's `sync-saves`, with its rules for which side is newer.
+/// The cloud's save is `cloud/save`, its date the file's.
+const LEGENDARY: &str = r#"#!/usr/bin/env python3
+import json, os, shutil, sys, time
+config = os.environ["LEGENDARY_CONFIG_PATH"]
+if "sync-saves" not in sys.argv:
+    sys.exit("not part of the stand-in")
+app, option = sys.argv[3], sys.argv[4:]
+installed = json.load(open(f"{config}/installed.json"))
+game = installed[app]
+if not game["save_path"]:
+    game["save_path"] = os.environ["WINEPREFIX"] + "/drive_c/users/steamuser/Saved Games/Quail"
+    os.makedirs(game["save_path"], exist_ok=True)
+local, cloud = game["save_path"] + "/save", f"{config}/cloud/save"
+date = lambda path: os.path.getmtime(path) if os.path.exists(path) else None
+here, there, synced = date(local), date(cloud), game["save_timestamp"]
+say = lambda text: print("[cli] INFO: " + text, file=sys.stderr)
+dates = lambda: [say(f"- {side} save date: {when or 'N/A'}") for side, when in (("Cloud", there), ("Local", here))]
+force = "--force-upload" in option or "--force-download" in option
+def finish(source, dest, text):
+    shutil.copy2(source, dest)
+    game["save_timestamp"] = time.time()
+    say(text)
+if here is None and there is None:
+    say("No cloud or local savegame found.")
+elif here and there and synced and here - synced > 60 and there - synced > 60 and not force:
+    say('Cloud save for "Quail" is in conflict:'); dates()
+elif here and there and abs(here - there) < 60 and not force:
+    say('Save game for "Quail" is up to date, skipping...')
+elif "--force-download" in option or ("--force-upload" not in option and there and (not here or there > here)):
+    say('Cloud save for "Quail" is newer:'); dates()
+    if "--skip-download" not in option:
+        finish(cloud, local, "Successfully completed savegame download.")
+else:
+    say('Local save for "Quail" is newer'); dates()
+    if "--skip-upload" not in option:
+        finish(local, cloud, "Finished uploading savegame.")
+json.dump(installed, open(f"{config}/installed.json", "w"))
+"#;
+
+/// An update or repair that goes on for as long as `hold` is there.
+const GOGDL: &str = r#"#!/bin/sh
+hold="$GOGDL_CONFIG_PATH/hold"
+touch "$GOGDL_CONFIG_PATH/working"
+for _ in $(seq 600); do [ -e "$hold" ] && sleep 0.1; done
+"#;
+
+fn write(path: &Path, content: &str) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, content).unwrap();
+}
+
+fn minutes_from_now(minutes: i64) -> SystemTime {
+    let distance = Duration::from_secs(minutes.unsigned_abs() * 60);
+    if minutes < 0 {
+        SystemTime::now() - distance
+    } else {
+        SystemTime::now() + distance
+    }
+}
+
+impl Home {
+    /// Writes a save, last changed `minutes` from now.
+    fn save(&self, path: &Path, content: &str, minutes: i64) {
+        write(path, content);
+        let file = fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(minutes_from_now(minutes)).unwrap();
+        self.hand_over();
+    }
+
+    fn hand_over(&self) {
+        if is_root() {
+            give_to_nobody(self.dir.path());
+        }
+    }
+
+    fn tool(&self, name: &str, script: &str) {
+        let path = self.data(&format!("helpers/{name}"));
+        write(&path, script);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    /// A library with one game, installed from `store`.
+    fn with_store_game(store: &str) -> Self {
+        let home = Home::new();
+        let dir = home.path("games/quail");
+        write(&dir.join("quail.exe"), "");
+        let config = json!({
+            "runners_dir": home.data("runners"),
+            "prefixes": [],
+            "games": [{
+                "id": "6f2c1a3e-0000-4000-8000-000000000001",
+                "name": "Quail",
+                "exe_path": dir.join("quail.exe"),
+                "prefix_path": home.path("a"),
+                "runner_id": "stand-in",
+                "store": { "store": store, "app_name": "Quail", "install_path": dir },
+            }],
+        });
+        write(
+            &home.path("config/com.tristan.laufzeit/config.json"),
+            &config.to_string(),
+        );
+        home.hand_over();
+        home
+    }
+
+    /// The same from Epic, with cloud saves and two prefixes, `a` and `b`.
+    fn with_cloud_saves() -> Self {
+        let home = Self::with_store_game("epic");
+        home.tool("legendary-0.20.43", LEGENDARY);
+        let config = home.data("stores/epic/legendary");
+        let installed =
+            json!({ "Quail": { "title": "Quail", "save_path": null, "save_timestamp": null } });
+        write(&config.join("installed.json"), &installed.to_string());
+        let folder = json!({ "CloudSaveFolder": { "value": "{UserSavedGames}/Quail" } });
+        let metadata = json!({ "metadata": { "customAttributes": folder } });
+        write(&config.join("metadata/Quail.json"), &metadata.to_string());
+        fs::create_dir_all(config.join("cloud")).unwrap();
+        for prefix in ["a", "b"] {
+            write(&home.path(prefix).join("user.reg"), "");
+            fs::create_dir_all(home.path(prefix).join("drive_c/users/steamuser")).unwrap();
+        }
+        home.hand_over();
+        home
+    }
+
+    fn cloud_save(&self) -> PathBuf {
+        self.data("stores/epic/legendary/cloud/save")
+    }
+
+    fn sync(&self) -> Value {
+        self.json(&["game", "saves", "sync", "quail"])
+    }
+}
+
+fn save_in(prefix: PathBuf) -> PathBuf {
+    prefix.join("drive_c/users/steamuser/Saved Games/Quail/save")
+}
+
+fn read(path: &Path) -> String {
+    fs::read_to_string(path).unwrap_or_default()
+}
+
+#[test]
+fn the_command_line_syncs_the_saves() {
+    let home = Home::with_cloud_saves();
+    home.save(&save_in(home.path("a")), "one", 0);
+    let mut sync = home.start(&["game", "saves", "sync", "quail"]);
+    wait_until("the saves are in the cloud, or it failed", || {
+        let errors = read(&home.path("stderr"));
+        let panicked = errors.lines().find(|line| line.contains("panicked"));
+        assert_eq!(panicked, None, "{errors}");
+        sync.0.try_wait().unwrap().is_some()
+    });
+    assert_eq!(read(&home.cloud_save()), "one");
+}
