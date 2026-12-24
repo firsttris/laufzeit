@@ -51,7 +51,7 @@ before editing the file.
 | `stores/epic/` | Legendary's own config (`legendary/`, including your Epic login) and the cached game list (`library.json`). |
 | `stores/gog/` | gogdl's login and manifests (`gogdl/`), your account name (`account.json`), the cached game list (`library.json`) and GOG's shared redistributables (`redist/`). |
 | `stores/amazon/` | Nile's config (`nile-config/nile/`: your Amazon login, the game list, the installed games and their manifests, the Amazon Games SDK) and the cached game list (`library.json`). |
-| `prefixes/` | The prefixes created for store games, one per game (`epic-<app>`, `gog-<id>`, `amazon-<id>`). |
+| `prefixes/` | The prefixes created for store games, one per game (`epic-<app>`, `gog-<id>`, `amazon-<id>`), and those of games added without choosing one, named after the game. |
 | `exe-icons/` | Icons extracted from the games' `.exe` files. |
 | `backups/` | The automatic backups, when turned on under **Backup**, and the one made before every restore. Another folder can be picked there. |
 | `mangohud/`, `vkbasalt/` | The MangoHud and vkBasalt config of each game, written on every launch. |

@@ -4,7 +4,6 @@
 scripts/screenshots-art.mjs
 scripts/screenshots-demo.mjs
 src-tauri/src/cli.rs
-src-tauri/src/cli/install.rs
 src-tauri/src/cli/library.rs
 src-tauri/src/cli/store.rs
 src-tauri/src/commands/backup.rs

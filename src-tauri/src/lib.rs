@@ -56,7 +56,7 @@ use commands::mangohud::{get_mangohud_config, save_mangohud_config};
 use commands::performance::{
     check_max_map_count, fix_max_map_count, get_performance_config, save_performance_config,
 };
-use commands::prefixes::{add_prefix, delete_prefix, list_prefixes, prefix_states};
+use commands::prefixes::{add_prefix, create_prefix, delete_prefix, list_prefixes, prefix_states};
 use commands::proton_options::{get_proton_config, list_proton_options, save_proton_config};
 use commands::runner_downloads::{
     download_runner, list_runner_releases, list_runner_sources, remove_leftovers,
@@ -424,6 +424,7 @@ pub fn run() {
             remove_from_steam,
             list_steam_games,
             add_prefix,
+            create_prefix,
             delete_prefix,
             list_prefixes,
             prefix_states,

@@ -2,6 +2,7 @@
 <script lang="ts">
   import * as m from "#lib/paraglide/messages.js";
   import { isLatestValue, isUndecidedValue, latestValue, runnerIdOf } from "#lib/runnerChoice.ts";
+  import FirstRunner from "#lib/components/FirstRunner.svelte";
   import { runners, runnersLoaded } from "#lib/stores/runners.ts";
 
   let {
@@ -59,3 +60,6 @@
     {@render versions()}
   {/if}
 </select>
+{#if $runnersLoaded && $runners.length === 0}
+  <FirstRunner />
+{/if}

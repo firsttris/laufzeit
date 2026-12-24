@@ -89,7 +89,7 @@ laufzeit game add --name "Fallout 4" \
 
 ### Installing from a setup file or a disc
 
-`game install` does what **Run installer** does in the window, in one step:
+`game install` does what **Run setup file** does in the window, in one step:
 
 1. It adds the prefix if Laufzeit doesn't know it yet.
 2. A disc image is mounted read-only with `udisksctl` (no root needed) and unmounted again at the

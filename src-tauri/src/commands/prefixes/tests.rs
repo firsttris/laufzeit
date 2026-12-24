@@ -102,3 +102,25 @@ fn states_come_back_in_order_and_a_slow_folder_times_out() {
         ]
     );
 }
+
+#[test]
+fn a_games_own_prefix_never_takes_a_folder_in_use() {
+    let dir = TestDir::new("dir");
+    let mut config: AppConfig =
+        serde_json::from_value(serde_json::json!({ "runners_dir": "/runners" })).unwrap();
+    let path = |config: &AppConfig, name: &str| free_prefix_path(config, &dir.join(""), name);
+
+    assert_eq!(
+        path(&config, "Baldur's Gate 3"),
+        dir.join("Baldur_s_Gate_3")
+    );
+    assert_eq!(path(&config, "../.."), dir.join("_____"));
+    assert_eq!(path(&config, "  "), dir.join("game"));
+
+    // On disk already, and known though its folder is gone.
+    fs::create_dir_all(dir.join("Quake")).unwrap();
+    config.prefixes.push(PrefixInfo {
+        path: dir.join("Quake-2"),
+    });
+    assert_eq!(path(&config, "Quake"), dir.join("Quake-3"));
+}

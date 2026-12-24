@@ -58,6 +58,7 @@
   import { isNumberIn, isOneOf, isStringList, loadSetting, saveSetting } from "#lib/persisted.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import BigPicture from "./BigPicture.svelte";
+  import FirstSteps from "./FirstSteps.svelte";
   import GameCard from "./GameCard.svelte";
   import GameListRow from "./GameListRow.svelte";
   import StoreGameCard from "./StoreGameCard.svelte";
@@ -72,6 +73,8 @@
     onEdit,
     onEditArtwork,
     onAddNew,
+    onRunSetup,
+    onConnectStore,
     onInstallStoreGame,
     onShowPrefix,
     openKey = $bindable(null),
@@ -80,7 +83,9 @@
   }: {
     onEdit: (game: Game) => void;
     onEditArtwork: (game: Game) => void;
-    onAddNew?: () => void;
+    onAddNew: () => void;
+    onRunSetup: () => void;
+    onConnectStore: () => void;
     onInstallStoreGame: (game: StoreGame) => void;
     onShowPrefix?: (path: string) => void;
     // The key of the game whose page is open, instead of the list.
@@ -541,9 +546,7 @@
       {#if nativeLibrary}
         <p class="native-library">{m.gameList_emptyLibrary_nativeFound({ path: nativeLibrary })}</p>
       {/if}
-      {#if onAddNew}
-        <button type="button" class="primary" onclick={onAddNew}>{m.library_addGame()}</button>
-      {/if}
+      <FirstSteps {onAddNew} {onRunSetup} {onConnectStore} />
     </div>
   {:else if shown.installed.length === 0 && shown.available.length === 0}
     {#if query.trim()}
@@ -758,9 +761,5 @@
 
   .search input {
     padding-left: 2.3rem;
-  }
-
-  .empty-state .primary {
-    margin-top: 0.8rem;
   }
 </style>

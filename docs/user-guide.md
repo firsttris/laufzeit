@@ -208,7 +208,9 @@ The **⋮** menu on a card (while you point at it) or in a list row has:
 
 ## Adding and editing games
 
-**Add game** opens the game dialog. The **General** tab holds what every game needs:
+**Add game** opens the game dialog. A new game only needs its **Program (.exe)**: it gets a prefix of its
+own and follows the newest runner. **Prefix, runner and more settings** opens the rest, which is what
+you see when editing a game. The **General** tab holds what every game needs:
 
 | Field | Notes |
 | --- | --- |
@@ -227,11 +229,12 @@ override the global settings for this game only. See [Game settings](#game-setti
 
 For games that come as an installer:
 
-1. Right-click the setup `.exe` in your file manager → **Open With** → **Install Laufzeit**.
-   Laufzeit opens the **Install with Laufzeit** dialog. If Laufzeit is already running, the existing
-   window takes over.
-2. Choose a prefix (or create one with **+**) and a runner, then click **Run setup**. The prefix is
-   prepared first, exactly as for a game.
+1. Click **Run setup file** in the library and choose the setup `.exe`, an `.msi` or a disc image
+   (`.iso`). Or right-click it in your file manager → **Open With** → **Install Laufzeit**. Laufzeit
+   opens the **Install with Laufzeit** dialog. If Laufzeit is already running, the existing window
+   takes over.
+2. Click **Run setup**. The game gets a new prefix and the newest runner unless you choose others
+   (**+** creates a prefix in a folder of yours). The prefix is prepared first, exactly as for a game.
 3. Go through the installer. While it runs, the dialog stays open.
 4. When the installer exits, Laufzeit scans the prefix's desktop and start menu for shortcuts the
    installer created. Pick the one that starts the game, or choose the `.exe` yourself.
@@ -240,7 +243,8 @@ For games that come as an installer:
 If no shortcut is found or setup failed, **Show setup log** shows what the installer printed.
 
 From a terminal, or for an AI agent, [`laufzeit game install`](cli.md#installing-from-a-setup-file-or-a-disc)
-does the same in one step, also from a disc image (`.iso`).
+does the same in one step. A disc image is mounted for the installation and unmounted after it; the
+command line can also name another installer on the disc.
 
 ## Stores (Epic Games, GOG, Amazon)
 

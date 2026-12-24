@@ -2,6 +2,7 @@
   import ChartColumn from "@lucide/svelte/icons/chart-column";
   import Tv from "@lucide/svelte/icons/tv";
   import CircleArrowUp from "@lucide/svelte/icons/circle-arrow-up";
+  import Disc3 from "@lucide/svelte/icons/disc-3";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
   import Archive from "@lucide/svelte/icons/archive";
@@ -43,6 +44,8 @@
   import { hasUnsaved } from "#lib/unsaved.ts";
   import Modal from "#lib/components/Modal.svelte";
   import UpdateDialog from "#lib/components/UpdateDialog.svelte";
+  import { open } from "@tauri-apps/plugin-dialog";
+  import { attempt } from "#lib/stores/actionError.ts";
   import { backendError, getLocale, setLocale, type Locale } from "#lib/i18n/index.svelte.ts";
   import {
     games,
@@ -198,6 +201,11 @@
     if (exePath !== installingExePath && !waitingInstallers.includes(exePath)) waitingInstallers.push(exePath);
   }
 
+  async function pickSetup() {
+    const selected = await open({ filters: [{ name: m.library_setupFilterName(), extensions: ["exe", "msi", "iso", "EXE", "MSI", "ISO"] }] });
+    if (typeof selected === "string") openInstaller(selected);
+  }
+
   $effect(() => {
     if (!dialogOpen && leaving === null && waitingInstallers.length > 0) installingExePath = waitingInstallers.shift()!;
   });
@@ -308,6 +316,8 @@
         onAddNew={() => {
           editing = "new";
         }}
+        onRunSetup={() => attempt(pickSetup)}
+        onConnectStore={() => show("stores")}
         onInstallStoreGame={(game) => (installingStoreGame = game)}
         onShowPrefix={(path) => {
           // Its page is only in the desktop view.
@@ -331,16 +341,22 @@
                 </p>
               {/if}
             </div>
-            <button
-              type="button"
-              class="primary"
-              onclick={() => {
-                editing = "new";
-              }}
-            >
-              <Plus size="1.1em" aria-hidden="true" />
-              {m.library_addGame()}
-            </button>
+            <div class="header-actions">
+              <button type="button" title={m.library_runSetupTitle()} onclick={() => attempt(pickSetup)}>
+                <Disc3 size="1.1em" aria-hidden="true" />
+                {m.library_runSetup()}
+              </button>
+              <button
+                type="button"
+                class="primary"
+                onclick={() => {
+                  editing = "new";
+                }}
+              >
+                <Plus size="1.1em" aria-hidden="true" />
+                {m.library_addGame()}
+              </button>
+            </div>
           </div>
         {/snippet}
       </GameList>
@@ -390,7 +406,14 @@
 </div>
 
 <Modal open={editing !== null} title={modalTitle} wide onClose={() => leave(() => (editing = null))}>
-  <GameForm existingGame={modalGame} onSuccess={() => (editing = null)} />
+  <GameForm
+    existingGame={modalGame}
+    onSuccess={() => (editing = null)}
+    onRunSetup={(path) => {
+      editing = null;
+      openInstaller(path);
+    }}
+  />
 </Modal>
 
 <Modal
@@ -444,6 +467,12 @@
 />
 
 <style>
+  .header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
   .action-error {
     position: fixed;
     right: 1.5rem;

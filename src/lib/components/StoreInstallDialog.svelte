@@ -13,8 +13,8 @@
   import { loadAll } from "#lib/load.ts";
   import { getLocale } from "#lib/i18n/index.svelte.ts";
   import { refreshPrefixes } from "#lib/stores/prefixes.ts";
-  import { latestValue, runnerFields } from "#lib/runnerChoice.ts";
-  import { newestFirst, runners, refreshRunners } from "#lib/stores/runners.ts";
+  import { latestValue, newestRunner, runnerFields } from "#lib/runnerChoice.ts";
+  import { runners, refreshRunners } from "#lib/stores/runners.ts";
   import { formatBytes, freeDiskSpace, getStoreInstallDefaults, installStoreGame, storeName } from "#lib/stores/gameStores.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import type { StoreGame, StoreInstallDefaults } from "#lib/types.ts";
@@ -51,10 +51,8 @@
 
   // The newest Proton as the default, also later.
   $effect(() => {
-    if (!runner && $runners.length > 0) {
-      const newest = newestFirst($runners);
-      runner = latestValue((newest.find((r) => r.kind === "proton") ?? newest[0]!).id);
-    }
+    const newest = newestRunner($runners);
+    if (!runner && newest) runner = latestValue(newest.id);
   });
 
   let download = $derived(formatBytes(defaults?.sizes.download_size, getLocale()));
@@ -132,9 +130,6 @@
     <label>
       {m.gameForm_runnerLabel()}
       <RunnerSelect withLatest bind:value={runner} disabled={loading} />
-      {#if !loading && $runners.length === 0}
-        <span class="hint">{m.storeInstall_noRunners()}</span>
-      {/if}
     </label>
   </div>
 

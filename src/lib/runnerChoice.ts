@@ -1,4 +1,4 @@
-import type { Game, RunnerChoice } from "#lib/types.ts";
+import type { Game, Runner, RunnerChoice, RunnerRelease } from "#lib/types.ts";
 
 // A game's runner as one value for a picker: the runner's id for a fixed
 // version, or with a prefix below "always the newest of its family" or "the
@@ -18,6 +18,18 @@ export const runnerIdOf = (value: string): string => (isLatestValue(value) || is
 export function runnerValue({ runner_id, runner_choice }: Pick<Game, "runner_id" | "runner_choice">): string {
   if (runner_choice === "fixed") return runner_id;
   return (runner_choice === "latest" ? LATEST : UNDECIDED) + runner_id;
+}
+
+/** What a new game starts out with: always the newest Proton, or the newest Wine without one. */
+export function newestRunner(runners: Runner[]): Runner | undefined {
+  // By name, its numbers compared as numbers: GE-Proton10-4 is newer than GE-Proton9-27.
+  const newest = [...runners].sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
+  return newest.find((runner) => runner.kind === "proton") ?? newest[0];
+}
+
+/** The release to recommend to somebody without a runner: the newest finished one its developers stand by. */
+export function recommendedRelease(releases: RunnerRelease[]): RunnerRelease | undefined {
+  return releases.find((release) => !release.withdrawn && !release.prerelease);
 }
 
 export function runnerFields(value: string): { runner_id: string; runner_choice: RunnerChoice } {

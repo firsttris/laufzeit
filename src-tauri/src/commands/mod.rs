@@ -3,6 +3,7 @@ pub mod backup;
 pub mod big_picture;
 pub mod binary_vdf;
 pub mod compatibility;
+pub mod disc_image;
 pub mod flatpak_extensions;
 pub mod game_info;
 pub mod game_sources;

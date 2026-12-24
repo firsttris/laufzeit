@@ -16,6 +16,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tokio::sync::Notify;
 use uuid::Uuid;
 
+use crate::commands::disc_image::{disc_installer, is_disc_image, Disc};
 use crate::commands::github::read_token;
 use crate::commands::graphics::{
     ensure_vkbasalt_conf, gamescope_command, mako_env, mako_launcher, vkbasalt_conf_path,
@@ -992,6 +993,8 @@ pub struct InstallerResult {
 /// since an installer is often the first thing to run in a fresh one. Its
 /// output goes to a log of the prefix (see `logs::prefix_log_dir`), whose
 /// path comes back along with the shortcuts, or in the error.
+///
+/// `exe_path` may also be a disc image, whose installer is then run.
 #[tauri::command]
 pub async fn run_installer(
     app: AppHandle,
@@ -1008,11 +1011,59 @@ pub async fn run_installer(
     // non-zero code on perfectly successful installs (e.g. "reboot
     // recommended"), so a shortcut having appeared is a more reliable
     // success signal than the process's own exit code.
-    let ran = run_in_prefix(&app, &state, &prefix_path, &runner_id, &exe_path, &[]).await?;
+    let image = PathBuf::from(&exe_path);
+    let disc = if is_disc_image(&image) {
+        Some(blocking(move || Disc::mount(&image)).await?)
+    } else {
+        None
+    };
+    let program = match &disc {
+        Some(disc) => disc_installer(&disc.mount_point, None)?
+            .display()
+            .to_string(),
+        None => exe_path,
+    };
+    let ran = run_in_prefix(&app, &state, &prefix_path, &runner_id, &program, &[]).await;
+    if let Some(disc) = disc {
+        // The disc's setup.exe often only starts the real installer and
+        // exits; the disc is needed until everything in the prefix ended.
+        if let Ok(ran) = &ran {
+            prefix_wineserver(&app, &runner_id, &ran.prefix, "-w").await;
+        }
+        let _ = tokio::task::spawn_blocking(move || drop(disc)).await;
+    }
+    let ran = ran?;
     Ok(InstallerResult {
         shortcuts: find_recently_created_shortcuts(&ran.prefix, started_at),
         log_path: ran.log_path.display().to_string(),
     })
+}
+
+/// Runs what waits on other programs (udisks) off the async threads.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Runs the prefix's wineserver with `flag`: `-w` waits until nothing runs
+/// in the prefix anymore, `-k` ends what does. Not being able to isn't an
+/// error: after `-w`, the shortcuts found are what there is so far.
+pub(crate) async fn prefix_wineserver(app: &AppHandle, runner_id: &str, prefix: &Path, flag: &str) {
+    let runners_dir = app.state::<ConfigState>().locked().runners_dir.clone();
+    let Ok(runner) = find_runner(&runners_dir, runner_id) else {
+        return;
+    };
+    let Ok(wineserver) = wineserver_binary(&runner.path) else {
+        return;
+    };
+    let prefix = prefix.display().to_string();
+    let _ = runner_command(&wineserver, [("WINEPREFIX", prefix.as_str())])
+        .arg(flag)
+        .status()
+        .await;
 }
 
 /// A program `run_in_prefix` ran to its end.

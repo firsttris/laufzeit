@@ -11,7 +11,7 @@ describe("prettifyExeName", () => {
   it("turns exe file names into titles", () => {
     expect(prettifyExeName("SomeGameTitle.exe")).toBe("Some Game Title");
     expect(prettifyExeName("DOOMEternal.EXE")).toBe("DOOM Eternal");
-    expect(prettifyExeName("witcher3_launcher.exe")).toBe("witcher3 launcher");
+    expect(prettifyExeName("witcher3_launcher.exe")).toBe("witcher 3 launcher");
     expect(prettifyExeName("Game-Of.The_Year")).toBe("Game Of The Year");
     expect(prettifyExeName("  Already Clean  ")).toBe("Already Clean");
   });

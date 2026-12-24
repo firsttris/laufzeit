@@ -4,9 +4,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::commands::games::LaunchingGames;
+use crate::commands::stores::file_safe;
 use crate::config::{edit_config, AppConfig, ConfigState};
 use crate::lock::LockExt;
 use crate::models::PrefixInfo;
@@ -85,6 +86,40 @@ pub fn add_prefix(app: AppHandle, path: String) -> Result<PathBuf, AppError> {
             path: prefix_path.clone(),
         });
         Ok(prefix_path)
+    })
+}
+
+/// A folder under `dir` for a new prefix named after a game: one that's
+/// neither there yet nor known, so the prefix is the game's own.
+fn free_prefix_path(config: &AppConfig, dir: &Path, name: &str) -> PathBuf {
+    let name = file_safe(name.trim());
+    let name = if name.is_empty() { "game" } else { &name };
+    let taken = |path: &PathBuf| {
+        path.symlink_metadata().is_ok()
+            || config.prefixes.iter().any(|p| p.path == *path)
+            || config.games.iter().any(|g| g.prefix_path == *path)
+    };
+    std::iter::once(dir.join(name))
+        .chain((2..).map(|n| dir.join(format!("{name}-{n}"))))
+        .find(|path| !taken(path))
+        .expect("some number is free")
+}
+
+/// Creates a prefix of a game's own in Laufzeit's data folder, for a user
+/// who doesn't want to choose a folder. Like a new one of `add_prefix`, it's
+/// set up on its first launch.
+#[tauri::command(async)]
+pub fn create_prefix(app: AppHandle, name: String) -> Result<PathBuf, AppError> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Could not resolve data directory: {e}"))?
+        .join("prefixes");
+    edit_config(&app, |config| {
+        let path = free_prefix_path(config, &dir, &name);
+        fs::create_dir_all(&path).map_err(|e| format!("Could not create prefix directory: {e}"))?;
+        config.prefixes.push(PrefixInfo { path: path.clone() });
+        Ok(path)
     })
 }
 

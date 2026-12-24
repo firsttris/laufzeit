@@ -73,11 +73,12 @@ leads you to the download).
 
 Choose the way that suits you:
 
-- **In the window:** download a runner under **Runners**, then **Add game**, choose the game's `.exe` and
-  press **Play**. The [getting started guide](https://firsttris.github.io/laufzeit/getting-started.html)
+- **In the window:** **Add game**, choose the game's `.exe` and press **Play**. The dialog downloads a
+  runner if you have none. The [getting started guide](https://firsttris.github.io/laufzeit/getting-started.html)
   walks through the first game.
-- **From a setup file or a disc:** open the installer with *Install Laufzeit* from your file manager's
-  *Open With* menu, or run `laufzeit game install ~/Downloads/setup.exe --prefix ~/Games/prefixes/game`.
+- **From a setup file or a disc:** **Run setup file** in the library, open the installer with
+  *Install Laufzeit* from your file manager's *Open With* menu, or run `laufzeit game install
+  ~/Downloads/setup.exe --prefix ~/Games/prefixes/game`.
 - **From your stores:** connect Epic Games, GOG or Amazon under **Stores** and install with one click.
 - **From an agent:** run `laufzeit skill install` once, start Claude Code on your desktop and say:
   *"Add all games under `/mnt/games/` to Laufzeit and check whether each one starts."*
