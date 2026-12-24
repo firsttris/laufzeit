@@ -68,9 +68,11 @@ pub(super) struct SaveFile {
 
 /// The profile games write to: `steamuser` with every runner Laufzeit
 /// starts; a prefix from elsewhere may only have one named after its user.
+/// Wine goes on with that one, next to an empty `steamuser` made for it (see
+/// `steer_profile_to_steamuser`).
 pub(crate) fn user_profile(users: &Path) -> PathBuf {
     let steamuser = users.join("steamuser");
-    if steamuser.is_dir() {
+    if fs::read_dir(&steamuser).is_ok_and(|mut entries| entries.next().is_some()) {
         return steamuser;
     }
     fs::read_dir(users)
@@ -80,7 +82,7 @@ pub(crate) fn user_profile(users: &Path) -> PathBuf {
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
         .filter(|entry| {
             let name = entry.file_name().to_string_lossy().to_lowercase();
-            name != "public" && !name.starts_with('.')
+            name != "public" && name != "steamuser" && !name.starts_with('.')
         })
         .map(|entry| entry.path())
         .min()
