@@ -18,6 +18,13 @@ const MAX_LOG_BYTES: u64 = 4 * 1024 * 1024;
 /// they cost performance; these only speak up when something is missing.
 pub const WINEDEBUG: &str = "-all,err+module,err+mscoree";
 
+/// What Proton gets by default.
+const PROTON_DEBUG: [(&str, &str); 3] = [
+    ("WINEDEBUG", WINEDEBUG),
+    ("DXVK_LOG_LEVEL", "error"),
+    ("DXVK_LOG_PATH", "none"),
+];
+
 /// The same for Proton, which turns off DXVK's messages too. No log files,
 /// which DXVK would put next to the game.
 pub fn proton_debug_env(inherited: impl Fn(&str) -> bool) -> Vec<(String, String)> {
@@ -28,27 +35,19 @@ pub fn proton_debug_env(inherited: impl Fn(&str) -> bool) -> Vec<(String, String
     {
         return Vec::new();
     }
-    [
-        ("WINEDEBUG", WINEDEBUG),
-        ("DXVK_LOG_LEVEL", "error"),
-        ("DXVK_LOG_PATH", "none"),
-    ]
-    .map(|(name, value)| (name.to_string(), value.to_string()))
-    .to_vec()
+    PROTON_DEBUG
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .to_vec()
 }
 
 /// Leaves Proton's own logging alone when the game's variables turn it on:
-/// it only sets what isn't set yet.
+/// it only sets what isn't set yet. Values of the user's own stay.
 pub fn yield_to_proton_log(env: &mut Vec<(String, String)>) {
     let logging = env
         .iter()
         .any(|(name, value)| name == "PROTON_LOG" && !value.is_empty() && value != "0");
     if logging {
-        env.retain(|(name, value)| {
-            !((name == "WINEDEBUG" && value == WINEDEBUG)
-                || name == "DXVK_LOG_LEVEL"
-                || name == "DXVK_LOG_PATH")
-        });
+        env.retain(|(name, value)| !PROTON_DEBUG.contains(&(name.as_str(), value.as_str())));
     }
 }
 
