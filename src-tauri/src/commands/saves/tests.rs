@@ -207,3 +207,14 @@ fn saves_outside_the_profile_are_copied_before_a_change() {
     assert!(!dir.join("replaced/save/slot").exists());
     assert_eq!(read(&dir.join("replaced/save/2.sav")), "two");
 }
+
+#[test]
+fn finds_the_saves_of_a_prefix_from_elsewhere_after_its_first_launch() {
+    let prefix = TestDir::new("saves-imported");
+    let save = prefix.join("drive_c/users/deck/Documents/Quake/1.sav");
+    write(&save, "progress");
+    assert_eq!(names(&prefix), ["user/Documents/Quake/1.sav"]);
+    // Each launch with a Wine runner does this. Wine goes on with `deck`.
+    crate::commands::games::steer_profile_to_steamuser(&prefix).unwrap();
+    assert_eq!(names(&prefix), ["user/Documents/Quake/1.sav"]);
+}
