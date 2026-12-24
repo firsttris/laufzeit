@@ -67,10 +67,10 @@ use commands::saves::{back_up_saves, delete_save_backup, list_save_backups, rest
 use commands::steam::{export_to_steam, list_steam_games, remove_from_steam};
 use commands::steam_match::{search_steam_games, set_steam_game};
 use commands::steamgriddb::{
-    get_game_cover, get_game_icon, get_steamgriddb_config, list_steamgriddb_artwork,
-    list_steamgriddb_grids, list_steamgriddb_icons, remove_game_artwork, remove_game_cover,
-    remove_game_icon, save_steamgriddb_config, search_steamgriddb_games, set_game_artwork,
-    set_game_cover, set_game_icon,
+    get_game_icon, get_steamgriddb_config, list_steamgriddb_artwork, list_steamgriddb_grids,
+    list_steamgriddb_icons, remove_game_artwork, remove_game_cover, remove_game_icon,
+    save_steamgriddb_config, search_steamgriddb_games, set_game_artwork, set_game_cover,
+    set_game_icon,
 };
 use commands::stores::cloud::{set_cloud_saves, sync_cloud_saves};
 use commands::stores::maintain::{check_store_updates, maintain_store_game};
@@ -464,7 +464,6 @@ pub fn run() {
             list_steamgriddb_grids,
             list_steamgriddb_icons,
             set_game_cover,
-            get_game_cover,
             remove_game_cover,
             set_game_icon,
             get_game_icon,

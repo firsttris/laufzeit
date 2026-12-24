@@ -48,6 +48,7 @@ const games = GAMES.map(([id, name, runner, store]) => {
     launch_args: "",
     notes: "",
     icon: null,
+    cover_path: `/demo/artwork/${id}.svg`,
     steamgriddb_id: null,
     cover_grid_id: null,
     cover_url: `https://cdn2.steamgriddb.com/grid/${id}.svg`,
@@ -504,11 +505,6 @@ export function installDemo(data) {
     return id;
   }
 
-  const coverOf = (gameId) => {
-    const game = data.games.find((g) => g.id === gameId);
-    return game?.cover_url ? `/demo/artwork/${game.id}.svg` : null;
-  };
-
   function answer(cmd, args = {}) {
     switch (cmd) {
       case "plugin:event|listen":
@@ -532,8 +528,6 @@ export function installDemo(data) {
         return null;
       case "plugin:app|version":
         return data.version;
-      case "get_game_cover":
-        return coverOf(args.gameId);
       case "get_game_icon":
         return null;
       case "get_compatibility":

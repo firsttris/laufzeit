@@ -28,7 +28,7 @@
     storeQueue,
     storeName,
   } from "#lib/stores/gameStores.ts";
-  import { getGameCover } from "#lib/stores/steamgriddb.ts";
+  import { gameCoverUrl } from "#lib/stores/steamgriddb.ts";
   import { getGameInfo, steamAppOf } from "#lib/stores/gameInfo.ts";
   import {
     categoryIdsOf,
@@ -133,21 +133,7 @@
   let brokenHeroes = $state<string[]>([]);
   let heroSrc = $derived([game?.artwork.hero, ...(info?.heroes ?? [])].find((url) => url && !brokenHeroes.includes(url)) ?? null);
 
-  let cover = $state<string | null>(null);
-  let coverSrc = $derived(storeGame ? storeCoverUrl(storeGame) : cover);
-  $effect(() => {
-    cover = null;
-    if (!game?.cover_url) return;
-    let stale = false;
-    getGameCover(game.id, game.cover_grid_id)
-      .then((src) => {
-        if (!stale) cover = src;
-      })
-      .catch(() => {});
-    return () => {
-      stale = true;
-    };
-  });
+  let coverSrc = $derived(storeGame ? storeCoverUrl(storeGame) : game ? gameCoverUrl(game) : null);
 
   // Pictures that don't load (offline) are left out, the gallery with them.
   let brokenShots = $state<string[]>([]);

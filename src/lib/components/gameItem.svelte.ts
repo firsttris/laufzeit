@@ -1,7 +1,7 @@
 import { revealItemsInDir } from "@tauri-apps/plugin-opener";
 import { createDesktopShortcut, createMenuShortcut } from "#lib/stores/games.ts";
 import { storeGameKey } from "#lib/stores/gameStores.ts";
-import { getGameCover } from "#lib/stores/steamgriddb.ts";
+import { gameCoverUrl } from "#lib/stores/steamgriddb.ts";
 import type { Game } from "#lib/types.ts";
 
 export type ShortcutState = "idle" | "creating" | "done" | { error: unknown };
@@ -12,7 +12,6 @@ export type ShortcutState = "idle" | "creating" | "done" | { error: unknown };
  * exe in the file manager, and asking before it's removed. Create it while the component initializes.
  */
 export class GameItem {
-  coverSrc = $state<string | null>(null);
   shortcutState = $state<ShortcutState>("idle");
   confirmingRemove = $state(false);
   // Why the file manager couldn't show the exe (moved, on a drive not
@@ -24,36 +23,15 @@ export class GameItem {
   constructor(game: () => Game) {
     this.#game = game;
 
-    // Only these primitives decide which cover to show; depending on them
-    // instead of the game keeps every games refresh (a new object per game)
-    // from fetching the cover again.
-    const gameId = $derived(game().id);
-    const coverUrl = $derived(game().cover_url);
-    const coverGridId = $derived(game().cover_grid_id);
-
-    $effect(() => {
-      if (!coverUrl) {
-        this.coverSrc = null;
-        return;
-      }
-      let stale = false;
-      getGameCover(gameId, coverGridId)
-        .then((src) => {
-          if (!stale) this.coverSrc = src;
-        })
-        .catch(() => {
-          if (!stale) this.coverSrc = null;
-        });
-      return () => {
-        stale = true;
-      };
-    });
-
     $effect(() => () => clearTimeout(this.#doneTimer));
   }
 
   get game(): Game {
     return this.#game();
+  }
+
+  get coverSrc(): string | null {
+    return gameCoverUrl(this.#game());
   }
 
   /** Its key among the stores' downloads, if it's from a store. */

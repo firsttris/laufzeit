@@ -304,3 +304,25 @@ fn error_statuses_keep_steamgriddbs_reasons() {
         "SteamGridDB API returned status 401 Unauthorized"
     );
 }
+
+#[test]
+fn games_are_listed_with_the_covers_that_are_there() {
+    let dir = temp_path("listed-covers");
+    let url = Some("https://cdn2.steamgriddb.com/grid/1.png".to_string());
+    let games: Vec<Game> = (0..3)
+        .map(|n| Game {
+            cover_url: url.clone().filter(|_| n > 0),
+            ..sample_game(Uuid::new_v4(), "Quake")
+        })
+        .collect();
+    let cover = asset_cache_path(&dir, games[2].id, Slot::Cover.suffix(), "png");
+    fs::write(&cover, b"png").unwrap();
+
+    let listed = listed(games.clone(), &dir);
+    let covers: Vec<_> = listed.iter().map(|g| g.cover_path.as_deref()).collect();
+    // None chosen; chosen but gone; there.
+    assert_eq!(covers, [None, None, cover.to_str()]);
+    // The window finds the game's own fields where they were.
+    let json = serde_json::to_value(&listed[2]).unwrap();
+    assert_eq!(json["name"], "Quake");
+}

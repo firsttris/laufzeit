@@ -34,7 +34,7 @@ use crate::commands::runners::{
 };
 use crate::commands::shell_link::{find_recently_created_shortcuts, DetectedShortcut};
 use crate::commands::steamgriddb::{
-    artwork_dir, asset_cache_path, image_extension, remove_game_artwork_files,
+    artwork_dir, asset_cache_path, image_extension, listed, remove_game_artwork_files, ListedGame,
 };
 use crate::commands::stores;
 use crate::commands::umu::{ensure_umu, runtime_present};
@@ -1140,10 +1140,10 @@ pub(crate) fn env_pairs(env: &[(String, String)]) -> Vec<(&str, &str)> {
     env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect()
 }
 
-#[tauri::command]
-pub fn list_games(state: State<ConfigState>) -> Result<Vec<Game>, AppError> {
-    let config = state.locked();
-    Ok(config.games.clone())
+#[tauri::command(async)]
+pub fn list_games(app: AppHandle, state: State<ConfigState>) -> Result<Vec<ListedGame>, AppError> {
+    let games = state.locked().games.clone();
+    Ok(listed(games, &artwork_dir(&app)?))
 }
 
 /// A store only means something alongside an id.

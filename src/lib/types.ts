@@ -15,7 +15,8 @@ export type { Compatibility } from "./bindings/Compatibility";
 export type { ArtworkKind } from "./bindings/ArtworkKind";
 export type { DetectedShortcut } from "./bindings/DetectedShortcut";
 export type { DirectXLayerStatus } from "./bindings/DirectXLayerStatus";
-export type { Game } from "./bindings/Game";
+// What the window has of a game is always the listed one, with its cover.
+export type { ListedGame as Game } from "./bindings/ListedGame";
 export type { GameActivity } from "./bindings/GameActivity";
 export type { GameExitedPayload } from "./bindings/GameExitedPayload";
 export type { GameInfo } from "./bindings/GameInfo";
