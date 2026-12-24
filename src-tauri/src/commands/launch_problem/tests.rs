@@ -104,3 +104,15 @@ fn the_users_own_dxvk_logging_stays() {
     yield_to_proton_log(&mut env);
     assert_eq!(env, own);
 }
+
+#[test]
+fn a_library_another_program_did_without_isnt_named() {
+    // A launcher runs without a library, then the game it starts lacks one.
+    let log = format!(
+        "0114:err:module:import_dll Library OpenAL32.dll (which is needed by L\"Z:\\\\g\\\\sound.dll\") not found\n{NEEDS_MSVCP}"
+    );
+    let Some(AppError::GameLibraryMissing { library, .. }) = cause_in(&log) else {
+        panic!("not found");
+    };
+    assert_eq!(library, "MSVCP140.dll");
+}
