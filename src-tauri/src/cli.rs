@@ -1040,7 +1040,7 @@ async fn game_command(app: &AppHandle, out: Out, command: GameCommand) -> Result
             out.print(&latest, || latest.display().to_string())
         }
         GameCommand::Import(args) => import::import_command(app, out, args),
-        GameCommand::Saves(command) => saves::saves_command(app, out, command),
+        GameCommand::Saves(command) => saves::saves_command(app, out, command).await,
         GameCommand::Artwork(args) => artwork(app, out, args).await,
         GameCommand::Shortcut { game, place } => {
             let game = lookup_game(app, &game)?;

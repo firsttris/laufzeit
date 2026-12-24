@@ -27,7 +27,7 @@ pub(super) fn cloud(app: &AppHandle, out: Out, game: &str, on: OnOff) -> Result<
     })
 }
 
-pub(super) fn sync(
+pub(super) async fn sync(
     app: &AppHandle,
     out: Out,
     game: &str,
@@ -35,13 +35,7 @@ pub(super) fn sync(
 ) -> Result<(), AppError> {
     let game = lookup_game(app, game)?;
     let id = game.id.to_string();
-    let result = tauri::async_runtime::block_on(sync_cloud_saves(
-        app.clone(),
-        app.state(),
-        app.state(),
-        id,
-        keep,
-    ))?;
+    let result = sync_cloud_saves(app.clone(), app.state(), app.state(), id, keep).await?;
     out.print(&result, || {
         match result {
             CloudSync::UpToDate => "The saves are the same on both sides",

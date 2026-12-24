@@ -33,14 +33,14 @@ pub(super) enum SavesCommand {
     },
 }
 
-pub(super) fn saves_command(
+pub(super) async fn saves_command(
     app: &AppHandle,
     out: Out,
     command: SavesCommand,
 ) -> Result<(), AppError> {
     match command {
         SavesCommand::Cloud { game, on } => cloud_saves::cloud(app, out, &game, on),
-        SavesCommand::Sync { game, keep } => cloud_saves::sync(app, out, &game, keep),
+        SavesCommand::Sync { game, keep } => cloud_saves::sync(app, out, &game, keep).await,
         SavesCommand::List { game } => {
             let game = lookup_game(app, &game)?;
             let saves = list_save_backups(app.clone(), app.state(), game.id.to_string())?;
