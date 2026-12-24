@@ -90,3 +90,17 @@ fn someone_elses_logging_is_left_alone() {
     yield_to_proton_log(&mut env);
     assert_eq!(env, [("PROTON_LOG".to_string(), "1".to_string())]);
 }
+
+#[test]
+fn the_users_own_dxvk_logging_stays() {
+    let mut env = proton_debug_env(|_| false);
+    let own = [
+        ("PROTON_LOG", "1"),
+        ("DXVK_LOG_LEVEL", "debug"),
+        ("DXVK_LOG_PATH", "/tmp/dxvk"),
+    ]
+    .map(|(name, value)| (name.to_string(), value.to_string()));
+    env.extend(own.clone());
+    yield_to_proton_log(&mut env);
+    assert_eq!(env, own);
+}
