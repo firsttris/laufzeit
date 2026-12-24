@@ -220,3 +220,21 @@ fn saves_changed_on_both_sides_since_a_sync_that_found_none_are_a_conflict() {
     assert_eq!(read(&save), "played here", "the sync said {result}");
     assert_eq!(result, "conflict");
 }
+
+#[test]
+fn a_game_isnt_uninstalled_while_its_repaired() {
+    let home = Home::with_store_game("gog");
+    home.tool("gogdl-1.4.1", GOGDL);
+    let info = home.path("games/quail/goggame-Quail.info");
+    write(&info, "{}");
+    let tool = home.data("stores/gog/gogdl");
+    write(&tool.join("hold"), "");
+    home.hand_over();
+
+    let _repair = home.start(&["store", "repair", "quail"]);
+    wait_until("the repair starts", || tool.join("working").exists());
+    let uninstall = home.run(&["store", "uninstall", "quail"]);
+    fs::remove_file(tool.join("hold")).unwrap();
+    assert!(info.is_file(), "deleted while gogdl works on it");
+    assert!(!uninstall.status.success());
+}
