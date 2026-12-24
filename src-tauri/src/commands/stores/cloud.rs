@@ -101,6 +101,17 @@ fn write_synced(prefix: &Path, link: &StoreLink, synced: Synced) -> Result<(), S
     write_private(&prefix.join(MARKER), &json)
 }
 
+/// Makes the next sync of every game in the prefix ask when the saves differ,
+/// as the first one does.
+pub(crate) fn forget_syncs(prefix: &Path) -> Result<(), String> {
+    match fs::remove_file(prefix.join(MARKER)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("Could not forget the last cloud sync: {e}"))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// One sync at a time: the tools keep one login file each, and a game's
 /// exit may meet the next one's start.
 static SYNCING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());

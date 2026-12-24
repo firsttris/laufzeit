@@ -21,6 +21,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::commands::backup::civil;
 use crate::commands::games::{LaunchGuard, LaunchingGames};
 use crate::commands::library::now_secs;
+use crate::commands::stores::cloud::forget_syncs;
 use crate::config::{AppConfig, ConfigState};
 use crate::error::AppError;
 use crate::lock::LockExt;
@@ -322,6 +323,9 @@ pub fn restore_saves(
     if !current.is_empty() {
         back_up(&game, &current, &dir, true)?;
     }
+    // The saves are older than the last sync now: going by its time, the next
+    // one would put the cloud's in their place. Without it, it asks.
+    forget_syncs(&game.prefix_path)?;
     let restored = put_back(&path, &game.prefix_path, &current)?;
     // Only now: the one restored may be the oldest of them.
     prune_before_restore(&dir);
