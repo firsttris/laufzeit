@@ -218,3 +218,23 @@ fn finds_the_saves_of_a_prefix_from_elsewhere_after_its_first_launch() {
     crate::commands::games::steer_profile_to_steamuser(&prefix).unwrap();
     assert_eq!(names(&prefix), ["user/Documents/Quake/1.sav"]);
 }
+
+#[test]
+fn folders_of_the_same_name_are_each_copied_before_a_change() {
+    let (prefix, dir) = (TestDir::new("saves-two"), TestDir::new("saves-dir-two"));
+    let game = game(ID, "Quake", &prefix);
+    // A GOG game may have several folders of saves.
+    let folders = ["profiles", "campaign"].map(|name| prefix.join("Quake").join(name).join("save"));
+    for folder in &folders {
+        write(&folder.join("1.sav"), &folder.display().to_string());
+        back_up_folder(&dir, &game, folder).unwrap();
+    }
+    let copies: Vec<String> = files_below(&dir).iter().map(|path| read(path)).collect();
+    for folder in &folders {
+        assert!(
+            copies.contains(&folder.display().to_string()),
+            "no copy of {}",
+            folder.display()
+        );
+    }
+}
