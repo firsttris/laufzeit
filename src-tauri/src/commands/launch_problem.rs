@@ -86,19 +86,24 @@ fn packages_with(library: &str) -> &'static str {
 
 /// `err:module:import_dll Library X.dll (which is needed by L"…") not found`,
 /// as long as Wine then gave up on a program for it: games try libraries
-/// they can do without, too.
+/// they can do without, too, and so does another program in the same log.
 fn missing_library(log: &str) -> Option<&str> {
-    let gave_up = log.lines().any(|line| {
+    // `0024:err:module:…`: the thread, which is loading one program.
+    let thread = |line: &'_ str| {
+        let (start, _) = line.split_once(":err:module:")?;
+        Some(start.rsplit(':').next().unwrap_or(start).to_string())
+    };
+    let gave_up = log.lines().find(|line| {
         line.contains("Importing dlls for ") && line.trim_end().ends_with("status c0000135")
-    });
-    if !gave_up {
-        return None;
-    }
-    log.lines().find_map(|line| {
-        let (_, rest) = line.split_once(" Library ")?;
-        let (library, rest) = rest.split_once(" (which is needed by ")?;
-        rest.trim_end().ends_with(" not found").then_some(library)
-    })
+    })?;
+    let loading = thread(gave_up);
+    log.lines()
+        .filter(|line| thread(line) == loading)
+        .find_map(|line| {
+            let (_, rest) = line.split_once(" Library ")?;
+            let (library, rest) = rest.split_once(" (which is needed by ")?;
+            rest.trim_end().ends_with(" not found").then_some(library)
+        })
 }
 
 /// The path in Wine's `wine: '<path>' <problem>`.
