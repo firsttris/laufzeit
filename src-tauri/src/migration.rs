@@ -61,6 +61,12 @@ impl BaseDirs {
     }
 }
 
+/// Laufzeit's cache folder, where Tauri has it too, for what needs it before
+/// there is an app to ask.
+pub(crate) fn own_cache_dir(env: Env) -> Option<PathBuf> {
+    BaseDirs::from(env).map(|dirs| dirs.cache.join(IDENTIFIER))
+}
+
 /// The old path and the new one, for every folder that moved. A path the
 /// config holds is changed by the first pair it starts with. In a Flatpak,
 /// `~/.var/app/<Prefixr's ID>` comes first: Flatpak moved that folder, and

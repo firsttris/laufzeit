@@ -67,7 +67,7 @@ The window is Chromium (CEF), whose profile lives in `~/.cache/com.tristan.laufz
 and in its LocalStorage the remembered language and library view. Quit Laufzeit first, then:
 
 ```bash
-rm -rf ~/.cache/com.tristan.laufzeit/cef
+rm -rf ~/.cache/com.tristan.laufzeit/cef ~/.cache/com.tristan.laufzeit/cef-spare
 ```
 
 Your library and settings are not stored there and stay.

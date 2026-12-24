@@ -152,7 +152,7 @@ pub fn launch_game_headless(app: &AppHandle, id: String) {
                 1
             }
         };
-        app.exit(code);
+        crate::exit_with(&app, code);
     });
 }
 

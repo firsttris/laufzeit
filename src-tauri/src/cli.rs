@@ -9,7 +9,6 @@ use std::collections::HashSet;
 use std::fs;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Arc;
 use std::sync::Mutex;
 
@@ -433,9 +432,6 @@ fn changes_config(command: &Command) -> bool {
 /// `config.json.lock`, held for as long as the command line runs.
 struct ConfigLock(#[allow(dead_code)] Arc<fs::File>);
 
-/// The exit code `run` ends with, set by the command before it ends the app.
-static EXIT_CODE: AtomicI32 = AtomicI32::new(0);
-
 /// Runs the command line in `args` and exits. Usage errors exit with 2, a
 /// failed command with 1.
 pub fn run(args: &[String], context: tauri::Context) -> ! {
@@ -462,7 +458,7 @@ pub fn run(args: &[String], context: tauri::Context) -> ! {
 
     // Chromium starts with the app even though the command line opens no window: no GPU process
     // for it, and only fatal messages on stderr, which carries the command's own output.
-    let runtime = crate::runtime()
+    let runtime = crate::runtime(false)
         .command_line_arg("--disable-gpu", None::<String>)
         .command_line_arg("--log-level", Some("3"));
     let result = tauri::Builder::default()
@@ -503,8 +499,7 @@ pub fn run(args: &[String], context: tauri::Context) -> ! {
                         1
                     }
                 };
-                EXIT_CODE.store(code, Ordering::SeqCst);
-                handle.exit(code);
+                crate::exit_with(&handle, code);
             });
             Ok(())
         })
@@ -513,7 +508,7 @@ pub fn run(args: &[String], context: tauri::Context) -> ! {
         eprintln!("error: {e}");
         std::process::exit(1);
     }
-    std::process::exit(EXIT_CODE.load(Ordering::SeqCst))
+    std::process::exit(crate::exit_code())
 }
 
 async fn execute(app: &AppHandle, cli: Cli) -> Result<(), AppError> {

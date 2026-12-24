@@ -76,6 +76,7 @@ jobs:
             libgtk-4-dev
             librsvg2-dev
             patchelf
+            xvfb
 
       # Not the hash of Cargo.lock: every release changes that, and each time stored another 700 MB
       - name: Chromium (CEF) version
@@ -117,6 +118,10 @@ jobs:
 
       - name: Rust lints
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
+
+      # The end-to-end tests start Laufzeit itself, whose Chromium sandbox needs user namespaces
+      - name: Allow user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked

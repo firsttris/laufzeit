@@ -65,7 +65,8 @@ before editing the file.
 
 `~/.cache/com.tristan.laufzeit/cef/` holds the window's own browser data (Chromium's profile: the
 remembered language and library view, caches; see
-[Troubleshooting](troubleshooting.md#clearing-the-browser-data)).
+[Troubleshooting](troubleshooting.md#clearing-the-browser-data)). Chromium lets only one process at a
+time use a profile, so commands, and games Steam starts, use the ones in `cef-spare/` next to it.
 
 `~/.cache/com.tristan.laufzeit/umu-database.json` caches the umu database for the protonfixes search
 and the library's umu fix badges for a day, and `protondb.json` the games' ProtonDB ratings for a

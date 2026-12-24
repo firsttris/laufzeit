@@ -1,3 +1,4 @@
+mod browser_profile;
 mod cli;
 mod commands;
 mod config;
@@ -18,6 +19,7 @@ mod tray;
 mod udisks;
 
 use std::path::Path;
+use std::sync::atomic::{AtomicI32, Ordering};
 
 use tauri::{Emitter, Manager, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
@@ -129,6 +131,20 @@ fn find_run_arg(args: &[String]) -> Option<String> {
     find_flag_arg(args, "--run")
 }
 
+/// The exit code set by `exit_with`.
+static EXIT_CODE: AtomicI32 = AtomicI32::new(0);
+
+/// Ends the app with an exit code. The CEF runtime ends with 0 whatever
+/// `AppHandle::exit` was given, so it's kept here until the app has ended.
+pub(crate) fn exit_with(app: &tauri::AppHandle, code: i32) {
+    EXIT_CODE.store(code, Ordering::SeqCst);
+    app.exit(code);
+}
+
+pub(crate) fn exit_code() -> i32 {
+    EXIT_CODE.load(Ordering::SeqCst)
+}
+
 /// Looks for `--install <exe-path>` among the process args, as invoked by the
 /// "Mit Laufzeit installieren" file-manager context menu entry (see
 /// `ensure_install_desktop_entry`).
@@ -151,7 +167,7 @@ fn find_flag_arg(args: &[String], flag: &str) -> Option<String> {
 /// the runtime appends them as plain arguments, which Chromium ignores. The same switches as
 /// Schreibzeug's (Speicherstadt/schreibzeug, apps/desktop/src-tauri/src/lib.rs), which checked
 /// them against a net log.
-pub(crate) fn runtime() -> tauri_runtime_cef::Cef {
+pub(crate) fn runtime(with_window: bool) -> tauri_runtime_cef::Cef {
     const NOWHERE: &str = "http://127.0.0.1:9";
     const OFF: [&str; 6] = [
         "--disable-background-networking",
@@ -183,6 +199,10 @@ pub(crate) fn runtime() -> tauri_runtime_cef::Cef {
         .global_preference("dns_over_https.mode", "off")
         .spell_checking(false)
         .disable_features(["DnsOverHttps", "NetworkTimeServiceQuerying"]);
+    let cef = match browser_profile::claim(&env::process, with_window) {
+        Some(profile) => cef.root_cache_path(profile),
+        None => cef,
+    };
     let cef = OFF.into_iter().fold(cef, |cef, switch| {
         cef.command_line_arg(switch, None::<String>)
     });
@@ -225,7 +245,7 @@ pub fn run() {
         glib::set_prgname(Some(id.as_str()));
     }
 
-    let mut builder = tauri::Builder::default().runtime(runtime());
+    let mut builder = tauri::Builder::default().runtime(runtime(run_game_id.is_none()));
     // A `--run` game runs in a process of its own, next to an open Laufzeit,
     // so it stays out of the single-instance handoff.
     if run_game_id.is_none() {
@@ -533,6 +553,7 @@ pub fn run() {
         ])
         .run(context)
         .expect("error while running tauri application");
+    std::process::exit(exit_code());
 }
 
 #[cfg(test)]
