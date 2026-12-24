@@ -183,3 +183,40 @@ fn a_restored_save_isnt_undone_by_the_next_sync() {
     assert_eq!(read(&save), "before the boss", "the sync said {result}");
     assert_eq!(result, "conflict");
 }
+
+#[test]
+fn a_game_back_in_its_first_prefix_syncs_the_saves_there() {
+    let home = Home::with_cloud_saves();
+    let (a, b) = (home.path("a"), home.path("b"));
+    let move_to = |prefix: &Path| {
+        home.json(&[
+            "game",
+            "edit",
+            "quail",
+            "--prefix",
+            prefix.to_str().unwrap(),
+        ])
+    };
+    home.save(&save_in(a.clone()), "one", -60);
+    assert_eq!(home.sync(), "uploaded");
+    move_to(&b);
+    assert_eq!(home.sync(), "downloaded");
+    assert_eq!(read(&save_in(b)), "one");
+
+    move_to(&a);
+    home.save(&save_in(a), "two", 10);
+    assert_eq!(home.sync(), "uploaded");
+    assert_eq!(read(&home.cloud_save()), "two");
+}
+
+#[test]
+fn saves_changed_on_both_sides_since_a_sync_that_found_none_are_a_conflict() {
+    let home = Home::with_cloud_saves();
+    let save = save_in(home.path("a"));
+    assert_eq!(home.sync(), "up_to_date");
+    home.save(&save, "played here", 10);
+    home.save(&home.cloud_save(), "played elsewhere", 20);
+    let result = home.sync();
+    assert_eq!(read(&save), "played here", "the sync said {result}");
+    assert_eq!(result, "conflict");
+}
