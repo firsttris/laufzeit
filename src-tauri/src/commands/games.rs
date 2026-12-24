@@ -18,9 +18,7 @@ use uuid::Uuid;
 
 use crate::commands::disc_image::{disc_installer, is_disc_image, Disc};
 use crate::commands::github::read_token;
-use crate::commands::graphics::{
-    ensure_vkbasalt_conf, gamescope_command, mako_env, mako_launcher, vkbasalt_conf_path,
-};
+use crate::commands::graphics::{ensure_vkbasalt_conf, mako_launcher, vkbasalt_conf_path};
 use crate::commands::graphics_layers::{ensure_directx_layer_cache, ensure_wine_mono_msi};
 use crate::commands::icons::{exe_icon_path, extract_icon_png, save_exe_icon};
 use crate::commands::latest_runners::follow_latest;
@@ -36,7 +34,7 @@ use crate::commands::shell_link::{find_recently_created_shortcuts, DetectedShort
 use crate::commands::steamgriddb::{
     artwork_dir, asset_cache_path, image_extension, listed, remove_game_artwork_files, ListedGame,
 };
-use crate::commands::stores;
+use crate::commands::stores::{self, StoreLaunch};
 use crate::commands::umu::{ensure_umu, runtime_present};
 use crate::config::{edit_config, ConfigState};
 use crate::env::{self, Env};
@@ -45,12 +43,15 @@ use crate::host_env::{flatpak_id, host_command, host_data_home, host_std_command
 use crate::locale::LocaleState;
 use crate::lock::LockExt;
 use crate::models::{
-    normalize_umu_id, normalize_umu_store, split_launch_args, Game, GameInput, LaunchMonitor,
-    Runner, RunnerKind, StorePrerequisites,
+    normalize_umu_id, normalize_umu_store, split_launch_args, EffectiveSettings, Game, GameInput,
+    LaunchMonitor, Runner, RunnerKind, StoreLink, StorePrerequisites,
 };
 use crate::portal::Inhibition;
 use crate::primary_output;
 use crate::tray::rebuild_tray_menu;
+
+mod plan;
+use plan::{Available, LaunchPlan, PlanInput};
 
 /// Checks whether `name` resolves to an executable file somewhere on `PATH`,
 /// used to gate optional wrappers (e.g. `systemd-inhibit`) that may not be
@@ -2028,6 +2029,9 @@ pub fn launch_game_headless(app: &AppHandle, id: String) {
 /// How often a running game's play time is recorded.
 const PLAYTIME_STEP: Duration = Duration::from_secs(5 * 60);
 
+/// Launches a game and stays with it until it ends: gets the prefix and the
+/// store ready, works out the command (see `plan`), starts it, and sees to
+/// what follows a game that ended.
 async fn run_game(
     app: &AppHandle,
     state: &State<'_, ConfigState>,
@@ -2054,16 +2058,12 @@ async fn run_game(
         );
         (game, config.runners_dir.clone(), settings)
     };
-    let performance = &settings.performance;
-    let graphics = &settings.graphics;
-    let mangohud = &settings.mangohud;
     let token = read_token(state);
 
     if let Some(link) = &game.store {
         stores::ensure_not_changing(app, link)?;
     }
     let runner = find_runner(&runners_dir, &game.runner_id)?;
-    let log_path_string = log_path.display().to_string();
     let wineserver = wineserver_binary(&runner.path)?;
 
     let on_initializing = || {
@@ -2086,299 +2086,60 @@ async fn run_game(
     if let Some(note) = stores::cloud::sync_around_launch(app, &game).await {
         append_log_note(log_path, &note);
     }
-
-    // A game installed from a store: what it wants in its prefix first runs
-    // once, and the store's tool says how it starts — online games need the
-    // account's tokens on their command line, fresh for every launch.
     let store_launch = match &game.store {
         Some(link) => {
-            let pending: Vec<_> = link.prerequisites.iter().filter(|p| !p.installed).collect();
-            for prereq in &pending {
-                let install_dir = link.install_path.as_deref();
-                run_store_prerequisites(
-                    &runner_binary,
-                    &env,
-                    &game.exe_path,
-                    install_dir,
-                    prereq,
-                    log_path,
-                )
-                .await;
-            }
-            if !pending.is_empty() {
-                // Like the stores' own launchers: whether they worked or
-                // not, they aren't run again on every launch. The log shows
-                // it.
-                let _ = tokio::task::block_in_place(|| {
-                    stores::mark_prerequisites_installed(app, game.id)
-                });
-            }
-            let launch = stores::launch_command(app, link).await?;
+            let launch =
+                prepare_store_game(app, &game, link, &runner_binary, &env, log_path).await?;
             env.extend(launch.env.iter().cloned());
             Some(launch)
         }
         None => None,
     };
-    let exe_path = store_launch
-        .as_ref()
-        .map_or_else(|| game.exe_path.clone(), |launch| launch.exe_path.clone());
 
-    // `kill_running_game` needs this exact value to reach the right
-    // wineserver session.
-    let wineprefix = game.prefix_path.to_string_lossy().into_owned();
-
-    // Gamescope goes outermost (see below). It's a Vulkan program itself, so
-    // the implicit-layer switches meant for the game would also load
-    // MangoHud and vkBasalt into gamescope, drawing the overlay and applying
-    // the effects a second time on its output. With gamescope, those go into
-    // `game_only_env` instead, which only the command inside it gets, and
-    // MangoHud preferably runs as gamescope's own `--mangoapp`. Skipped if
-    // we're already inside a gamescope session ourselves — nesting it again
-    // is pointless and often broken.
-    let use_gamescope = graphics.gamescope.enabled
-        && command_on_path("gamescope")
-        && std::env::var_os("GAMESCOPE_WAYLAND_DISPLAY").is_none();
-    let use_mangoapp = use_gamescope && mangohud.enabled && command_on_path("mangoapp");
-    let mut game_only_env: Vec<(String, String)> = Vec::new();
-
-    if mangohud.enabled {
-        let conf_path = ensure_mangohud_conf(app, id, &mangohud.layout)?;
-        // Also read by mangoapp, which gamescope starts with its own env.
-        env.push((
-            "MANGOHUD_CONFIGFILE".to_string(),
-            conf_path.display().to_string(),
-        ));
-        if !use_mangoapp {
-            let target = if use_gamescope {
-                &mut game_only_env
-            } else {
-                &mut env
-            };
-            target.push(("MANGOHUD".to_string(), "1".to_string()));
-        }
-    }
-    // GameMode writes niceness/CPU-governor directly, which fights a
-    // competing auto-nice/scheduler daemon if one is running — so in that
-    // case we skip the LD_PRELOAD and fall back to `power_profile` instead
-    // (see `use_power_profile` below), which doesn't touch niceness at all.
-    let scheduler_conflict = performance.gamemode_enabled && competing_scheduler_active().await;
-    if performance.gamemode_enabled && !scheduler_conflict {
-        env.push(("LD_PRELOAD".to_string(), "libgamemodeauto.so.0".to_string()));
-    }
-    let mako = graphics.mako.enabled.then(mako_launcher).flatten();
-    if graphics.mako.enabled && mako.is_none() {
-        append_log_note(
-            log_path,
-            "[laufzeit] Frame generation skipped: MAKO Renderer isn't installed\n",
-        );
-    }
-    if mako.is_some() {
-        env.extend(mako_env(&graphics.mako));
-    }
-    if graphics.vkbasalt.enabled {
-        let vkbasalt_conf = ensure_vkbasalt_conf(app, id, &graphics.vkbasalt)?;
-        let target = if use_gamescope {
-            &mut game_only_env
-        } else {
-            &mut env
-        };
-        target.push(("ENABLE_VKBASALT".to_string(), "1".to_string()));
-        target.push((
-            "VKBASALT_CONFIG_FILE".to_string(),
-            vkbasalt_conf.display().to_string(),
-        ));
-    }
-    // Before the game's own env vars, so a hand-written entry for the same
-    // variable still wins. Wine runners don't read these names at all.
-    if runner.kind == RunnerKind::Proton {
-        env.extend(game.umu_env());
-        env.extend(settings.proton_env());
-    }
-    add_game_env(&mut env, &game.env_vars);
-    launch_problem::yield_to_proton_log(&mut env);
-    if runner.kind == RunnerKind::Wine {
-        keep_dxvk_frame_rate(&mut env);
-    }
-    if mako.is_some() {
-        let inherited = |name: &str| std::env::var(name).ok();
-        let (switches, vkbasalt_dropped) = mako_layer_switches(&env, &game_only_env, &inherited);
-        if vkbasalt_dropped {
-            append_log_note(
-                log_path,
-                "[laufzeit] vkBasalt skipped: MAKO can't run it together with MangoHud\n",
-            );
-        }
-        // Where they override everything else: `game_only_env` goes through
-        // `env` in front of the game.
-        let target = if use_gamescope {
-            &mut game_only_env
-        } else {
-            &mut env
-        };
-        target.extend(switches);
-    }
-    keep_inherited_preload(&mut env, std::env::var("LD_PRELOAD").ok());
-    // Last, so a hand-written entry can't replace it: finding the game's
-    // processes depends on it (see `GAME_ID_VAR`).
-    env.retain(|(key, _)| key != GAME_ID_VAR);
-    env.push((GAME_ID_VAR.to_string(), game_id.to_string()));
-    let runner_env = env.clone();
-
-    // Builds the actual launch as a chain of wrappers around the runner
-    // binary (umu-run or wine), each one prepended in outer-to-inner order
-    // (so the last one added is the one that directly execs the runner
-    // binary). Both wrappers are only attempted once their binary and
-    // backing service actually look reachable — otherwise the wrapper itself
-    // would exit immediately, taking the whole game launch down with it
-    // since it'd be the process we spawn.
-    let mut launch_chain = vec![runner_binary.display().to_string()];
-
-    // Innermost, so its layer only gets into the game.
-    if let Some(mako) = &mako {
-        launch_chain.splice(0..0, [mako.display().to_string(), "--".to_string()]);
-    }
-
-    // `powerprofilesctl launch` holds the desktop at the "performance" power
-    // profile for exactly as long as this launch runs, releasing it
-    // automatically on exit (even a crash) since the hold lives on the
-    // D-Bus connection it opens. A quick `get` call first checks the daemon
-    // is actually running and not just installed.
-    let use_power_profile = (performance.power_profile_enabled || scheduler_conflict)
-        && command_on_path("powerprofilesctl")
-        && Path::new("/run/dbus/system_bus_socket").exists()
-        && host_command("powerprofilesctl")
-            .arg("get")
-            .output()
-            .await
-            .map(|out| out.status.success())
-            .unwrap_or(false);
-    if use_power_profile {
-        // No `--` separator: `launch`'s `arguments` is an argparse
-        // `REMAINDER` positional, which the upstream examples feed straight
-        // after the named options rather than behind an explicit `--`.
-        let mut wrapped = vec![
-            "powerprofilesctl".to_string(),
-            "launch".to_string(),
-            "--profile".to_string(),
-            "performance".to_string(),
-            "--reason".to_string(),
-            "Laufzeit: game running".to_string(),
-            "--appid".to_string(),
-            "laufzeit".to_string(),
-        ];
-        wrapped.append(&mut launch_chain);
-        launch_chain = wrapped;
-    }
-
-    // In a Flatpak there's no systemd-inhibit; the Inhibit portal does the
-    // same there (see `screen_inhibition` below).
-    let use_inhibit_sleep = performance.inhibit_sleep_enabled
-        && !is_flatpak()
-        && command_on_path("systemd-inhibit")
-        && Path::new("/run/dbus/system_bus_socket").exists();
-    if use_inhibit_sleep {
-        let mut wrapped = vec![
-            "systemd-inhibit".to_string(),
-            "--mode=block".to_string(),
-            "--who=Laufzeit".to_string(),
-            "--why=A game is running".to_string(),
-            "--what=idle:sleep".to_string(),
-            "--".to_string(),
-        ];
-        wrapped.append(&mut launch_chain);
-        launch_chain = wrapped;
-    }
-
-    // Gamescope goes outermost: it opens its own nested compositor session
-    // and everything else (wine, the other wrappers) runs inside it.
-    if use_gamescope {
-        let mut wrapped = gamescope_command(&graphics.gamescope, use_mangoapp);
-        if !game_only_env.is_empty() {
-            wrapped.push("env".to_string());
-            wrapped.extend(
-                game_only_env
-                    .iter()
-                    .map(|(key, value)| format!("{key}={value}")),
-            );
-        }
-        wrapped.append(&mut launch_chain);
-        launch_chain = wrapped;
-    }
-
-    let launch_binary = PathBuf::from(&launch_chain[0]);
-    let wrapper_args = launch_chain[1..].to_vec();
-    let launch_env = env;
-
-    // Per-game exe arguments (PortProton calls these `LAUNCH_PARAMETERS`),
-    // e.g. `--launcher-skip -dx11`. A store game's own arguments go before
-    // them and the account's after, as the store's tool orders them.
-    let user_launch_args = split_launch_args(&game.launch_args)?;
-    let game_launch_args: Vec<String> = match &store_launch {
-        Some(launch) => launch
-            .game_args
-            .iter()
-            .cloned()
-            .chain(user_launch_args)
-            .chain(launch.account_args.iter().cloned())
-            .collect(),
-        None => user_launch_args,
-    };
-
-    if scheduler_conflict {
-        let note = if use_power_profile {
-            "[laufzeit] GameMode skipped: a competing scheduler daemon is active, using the performance power profile instead\n"
-        } else {
-            "[laufzeit] GameMode skipped: a competing scheduler daemon is active, and powerprofilesctl is not available\n"
-        };
+    let LaunchPlan {
+        command,
+        env,
+        exe_path,
+        game_args,
+        notes,
+    } = plan::plan(PlanInput {
+        game: &game,
+        settings: &settings,
+        runner_kind: runner.kind,
+        runner_binary: &runner_binary,
+        env,
+        store: store_launch.as_ref(),
+        available: available_wrappers(&settings).await,
+        mangohud_conf: settings
+            .mangohud
+            .enabled
+            .then(|| ensure_mangohud_conf(app, id, &settings.mangohud.layout))
+            .transpose()?,
+        vkbasalt_conf: settings
+            .graphics
+            .vkbasalt
+            .enabled
+            .then(|| ensure_vkbasalt_conf(app, id, &settings.graphics.vkbasalt))
+            .transpose()?,
+        inherited: &|name| std::env::var(name).ok(),
+    })?;
+    for note in notes {
         append_log_note(log_path, note);
     }
 
     // Before the game starts: Wine reads the primary output once, at start.
-    let primary_switch = if graphics.launch_monitor == LaunchMonitor::Laufzeit {
-        let app = app.clone();
-        within_time_limit(PRIMARY_SWITCH_TIMEOUT, move || {
-            primary_output::switch_to_active_output(&app)
-        })
-        .await
-        .unwrap_or_else(|| {
-            append_log_note(
-                log_path,
-                &format!(
-                    "[laufzeit] Choosing the game's monitor didn't finish within {} s; \
-                     the game starts without it\n",
-                    PRIMARY_SWITCH_TIMEOUT.as_secs()
-                ),
-            );
-            None
-        })
+    let primary_switch = if settings.graphics.launch_monitor == LaunchMonitor::Laufzeit {
+        switch_primary_output(app, log_path).await
     } else {
         None
     };
-    if let Some(switch) = &primary_switch {
-        append_log_note(log_path, &switch.log_note());
-    }
 
-    let (log_out, log_err) = log_stdio(log_path)?;
-
-    let mut command = runner_command(&launch_binary, env_pairs(&launch_env));
-    let store_dir = store_launch
+    let working_dir = store_launch
         .as_ref()
         .map(|launch| launch.working_dir.as_path())
-        .filter(|dir| dir.is_dir());
-    if let Some(dir) = store_dir.or_else(|| working_dir(&exe_path)) {
-        command.current_dir(dir);
-    }
-    let mut child = command
-        .args(&wrapper_args)
-        .arg(&exe_path)
-        .args(&game_launch_args)
-        .stdout(log_out)
-        .stderr(log_err)
-        // Detaches the game from this app's own process group, so e.g. a
-        // Ctrl+C on a dev server running Laufzeit doesn't also hit the game.
-        .process_group(0)
-        .spawn()
-        .map_err(|e| format!("Could not start game: {e}"))?;
+        .filter(|dir| dir.is_dir())
+        .or_else(|| working_dir(&exe_path));
+    let child = spawn_game(&command, &env, &exe_path, &game_args, working_dir, log_path)?;
 
     let killed = Arc::new(AtomicBool::new(false));
     running.0.locked().insert(
@@ -2388,10 +2149,12 @@ async fn run_game(
             pid: child.id(),
             session: WineSession {
                 kind: runner.kind,
-                umu_run: runner_binary.clone(),
-                env: runner_env,
-                wineserver: wineserver.clone(),
-                wineprefix: wineprefix.clone(),
+                umu_run: runner_binary,
+                env,
+                wineserver,
+                // `kill_running_game` needs this exact value to reach the
+                // right wineserver session.
+                wineprefix: game.prefix_path.to_string_lossy().into_owned(),
             },
             exe_path: exe_path.clone(),
             log_path: log_path.to_path_buf(),
@@ -2415,11 +2178,11 @@ async fn run_game(
         "game-started",
         GameStartedPayload {
             id,
-            log_path: log_path_string,
+            log_path: log_path.display().to_string(),
         },
     );
 
-    let screen_inhibition = if performance.inhibit_sleep_enabled && is_flatpak() {
+    let screen_inhibition = if settings.performance.inhibit_sleep_enabled && is_flatpak() {
         tokio::task::spawn_blocking(|| Inhibition::new("A game is running"))
             .await
             .ok()
@@ -2428,12 +2191,173 @@ async fn run_game(
         None
     };
 
-    // Recorded along the way, so a crash or a power cut costs minutes, not
-    // the evening.
+    let ended = stay_until_the_end(app, &game, runner.kind, child).await;
+
+    if let Some(inhibition) = screen_inhibition {
+        let _ = tokio::task::spawn_blocking(move || drop(inhibition)).await;
+    }
+    if let Some(switch) = primary_switch {
+        let _ = tokio::task::spawn_blocking(move || drop(switch)).await;
+    }
+    if let Some(name) = game_name {
+        let _ = tokio::task::spawn_blocking(move || drop(name)).await;
+    }
+    running.0.locked().remove(&game_id);
+    rebuild_tray_menu(app);
+
+    // Before the window hears of the end, so the next start can't overtake it.
+    if let Some(note) = stores::cloud::sync_around_launch(app, &game).await {
+        append_log_note(log_path, &note);
+    }
+    let status = ended
+        .status
+        .map_err(|e| format!("Game process failed: {e}"))?;
+
+    let _ = app.emit(
+        "game-exited",
+        GameExitedPayload {
+            id,
+            exit_code: status.code(),
+        },
+    );
+
+    // What a launcher that left the game running exited with says nothing.
+    if !status.success() && !ended.outlasted && !killed.load(Ordering::SeqCst) {
+        let cause = tokio::task::block_in_place(|| {
+            launch_problem::explain(&exe_path, log_path, ended.played)
+        });
+        return Err(cause.unwrap_or_else(|| format!("Game exited with status {status}").into()));
+    }
+
+    Ok(())
+}
+
+/// Readies a game installed from a store: what it wants in its prefix first
+/// runs once, and the store's tool says how it starts. Online games need the
+/// account's tokens on their command line, fresh for every launch.
+async fn prepare_store_game(
+    app: &AppHandle,
+    game: &Game,
+    link: &StoreLink,
+    runner_binary: &Path,
+    env: &[(String, String)],
+    log_path: &Path,
+) -> Result<StoreLaunch, AppError> {
+    let pending: Vec<_> = link.prerequisites.iter().filter(|p| !p.installed).collect();
+    for prereq in &pending {
+        run_store_prerequisites(
+            runner_binary,
+            env,
+            &game.exe_path,
+            link.install_path.as_deref(),
+            prereq,
+            log_path,
+        )
+        .await;
+    }
+    if !pending.is_empty() {
+        // Like the stores' own launchers: whether they worked or not, they
+        // aren't run again on every launch. The log shows it.
+        let _ = tokio::task::block_in_place(|| stores::mark_prerequisites_installed(app, game.id));
+    }
+    stores::launch_command(app, link).await
+}
+
+/// Looks for the programs and services the settings ask for.
+async fn available_wrappers(settings: &EffectiveSettings) -> Available {
+    let performance = &settings.performance;
+    let system_bus = || Path::new("/run/dbus/system_bus_socket").exists();
+    let competing_scheduler = performance.gamemode_enabled && competing_scheduler_active().await;
+    // `get` tells whether the daemon runs and isn't just installed.
+    let power_profiles = (performance.power_profile_enabled || competing_scheduler)
+        && command_on_path("powerprofilesctl")
+        && system_bus()
+        && host_command("powerprofilesctl")
+            .arg("get")
+            .output()
+            .await
+            .is_ok_and(|out| out.status.success());
+    Available {
+        gamescope: command_on_path("gamescope")
+            && std::env::var_os("GAMESCOPE_WAYLAND_DISPLAY").is_none(),
+        mangoapp: command_on_path("mangoapp"),
+        mako: settings.graphics.mako.enabled.then(mako_launcher).flatten(),
+        power_profiles,
+        inhibit_sleep: !is_flatpak() && command_on_path("systemd-inhibit") && system_bus(),
+        competing_scheduler,
+    }
+}
+
+/// Makes the monitor Laufzeit is on the primary one until what's returned is
+/// dropped.
+async fn switch_primary_output(
+    app: &AppHandle,
+    log_path: &Path,
+) -> Option<primary_output::PrimaryOutputSwitch> {
+    let app = app.clone();
+    let switched = within_time_limit(PRIMARY_SWITCH_TIMEOUT, move || {
+        primary_output::switch_to_active_output(&app)
+    })
+    .await;
+    let note = match &switched {
+        Some(switch) => switch.as_ref()?.log_note(),
+        None => format!(
+            "[laufzeit] Choosing the game's monitor didn't finish within {} s; \
+             the game starts without it\n",
+            PRIMARY_SWITCH_TIMEOUT.as_secs()
+        ),
+    };
+    append_log_note(log_path, &note);
+    switched.flatten()
+}
+
+fn spawn_game(
+    command: &[String],
+    env: &[(String, String)],
+    exe_path: &Path,
+    game_args: &[String],
+    working_dir: Option<&Path>,
+    log_path: &Path,
+) -> Result<tokio::process::Child, String> {
+    let (log_out, log_err) = log_stdio(log_path)?;
+    let (binary, wrapped) = command.split_first().ok_or("Nothing to start")?;
+    let mut command = runner_command(Path::new(binary), env_pairs(env));
+    if let Some(dir) = working_dir {
+        command.current_dir(dir);
+    }
+    command
+        .args(wrapped)
+        .arg(exe_path)
+        .args(game_args)
+        .stdout(log_out)
+        .stderr(log_err)
+        // Detaches the game from this app's own process group, so e.g. a
+        // Ctrl+C on a dev server running Laufzeit doesn't also hit the game.
+        .process_group(0)
+        .spawn()
+        .map_err(|e| format!("Could not start game: {e}"))
+}
+
+/// How a game's session ended.
+struct Ended {
+    status: std::io::Result<std::process::ExitStatus>,
+    /// Programs of the game went on after what was started had exited.
+    outlasted: bool,
+    played: Duration,
+}
+
+/// Waits for a game to end. Its play time is recorded along the way, so a
+/// crash or a power cut costs minutes, not the evening.
+async fn stay_until_the_end(
+    app: &AppHandle,
+    game: &Game,
+    runner_kind: RunnerKind,
+    mut child: tokio::process::Child,
+) -> Ended {
     let started = Instant::now();
     let recorded_until = Mutex::new(started);
     let record_played = || {
-        let (app, key) = (app.clone(), game_key(&game));
+        let (app, key) = (app.clone(), game_key(game));
         let played = {
             let mut until = recorded_until.locked();
             // Whole seconds are what's kept; the rest counts next time.
@@ -2445,11 +2369,11 @@ async fn run_game(
     };
     let session = async {
         let status = child.wait().await;
-        let outlasted = runner.kind == RunnerKind::Wine && outlasting_programs_end(game_id).await;
+        let outlasted = runner_kind == RunnerKind::Wine && outlasting_programs_end(game.id).await;
         (status, outlasted)
     };
     tokio::pin!(session);
-    let (wait_result, outlasted) = loop {
+    let (status, outlasted) = loop {
         tokio::select! {
             ended = &mut session => break ended,
             () = tokio::time::sleep(PLAYTIME_STEP) => {
@@ -2457,43 +2381,12 @@ async fn run_game(
             }
         }
     };
-    if let Some(inhibition) = screen_inhibition {
-        let _ = tokio::task::spawn_blocking(move || drop(inhibition)).await;
-    }
-    if let Some(switch) = primary_switch {
-        let _ = tokio::task::spawn_blocking(move || drop(switch)).await;
-    }
-
-    if let Some(name) = game_name {
-        let _ = tokio::task::spawn_blocking(move || drop(name)).await;
-    }
-    running.0.locked().remove(&game_id);
-    rebuild_tray_menu(app);
     let _ = record_played().await;
-
-    let played = started.elapsed();
-    // Before the window hears of the end, so the next start can't overtake it.
-    if let Some(note) = stores::cloud::sync_around_launch(app, &game).await {
-        append_log_note(log_path, &note);
+    Ended {
+        status,
+        outlasted,
+        played: started.elapsed(),
     }
-    let status = wait_result.map_err(|e| format!("Game process failed: {e}"))?;
-
-    let _ = app.emit(
-        "game-exited",
-        GameExitedPayload {
-            id,
-            exit_code: status.code(),
-        },
-    );
-
-    // What a launcher that left the game running exited with says nothing.
-    if !status.success() && !outlasted && !killed.load(Ordering::SeqCst) {
-        let cause =
-            tokio::task::block_in_place(|| launch_problem::explain(&exe_path, log_path, played));
-        return Err(cause.unwrap_or_else(|| format!("Game exited with status {status}").into()));
-    }
-
-    Ok(())
 }
 
 /// Runs a store game's prerequisites installer (Visual C++ runtimes and
@@ -2642,7 +2535,7 @@ fn mako_layer_switches(
 /// in the game's own `DXVK_CONFIG` comes later and wins, as does one in the
 /// `DXVK_CONFIG` Laufzeit was started with, which this would otherwise
 /// replace.
-fn keep_dxvk_frame_rate(env: &mut Vec<(String, String)>) {
+fn keep_dxvk_frame_rate(env: &mut Vec<(String, String)>, inherited: Option<String>) {
     let value_of = |name: &str| {
         env.iter()
             .rev()
@@ -2657,9 +2550,7 @@ fn keep_dxvk_frame_rate(env: &mut Vec<(String, String)>) {
     let existing = if env.iter().any(|(key, _)| key == "DXVK_CONFIG") {
         value_of("DXVK_CONFIG")
     } else {
-        std::env::var("DXVK_CONFIG")
-            .ok()
-            .filter(|value| !value.trim().is_empty())
+        inherited.filter(|value| !value.trim().is_empty())
     };
     let mut config = format!("dxvk.maxFrameRate = {limit}");
     if let Some(existing) = existing {
