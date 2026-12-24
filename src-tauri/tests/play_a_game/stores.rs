@@ -238,3 +238,32 @@ fn a_game_isnt_uninstalled_while_its_repaired() {
     assert!(info.is_file(), "deleted while gogdl works on it");
     assert!(!uninstall.status.success());
 }
+
+#[test]
+fn a_game_two_launchers_have_is_taken_over_once() {
+    let home = Home::new();
+    let exe = home.path("games/quake.exe");
+    let heroic = json!({ "games": [{ "app_name": "quake", "title": "Quake", "install": {
+        "executable": exe, "platform": "Windows" } }] });
+    write(
+        &home.path("config/heroic/sideload_apps/library.json"),
+        &heroic.to_string(),
+    );
+    let lutris = home.path("data/lutris");
+    write(
+        &lutris.join("games/quake-1.yml"),
+        &format!("game:\n  exe: {}\n", exe.display()),
+    );
+    rusqlite::Connection::open(lutris.join("pga.db"))
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE games (name TEXT, slug TEXT, runner TEXT, installed INTEGER, configpath TEXT);
+             INSERT INTO games VALUES ('Quake', 'quake', 'wine', 1, 'quake-1');",
+        )
+        .unwrap();
+    home.hand_over();
+
+    home.json(&["game", "import", "--all"]);
+    let games = home.json(&["game", "list"]);
+    assert_eq!(games.as_array().unwrap().len(), 1, "{games}");
+}
