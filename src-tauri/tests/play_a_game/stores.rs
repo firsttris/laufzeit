@@ -167,3 +167,19 @@ fn the_command_line_syncs_the_saves() {
     });
     assert_eq!(read(&home.cloud_save()), "one");
 }
+
+#[test]
+fn a_restored_save_isnt_undone_by_the_next_sync() {
+    let home = Home::with_cloud_saves();
+    let save = save_in(home.path("a"));
+    home.save(&save, "before the boss", -60);
+    home.json(&["game", "saves", "backup", "quail"]);
+    home.save(&save, "after the boss", 0);
+    assert_eq!(home.sync(), "uploaded");
+
+    home.json(&["game", "saves", "restore", "quail", "1"]);
+    assert_eq!(read(&save), "before the boss");
+    let result = home.sync();
+    assert_eq!(read(&save), "before the boss", "the sync said {result}");
+    assert_eq!(result, "conflict");
+}
