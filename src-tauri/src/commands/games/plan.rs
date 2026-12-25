@@ -143,6 +143,11 @@ pub(super) fn plan(input: PlanInput) -> Result<LaunchPlan, AppError> {
         notes.push("[laufzeit] Frame generation skipped: MAKO Renderer isn't installed\n");
     }
 
+    // Otherwise DXVK tells the game there's no HDR.
+    if use_gamescope && graphics.gamescope.hdr {
+        env.push(var("DXVK_HDR", "1"));
+    }
+
     if let Some(gpu) = gpu {
         env.extend(gpu.env());
     } else if graphics.gpu.is_some() {

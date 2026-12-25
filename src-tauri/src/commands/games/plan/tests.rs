@@ -257,3 +257,20 @@ fn a_graphics_card_that_is_gone_is_noted() {
     assert!(there.notes.is_empty());
     assert_eq!(value(&there.env, "DRI_PRIME"), Some("pci-0000_03_00_0"));
 }
+
+/// DXVK tells a game of HDR only when asked to (`DXVK_HDR`).
+#[test]
+fn gamescopes_hdr_reaches_the_game() {
+    let hdr = |gamescope: bool, own: Value| {
+        let game = game(json!({ "env_vars": own }));
+        let settings = settings(|s| {
+            s.graphics.gamescope.enabled = gamescope;
+            s.graphics.gamescope.hdr = true;
+        });
+        let env = plan(input(&game, &settings)).unwrap().env;
+        value(&env, "DXVK_HDR").map(str::to_string)
+    };
+    assert_eq!(hdr(true, json!({})).as_deref(), Some("1"));
+    assert_eq!(hdr(true, json!({ "DXVK_HDR": "0" })).as_deref(), Some("0"));
+    assert_eq!(hdr(false, json!({})), None);
+}

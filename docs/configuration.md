@@ -139,6 +139,7 @@ For reference when reading a game's log or reproducing a launch by hand.
 | `WINEDEBUG` | `-all` for a Wine runner, which keeps Wine's debug output from slowing games down |
 | `MANGOHUD`, `MANGOHUD_CONFIGFILE` | With the overlay enabled |
 | `ENABLE_VKBASALT`, `VKBASALT_CONFIG_FILE` | With vkBasalt enabled |
+| `DXVK_HDR` | `1` with Gamescope's HDR, so games offer it |
 | `DRI_PRIME`, `MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE` | With a graphics card chosen, unless NVIDIA's own driver runs it |
 | `__NV_PRIME_RENDER_OFFLOAD`, `__GLX_VENDOR_LIBRARY_NAME`, `__VK_LAYER_NV_optimus` | With such an NVIDIA card chosen |
 | `LD_PRELOAD` | `libgamemodeauto.so.0` with GameMode. An `LD_PRELOAD` Laufzeit itself was started with (such as Steam's overlay) is kept. |
