@@ -432,3 +432,23 @@ fn a_result_that_cant_be_written_is_an_error() {
     let status = command.stdout(full).status().unwrap();
     assert!(!status.success(), "{status}");
 }
+
+/// A config from before prefixes were noted by their `pfx`, first read while
+/// the drive with the game's prefix isn't there.
+#[test]
+fn a_prefix_on_a_drive_that_was_gone_is_still_found() {
+    let home = Home::new();
+    home.add_game("Quake", "quake.exe", "drive/compat");
+    let config = home.path("config/com.tristan.laufzeit/config.json");
+    let mut old: Value = serde_json::from_str(&fs::read_to_string(&config).unwrap()).unwrap();
+    old.as_object_mut().unwrap().remove("config_version");
+    fs::write(&config, old.to_string()).unwrap();
+    let _ = fs::remove_dir_all(home.path("drive"));
+
+    home.json(&["game", "edit", "quake", "--name", "Quake II"]);
+    fs::create_dir_all(home.path("drive/compat/pfx/drive_c")).unwrap();
+
+    let games = home.json(&["game", "list"]);
+    let prefix = home.path("drive/compat/pfx");
+    assert_eq!(games[0]["prefix_path"], prefix.to_str().unwrap());
+}

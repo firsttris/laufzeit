@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
@@ -189,8 +189,10 @@ pub fn load_config(app: &AppHandle) -> Result<AppConfig, String> {
     // Not every time: a look at each prefix waits long for a drive that's
     // gone, with the window waiting too.
     if config.config_version < CONFIG_VERSION {
-        fix_prefix_paths(&mut config);
-        config.config_version = CONFIG_VERSION;
+        // One on a drive that isn't there now gets its turn once it is.
+        if fix_prefix_paths(&mut config) {
+            config.config_version = CONFIG_VERSION;
+        }
     }
     Ok(config)
 }
@@ -206,7 +208,10 @@ pub fn save_migrated(app: &AppHandle) {
         .ok()
         .and_then(|path| fs::read_to_string(path).ok())
         .and_then(version);
-    if written.is_some_and(|version| version < Some(CONFIG_VERSION.into())) {
+    let old = written.is_some_and(|version| version < Some(CONFIG_VERSION.into()));
+    // Else it would be written on every start while a prefix is missing.
+    let done = || load_config(app).is_ok_and(|config| config.config_version >= CONFIG_VERSION);
+    if old && done() {
         if let Err(e) = edit_config(app, |_| Ok(())) {
             eprintln!("{}", e.localized(crate::locale::Locale::En));
         }
@@ -215,16 +220,23 @@ pub fn save_migrated(app: &AppHandle) {
 
 /// A Proton compat data folder added before `effective_prefix_path` existed
 /// was registered as it is, rather than its `pfx/` — and games set up in it
-/// with it. Both are pointed at the actual prefix.
-fn fix_prefix_paths(config: &mut AppConfig) {
+/// with it. Both are pointed at the actual prefix. Returns whether all of
+/// them were there to look at.
+fn fix_prefix_paths(config: &mut AppConfig) -> bool {
     let mut seen = HashSet::new();
+    let mut all_there = true;
+    let mut fix = |path: &mut PathBuf| {
+        *path = effective_prefix_path(path);
+        all_there &= !fs::metadata(path).is_err_and(|e| e.kind() == ErrorKind::NotFound);
+    };
     config.prefixes.retain_mut(|prefix| {
-        prefix.path = effective_prefix_path(&prefix.path);
+        fix(&mut prefix.path);
         seen.insert(prefix.path.clone())
     });
     for game in &mut config.games {
-        game.prefix_path = effective_prefix_path(&game.prefix_path);
+        fix(&mut game.prefix_path);
     }
+    all_there
 }
 
 /// Fills in each game's exe icon path (see `icons::exe_icon_path`). A
