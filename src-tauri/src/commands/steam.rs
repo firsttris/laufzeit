@@ -230,11 +230,15 @@ fn upsert_shortcut(
         "icon",
         Value::String(icon.map(|p| p.display().to_string()).unwrap_or_default()),
     );
-    binary_vdf::set(
-        fields,
-        "LaunchOptions",
-        Value::String(launch_options(launch, game.id)),
+    // The user's own additions to it stay (`gamemoderun %command% …`).
+    let options = launch_options(launch, game.id);
+    let has_them = matches!(
+        binary_vdf::get(fields, "LaunchOptions"),
+        Some(Value::String(existing)) if existing.contains(&options)
     );
+    if !has_them {
+        binary_vdf::set(fields, "LaunchOptions", Value::String(options));
+    }
 
     renumber(shortcuts);
 }

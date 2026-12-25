@@ -16,7 +16,7 @@
   // The newest few; the rest on request.
   const SHOWN = 3;
 
-  let saves = $state<SaveBackups>({ backups: [], shared_with: [] });
+  let saves = $state<SaveBackups>({ backups: [], shared_with: [], linked_documents: null });
   let busy = $state(false);
   let error = $state<unknown>(null);
   let restored = $state(false);
@@ -106,6 +106,9 @@
   {/if}
   {#if shared}
     <p class="muted">{m.saves_shared({ games: shared })}</p>
+  {/if}
+  {#if saves.linked_documents}
+    <p class="muted">{m.saves_linkedDocuments({ path: saves.linked_documents })}</p>
   {/if}
   {#if error}
     <p class="error" role="alert">{backendError(error)}</p>

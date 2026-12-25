@@ -6,7 +6,7 @@
 <script lang="ts">
   import * as m from "#lib/paraglide/messages.js";
   import type { Game } from "#lib/types.ts";
-  import type { GameRunState } from "#lib/stores/games.ts";
+  import { dismissLaunchError, type GameRunState } from "#lib/stores/games.ts";
   import { showLog } from "#lib/logViewer.ts";
   import { dismissStoreInstallError, storeInstallErrors } from "#lib/stores/gameStores.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
@@ -45,6 +45,7 @@
         {m.gameCard_showLog()}
       </button>
     {/if}
+    <button type="button" class="small" onclick={() => dismissLaunchError(game.id)}>{m.downloads_dismiss()}</button>
   </div>
 {/if}
 

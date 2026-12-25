@@ -1,57 +1,38 @@
+//! A plain Wine build (unlike Proton) has no DXVK/VKD3D of its own — see
+//! `sync_directx_overrides_from_cache` in `games.rs`. This downloads and
+//! caches the latest release of each from the same upstream projects
+//! PortProton itself packages (`doitsujin/dxvk`, `HansKristian-Work/vkd3d-proton`),
+//! shared by every Wine-kind runner since the DXVK/VKD3D build needed
+//! doesn't depend on which Wine build is running it. Fetched on first use,
+//! and only replaced by a newer release when the user asks for it (see
+//! `update_directx_layers`). The user can also settle on one version (see
+//! `set_directx_layer_version`), e.g. DXVK 2.x for a graphics card whose
+//! driver lacks the Vulkan 1.4 that DXVK 3 needs.
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager, State};
 
-use crate::commands::github::read_token;
-use crate::commands::runner_downloads::{
-    extraction_dir, move_extracted_dir, replace_dir, with_optional_auth,
-};
+use crate::commands::github::{self, read_token, GitHubAsset, GitHubRelease};
+use crate::commands::runner_downloads::{extraction_dir, move_extracted_dir, replace_dir};
 use crate::config::{edit_config, ConfigState};
 use crate::error::AppError;
+use crate::http::download;
+use crate::locale::Locale;
 use crate::lock::LockExt;
-
-/// A plain Wine build (unlike Proton) has no DXVK/VKD3D of its own — see
-/// `sync_directx_overrides_from_cache` in `games.rs`. This downloads and
-/// caches the latest release of each from the same upstream projects
-/// PortProton itself packages (`doitsujin/dxvk`, `HansKristian-Work/vkd3d-proton`),
-/// shared by every Wine-kind runner since the DXVK/VKD3D build needed
-/// doesn't depend on which Wine build is running it. Fetched on first use,
-/// and only replaced by a newer release when the user asks for it (see
-/// `update_directx_layers`). The user can also settle on one version (see
-/// `set_directx_layer_version`), e.g. DXVK 2.x for a graphics card whose
-/// driver lacks the Vulkan 1.4 that DXVK 3 needs.
-
-#[derive(Deserialize)]
-struct GitHubAsset {
-    name: String,
-    browser_download_url: String,
-    /// `sha256:<hex>`, computed by GitHub on upload; missing on releases
-    /// older than that.
-    digest: Option<String>,
-}
 
 /// Whether a download is what GitHub has; one without a digest can't be told.
 fn verify_digest(asset: &GitHubAsset, bytes: &[u8]) -> Result<(), String> {
-    let expected = asset
-        .digest
-        .as_deref()
-        .and_then(|d| d.strip_prefix("sha256:"));
-    match expected {
+    match asset.sha256() {
         Some(expected) if !hex::encode(Sha256::digest(bytes)).eq_ignore_ascii_case(expected) => {
             Err(format!("Checksum mismatch for {}", asset.name))
         }
         _ => Ok(()),
     }
-}
-
-#[derive(Deserialize)]
-struct GitHubRelease {
-    tag_name: String,
-    assets: Vec<GitHubAsset>,
 }
 
 /// One of the cached layers.
@@ -85,18 +66,6 @@ const LAYERS: &[Layer] = &[
 /// download and extract the same thing into the same place.
 static CACHE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-/// GETs `url` and fails on an error status, so a 404 or rate-limit page is
-/// never taken for the file itself — everything here is cached for good once
-/// it's on disk. A GitHub token, where given, counts the request against the
-/// user's own rate limit instead of the low anonymous one.
-async fn get(url: &str, token: Option<&str>) -> Result<reqwest::Response, String> {
-    with_optional_auth(crate::http::client().get(url), token)
-        .send()
-        .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(|e| format!("Could not download {url}: {e}"))
-}
-
 pub(crate) fn cache_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app
         .path()
@@ -115,24 +84,6 @@ fn read_version(layer_dir: &Path) -> Option<String> {
         .ok()
         .map(|version| version.trim().to_string())
         .filter(|version| !version.is_empty())
-}
-
-/// The release tagged `version`, or the latest one.
-async fn fetch_release(
-    layer: &Layer,
-    version: Option<&str>,
-    token: Option<&str>,
-) -> Result<GitHubRelease, String> {
-    let release = version.map_or("latest".to_string(), |tag| format!("tags/{tag}"));
-    let url = format!(
-        "https://api.github.com/repos/{}/releases/{release}",
-        layer.repo
-    );
-    get(&url, token)
-        .await?
-        .json()
-        .await
-        .map_err(|e| format!("Could not parse GitHub response: {e}"))
 }
 
 fn extract_archive(name: &str, bytes: &[u8], dest_dir: &Path) -> Result<(), String> {
@@ -156,18 +107,13 @@ fn extract_archive(name: &str, bytes: &[u8], dest_dir: &Path) -> Result<(), Stri
 
 /// Downloads `release` of `layer` and puts it in place of the cached copy,
 /// if any (see `replace_dir`), with its tag as the version.
-async fn install_layer(
-    cache: &Path,
-    layer: &Layer,
-    release: GitHubRelease,
-    token: Option<&str>,
-) -> Result<(), String> {
+async fn install_layer(cache: &Path, layer: &Layer, release: GitHubRelease) -> Result<(), String> {
     let asset = release
         .assets
         .into_iter()
         .find(|a| (layer.matches_asset)(&a.name))
         .ok_or_else(|| format!("No matching release asset found in {}", layer.repo))?;
-    let bytes = get(&asset.browser_download_url, token)
+    let bytes = download(&asset.browser_download_url)
         .await?
         .bytes()
         .await
@@ -217,9 +163,9 @@ pub async fn ensure_directx_layer_cache(
         if !needs_install(&dir, version) {
             continue;
         }
-        let installed = match fetch_release(layer, version, token).await {
-            Ok(release) => install_layer(&cache, layer, release, token).await,
-            Err(e) => Err(e),
+        let installed = match github::release(layer.repo, version, token).await {
+            Ok(release) => install_layer(&cache, layer, release).await,
+            Err(e) => Err(e.localized(Locale::En)),
         };
         // A copy of another version (after restoring a backup, say) still
         // runs the game when the picked one can't be had right now.
@@ -292,15 +238,7 @@ pub async fn list_directx_layer_versions(
 ) -> Result<Vec<String>, AppError> {
     let layer = find_layer(&layer)?;
     let token = read_token(&state);
-    let url = format!(
-        "https://api.github.com/repos/{}/releases?per_page=50",
-        layer.repo
-    );
-    let releases: Vec<GitHubRelease> = get(&url, token.as_deref())
-        .await?
-        .json()
-        .await
-        .map_err(|e| format!("Could not parse GitHub response: {e}"))?;
+    let releases = github::releases(layer.repo, 50, token.as_deref()).await?;
     Ok(installable_versions(layer, releases))
 }
 
@@ -330,9 +268,9 @@ pub async fn set_directx_layer_version(
     let token = read_token(&state);
     let _lock = CACHE_LOCK.lock().await;
     let cache = cache_dir(&app)?;
-    let release = fetch_release(layer, version.as_deref(), token.as_deref()).await?;
+    let release = github::release(layer.repo, version.as_deref(), token.as_deref()).await?;
     if read_version(&cache.join(layer.dir)).as_deref() != Some(release.tag_name.as_str()) {
-        install_layer(&cache, layer, release, token.as_deref()).await?;
+        install_layer(&cache, layer, release).await?;
     }
     let picked = tokio::task::block_in_place(|| {
         edit_config(&app, |config| {
@@ -365,9 +303,9 @@ pub async fn update_directx_layers(
         if !dir.is_dir() || picked.contains_key(layer.dir) {
             continue;
         }
-        let release = fetch_release(layer, None, token.as_deref()).await?;
+        let release = github::release(layer.repo, None, token.as_deref()).await?;
         if read_version(&dir).as_deref() != Some(release.tag_name.as_str()) {
-            install_layer(&cache, layer, release, token.as_deref()).await?;
+            install_layer(&cache, layer, release).await?;
         }
     }
     Ok(layer_statuses(&cache, &picked))
@@ -474,7 +412,7 @@ fn latest_version_dir(hrefs: &[&str]) -> Option<String> {
 /// no GitHub-releases API here, just a plain Apache directory listing with
 /// one `X.Y.Z/` directory per version.
 async fn latest_mono_release() -> Result<(String, String), String> {
-    let index = get(MONO_BASE_URL, None)
+    let index = download(MONO_BASE_URL)
         .await?
         .text()
         .await
@@ -483,7 +421,7 @@ async fn latest_mono_release() -> Result<(String, String), String> {
     let version = latest_version_dir(&hrefs(&index))
         .ok_or_else(|| "Could not find a wine-mono version in the listing".to_string())?;
 
-    let version_index = get(&format!("{MONO_BASE_URL}{version}/"), None)
+    let version_index = download(&format!("{MONO_BASE_URL}{version}/"))
         .await?
         .text()
         .await
@@ -524,7 +462,7 @@ pub async fn ensure_wine_mono_msi(app: &AppHandle, runner_path: &Path) -> Result
         return Ok(msi_path);
     }
 
-    let bytes = get(&format!("{MONO_BASE_URL}{version}/{msi_name}"), None)
+    let bytes = download(&format!("{MONO_BASE_URL}{version}/{msi_name}"))
         .await?
         .bytes()
         .await

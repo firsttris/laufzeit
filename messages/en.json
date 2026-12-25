@@ -994,6 +994,7 @@
   "saves_title": "Save games",
   "saves_none": "No backup of this game's saves yet.",
   "saves_shared": "Its prefix is shared, so the saves of these games are in the backup too: {games}.",
+  "saves_linkedDocuments": "This game's prefix uses your own folder {path} as “Documents”. Saves in there aren't part of the backup.",
   "saves_backUp": "Back up now",
   "saves_busy": "Working…",
   "saves_restore": "Restore",
@@ -1010,7 +1011,16 @@
   "import_title": "Import from Heroic or Lutris",
   "import_looking": "Looking for games…",
   "import_hint": "The games come with their prefixes, settings and play times. Nothing is moved, so they still work in the other launcher.",
-  "import_all": "All {count} games",
+  "import_all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} game",
+        "countPlural=other": "All {count} games"
+      }
+    }
+  ],
   "import_storeHint": "Store games start without their store's login. If one asks for it, install it from the store in Laufzeit instead.",
   "import_none": "No installed Windows games found in Heroic or Lutris.",
   "import_allThere": "Every game from Heroic and Lutris is in your library already.",
@@ -1043,5 +1053,13 @@
   "cloudSaves_keepLocal": "This computer’s",
   "cloudSaves_keepCloud": "The ones from {store}",
   "cloudSaves_failed": "The saves weren’t synced: {error}",
-  "nav_settings": "Settings"
+  "nav_settings": "Settings",
+  "installDialog_notAdded": "The setup is done, but the game isn't in your library yet.",
+  "githubSettings_tokenLabel": "GitHub token",
+  "runnerDownloads_progressLabel": "Download progress of {name}",
+  "gameForm_tabs": "Settings of the game",
+  "renderError_title": "This couldn't be shown",
+  "renderError_hint": "Your games and settings are safe. Reload the window to go on.",
+  "renderError_reload": "Reload",
+  "toasts_showGame": "Show game"
 }

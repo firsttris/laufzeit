@@ -4,11 +4,11 @@
   import GraphicsEditor from "#lib/components/GraphicsEditor.svelte";
   import SettingsPanel from "#lib/components/SettingsPanel.svelte";
   import { graphicsConfig, refreshGraphicsConfig, saveGraphicsConfig } from "#lib/stores/graphics.ts";
-  import type { GraphicsConfig } from "#lib/types.ts";
-  import { guardUnsaved, sameSettings } from "#lib/unsaved.ts";
+  import { SettingsDraft } from "#lib/settingsDraft.svelte.ts";
+  import { guardUnsaved } from "#lib/unsaved.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
-  let draft = $state<GraphicsConfig | null>(null);
+  const draft = new SettingsDraft(() => $graphicsConfig);
   let saving = $state(false);
   let error = $state<unknown>(null);
   let saved = $state(false);
@@ -17,27 +17,15 @@
     refreshGraphicsConfig().catch((e) => (error = e));
   });
 
-  $effect(() => {
-    if (!draft && $graphicsConfig) {
-      draft = {
-        gamescope: { ...$graphicsConfig.gamescope },
-        vkbasalt: { ...$graphicsConfig.vkbasalt },
-        mako: { ...$graphicsConfig.mako },
-        launch_monitor: $graphicsConfig.launch_monitor,
-      };
-    }
-  });
-
-  const changed = $derived(draft !== null && !sameSettings(draft, $graphicsConfig));
-  guardUnsaved(() => changed);
+  guardUnsaved(() => draft.changed);
 
   async function handleSave() {
-    if (!draft) return;
+    if (!draft.value) return;
     saving = true;
     error = null;
     saved = false;
     try {
-      await saveGraphicsConfig(draft);
+      await saveGraphicsConfig(draft.value);
       saved = true;
     } catch (e) {
       error = e;
@@ -50,25 +38,25 @@
 <SettingsPanel
   title={m.graphicsSettings_title()}
   hint={m.graphicsSettings_hint()}
-  {changed}
+  changed={draft.changed}
   {saving}
   {saved}
   error={backendError(error)}
   onSave={handleSave}
   onDiscard={() => {
-    draft = null;
+    draft.discard();
     error = null;
   }}
 >
-  {#if draft}
+  {#if draft.value}
     <GraphicsEditor
-      value={draft}
+      value={draft.value}
       onchange={(patch) => {
-        draft = {
-          gamescope: { ...draft!.gamescope, ...patch.gamescope },
-          vkbasalt: { ...draft!.vkbasalt, ...patch.vkbasalt },
-          mako: { ...draft!.mako, ...patch.mako },
-          launch_monitor: patch.launch_monitor ?? draft!.launch_monitor,
+        draft.value = {
+          gamescope: { ...draft.value!.gamescope, ...patch.gamescope },
+          vkbasalt: { ...draft.value!.vkbasalt, ...patch.vkbasalt },
+          mako: { ...draft.value!.mako, ...patch.mako },
+          launch_monitor: patch.launch_monitor ?? draft.value!.launch_monitor,
         };
         saved = false;
       }}

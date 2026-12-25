@@ -34,6 +34,8 @@
     <span class="badge running">{m.gameCard_running()}</span>
   {:else if runState?.initializing}
     <span class="badge">{m.gameCard_initializing()}</span>
+  {:else if runState?.error}
+    <span class="badge failed">{m.gameCard_error()}</span>
   {/if}
   {#if progress !== undefined}
     <span class="progress"><span style:width="{progress}%"></span></span>
@@ -100,6 +102,10 @@
 
   .badge.running {
     color: var(--success);
+  }
+
+  .badge.failed {
+    color: var(--danger);
   }
 
   .progress {

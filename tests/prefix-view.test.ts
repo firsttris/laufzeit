@@ -142,6 +142,12 @@ describe("sortPrefixes", () => {
     expect(rests("path")[0]).toBe("bottles/old");
     expect(rests("games").slice(0, 2)).toEqual(["Shared/prefix", "Alpha/prefix"]);
   });
+
+  it("sorts the numbers in names and paths as numbers", () => {
+    const list = prefixEntries([{ path: "/p/10" }, { path: "/p/7" }], [game("b", "Fantasy 10", "/p/10"), game("a", "Fantasy 7", "/p/7")]);
+    expect(sortPrefixes(list, "name").map((e) => e.path)).toEqual(["/p/7", "/p/10"]);
+    expect(sortPrefixes(list, "path").map((e) => e.path)).toEqual(["/p/7", "/p/10"]);
+  });
 });
 
 describe("groupByRoot", () => {

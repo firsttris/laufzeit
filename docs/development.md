@@ -146,7 +146,8 @@ a variant to the matching subcommand enum and call the existing command function
 rename or change a command an agent uses, update `skills/laufzeit/SKILL.md` too: a test parses
 every example command in it. The window's process watches `config.json` (`watch_config_file`):
 when another process changed it, the config is reloaded and the frontend gets `config-changed` and
-refreshes the library.
+refreshes the library and the settings. A form or settings page open meanwhile saves only what was changed
+in it (`mergeChanges`, `SettingsDraft`).
 
 **Errors.** Every command returns `AppError`, serialized as `{ code, ...fields }`. The frontend turns
 it into text with `backendError()`, so an error stays in the chosen language even after switching.
@@ -182,7 +183,7 @@ SteamGridDB.
 **Frontend.** A single-page SvelteKit app (`adapter-static`) with Svelte 5 runes. Each backend area
 has a store module in `src/lib/stores`. Shared pieces: `Modal` (focus handling, Escape), `Menu`
 (keyboard navigation), `Message` (a message with markup in a placeholder), `loadAll` (showing load
-errors instead of empty views).
+errors instead of empty views), `Boundary` (an error while drawing a page or dialog stays in there).
 
 ## Texts and languages
 

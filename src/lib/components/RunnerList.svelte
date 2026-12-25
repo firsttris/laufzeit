@@ -16,6 +16,7 @@
   import { onMount } from "svelte";
   import { loadAll } from "#lib/load.ts";
   import { runners, runnersLoaded, refreshRunners, deleteRunner } from "#lib/stores/runners.ts";
+  import { attempt } from "#lib/stores/actionError.ts";
   import { games, refreshGames } from "#lib/stores/games.ts";
   import { isOneOf, loadSetting, saveSetting } from "#lib/persisted.ts";
   import {
@@ -202,7 +203,7 @@
             role="menuitem"
             onclick={() => {
               close();
-              revealItemsInDir(runner.path).catch(() => {});
+              attempt(() => revealItemsInDir(runner.path));
             }}
           >
             <FolderOpen size="1rem" aria-hidden="true" />

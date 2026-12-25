@@ -27,20 +27,31 @@ export interface GameRunState {
 
 export const gameRunState = writable<Record<string, GameRunState>>({});
 
+/** The game that failed to start last, until somebody saw it (see Toasts.svelte). */
+export const failedLaunch = writable<string | null>(null);
+
 function patchRunState(id: string, patch: Partial<GameRunState>) {
+  if (patch.error) failedLaunch.set(id);
+  else if ("error" in patch) failedLaunch.update((failed) => (failed === id ? null : failed));
   gameRunState.update((state) => {
     const current: GameRunState = state[id] ?? { initializing: false, running: false };
     return { ...state, [id]: { ...current, ...patch } };
   });
 }
 
+/** Takes a failed start's message away. */
+export function dismissLaunchError(id: string): void {
+  patchRunState(id, { error: undefined });
+}
+
 export async function refreshGames(): Promise<void> {
   games.set(await invoke<Game[]>("list_games"));
 }
 
-export async function addGame(input: GameInput): Promise<void> {
-  await invoke<Game>("add_game", { game: input });
+export async function addGame(input: GameInput): Promise<Game> {
+  const added = await invoke<Game>("add_game", { game: input });
   await refreshGames();
+  return added;
 }
 
 export async function updateGame(id: string, input: GameInput): Promise<void> {

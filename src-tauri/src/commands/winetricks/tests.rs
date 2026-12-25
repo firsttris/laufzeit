@@ -1,10 +1,11 @@
 use super::{
-    direct_winetricks_command, is_verb_name, looks_like_winetricks, parse_verb_catalogue,
-    read_installed_verbs, uses_umu_winetricks,
+    direct_winetricks_command, install_lock, is_verb_name, looks_like_winetricks,
+    parse_verb_catalogue, read_installed_verbs, uses_umu_winetricks,
 };
 use crate::models::{Runner, RunnerKind};
 use crate::test_util::TestDir;
 use std::fs;
+use std::path::Path;
 
 fn temp_path(name: &str) -> TestDir {
     TestDir::new(name)
@@ -167,4 +168,13 @@ fn a_32_bit_prefix_gets_the_32_bit_wine() {
     };
     assert_eq!(wine_of("win64"), "wine64");
     assert_eq!(wine_of("win32"), "wine");
+}
+
+#[test]
+fn a_prefix_gets_one_install_at_a_time() {
+    let lock = install_lock(Path::new("/p/one"));
+    let _held = lock.try_lock().unwrap();
+    // The same folder, however it's written.
+    assert!(install_lock(Path::new("/p/one/")).try_lock().is_err());
+    assert!(install_lock(Path::new("/p/two")).try_lock().is_ok());
 }

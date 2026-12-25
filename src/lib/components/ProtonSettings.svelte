@@ -6,12 +6,12 @@
   import SettingsPanel from "#lib/components/SettingsPanel.svelte";
   import { listProtonOptions, protonConfig, refreshProtonConfig, saveProtonConfig } from "#lib/stores/proton.ts";
   import { newestFirst, refreshRunners, runners } from "#lib/stores/runners.ts";
-  import type { Fsr4Model, ProtonOption } from "#lib/types.ts";
-  import { guardUnsaved, sameSettings } from "#lib/unsaved.ts";
+  import type { ProtonOption } from "#lib/types.ts";
+  import { SettingsDraft } from "#lib/settingsDraft.svelte.ts";
+  import { guardUnsaved } from "#lib/unsaved.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
-  let draft = $state<Record<string, boolean> | null>(null);
-  let fsr4Model = $state<Fsr4Model>("auto");
+  const draft = new SettingsDraft(() => $protonConfig);
   let saving = $state(false);
   let error = $state<unknown>(null);
   let saved = $state(false);
@@ -26,13 +26,6 @@
 
   onMount(() => {
     loadAll(refreshRunners(), refreshProtonConfig()).catch((e) => (error = e));
-  });
-
-  $effect(() => {
-    if (!draft && $protonConfig) {
-      draft = { ...$protonConfig.options };
-      fsr4Model = $protonConfig.fsr4_model;
-    }
   });
 
   $effect(() => {
@@ -58,16 +51,15 @@
     };
   });
 
-  const changed = $derived(draft !== null && !sameSettings({ options: draft, fsr4_model: fsr4Model }, $protonConfig));
-  guardUnsaved(() => changed);
+  guardUnsaved(() => draft.changed);
 
   async function handleSave() {
-    if (!draft) return;
+    if (!draft.value) return;
     saving = true;
     error = null;
     saved = false;
     try {
-      await saveProtonConfig({ options: draft, fsr4_model: fsr4Model });
+      await saveProtonConfig(draft.value);
       saved = true;
     } catch (e) {
       error = e;
@@ -80,13 +72,13 @@
 <SettingsPanel
   title={m.protonSettings_title()}
   hint={m.protonSettings_hint()}
-  {changed}
+  changed={draft.changed}
   {saving}
   {saved}
   error={backendError(error)}
   onSave={handleSave}
   onDiscard={() => {
-    draft = null;
+    draft.discard();
     error = null;
   }}
 >
@@ -102,18 +94,18 @@
       </select>
     </label>
     <p class="hint">{m.protonSettings_switchesHint()}</p>
-    {#if draft}
+    {#if draft.value}
       <ProtonEditor
         {options}
-        values={draft}
+        values={draft.value.options}
         error={backendError(optionsError)}
         onchange={(next) => {
-          draft = next;
+          draft.value = { ...draft.value!, options: next };
           saved = false;
         }}
-        {fsr4Model}
+        fsr4Model={draft.value.fsr4_model}
         onFsr4Model={(model) => {
-          fsr4Model = model ?? "auto";
+          draft.value = { ...draft.value!, fsr4_model: model ?? "auto" };
           saved = false;
         }}
       />

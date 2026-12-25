@@ -12,7 +12,7 @@ vi.mock("@tauri-apps/api/event", () => ({
   },
 }));
 
-const { gameRunState, initGameEvents, cancelLaunch, launchGame } = await import("#lib/stores/games.ts");
+const { dismissLaunchError, failedLaunch, gameRunState, initGameEvents, cancelLaunch, launchGame } = await import("#lib/stores/games.ts");
 
 const emit = (name: string, payload: unknown) => listeners.get(name)!({ payload });
 const state = (id: string) => get(gameRunState)[id];
@@ -88,5 +88,21 @@ describe("game run state", () => {
       initializing: false,
       error: { code: "game_already_running" },
     });
+  });
+
+  it("remembers a failed start for the pages that don't show the game, until it's dismissed", () => {
+    emit("game-launch-error", { id: "e", message: "broken", log_path: null });
+    expect(get(failedLaunch)).toBe("e");
+    dismissLaunchError("e");
+    expect(state("e")?.error).toBeUndefined();
+    expect(get(failedLaunch)).toBeNull();
+  });
+
+  it("forgets a failed start only once that game starts again", () => {
+    emit("game-launch-error", { id: "e", message: "broken", log_path: null });
+    emit("game-initializing", { id: "f" });
+    expect(get(failedLaunch)).toBe("e");
+    emit("game-initializing", { id: "e" });
+    expect(get(failedLaunch)).toBeNull();
   });
 });

@@ -67,6 +67,12 @@ describe("the library view", () => {
     expect(names(view({ sortBy: "name-desc" }).installed)).toEqual(["Quake", "Doom"]);
   });
 
+  it("sorts the numbers in names as numbers", () => {
+    const list = ["Final Fantasy 10", "Final Fantasy 7", "Final Fantasy"].map((name) => game(name, name));
+    const sorted = libraryView(entriesOf(list, []), { query: "", sortBy: "name-asc", source: "all", collection: "all" }, meta);
+    expect(names(sorted.installed)).toEqual(["Final Fantasy", "Final Fantasy 7", "Final Fantasy 10"]);
+  });
+
   it("counts what each chip would show", () => {
     const entries = entriesOf(games, store);
     const counts = collectionCounts(entries, meta, "all");

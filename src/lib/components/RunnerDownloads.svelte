@@ -100,6 +100,7 @@
       {#each releases as release (release.tag)}
         {@const state = $runnerDownloadState[release.tag]}
         {@const problem = state?.error ? backendError(state.error) : release.withdrawn ? m.runnerDownloads_withdrawn() : null}
+        {@const percent = state?.total ? Math.min(100, Math.floor((state.downloaded / state.total) * 100)) : undefined}
         <li>
           <span class="main" title={release.name}>{release.name}</span>
           <span class="note" class:error={problem} title={problem} role={state?.error ? "alert" : undefined}>
@@ -115,8 +116,15 @@
             {#if isInstalled(release.tag)}
               <span class="badge ok">{m.runnerDownloads_installed()}</span>
             {:else if state && !state.error && !state.done}
-              <div class="progress">
-                <div class="bar" style:width={state.total ? `${Math.min(100, (state.downloaded / state.total) * 100)}%` : "30%"}></div>
+              <div
+                class="progress"
+                role="progressbar"
+                aria-label={m.runnerDownloads_progressLabel({ name: release.name })}
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow={percent}
+              >
+                <div class="bar" style:width="{percent ?? 30}%"></div>
               </div>
             {:else}
               <button

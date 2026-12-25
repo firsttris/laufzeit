@@ -25,5 +25,16 @@ pub fn client() -> reqwest::Client {
         .clone()
 }
 
+/// GETs a file, failing on an error status, so a 404 page is never taken for
+/// the file itself.
+pub async fn download(url: &str) -> Result<reqwest::Response, String> {
+    client()
+        .get(url)
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|e| format!("Could not download {url}: {e}"))
+}
+
 #[cfg(test)]
 mod tests;

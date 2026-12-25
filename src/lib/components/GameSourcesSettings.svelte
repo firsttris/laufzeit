@@ -9,6 +9,7 @@
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import { gameSourcesConfig, refreshGameSourcesConfig, saveGameSourcesConfig } from "#lib/stores/gameSources.ts";
   import type { GameSourcesConfig } from "#lib/types.ts";
+  import { SettingsDraft } from "#lib/settingsDraft.svelte.ts";
   import { guardUnsaved, sameSettings } from "#lib/unsaved.ts";
 
   const filled = (config: GameSourcesConfig | null) => ({
@@ -17,8 +18,7 @@
     rawg_api_key: config?.rawg_api_key?.trim() ?? "",
   });
 
-  let config = $state(filled(null));
-  let initialized = $state(false);
+  const draft = new SettingsDraft(() => filled($gameSourcesConfig));
   let saving = $state(false);
   let error = $state<unknown>(null);
   let saved = $state(false);
@@ -27,18 +27,11 @@
     refreshGameSourcesConfig().catch((e) => (error = e));
   });
 
-  $effect(() => {
-    if (!initialized && $gameSourcesConfig) {
-      config = filled($gameSourcesConfig);
-      initialized = true;
-    }
-  });
-
-  const changed = $derived(initialized && !sameSettings(filled(config), filled($gameSourcesConfig)));
+  const changed = $derived(!sameSettings(filled(draft.value), filled($gameSourcesConfig)));
   guardUnsaved(() => changed);
 
   async function handleSave() {
-    const { igdb_client_id, igdb_client_secret } = filled(config);
+    const { igdb_client_id, igdb_client_secret } = filled(draft.value);
     if (!igdb_client_id !== !igdb_client_secret) {
       error = m.gameSources_igdbBoth();
       return;
@@ -47,7 +40,7 @@
     error = null;
     saved = false;
     try {
-      await saveGameSourcesConfig(filled(config));
+      await saveGameSourcesConfig(filled(draft.value));
       saved = true;
     } catch (e) {
       error = e;
@@ -64,10 +57,10 @@
   </p>
 {/snippet}
 
-{#snippet field(label: string, key: keyof typeof config, type: "text" | "password")}
+{#snippet field(label: string, key: keyof typeof draft.value, type: "text" | "password")}
   <label>
     {label}
-    <input {type} autocomplete="off" spellcheck="false" bind:value={config[key]} oninput={() => (saved = false)}>
+    <input {type} autocomplete="off" spellcheck="false" bind:value={draft.value[key]} oninput={() => (saved = false)}>
   </label>
 {/snippet}
 
@@ -80,7 +73,7 @@
   error={backendError(error)}
   onSave={handleSave}
   onDiscard={() => {
-    initialized = false;
+    draft.discard();
     error = null;
   }}
 >

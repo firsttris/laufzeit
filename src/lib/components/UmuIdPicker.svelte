@@ -109,6 +109,7 @@
     <input
       type="text"
       placeholder={m.umuPicker_searchPlaceholder()}
+      aria-label={m.umuPicker_searchPlaceholder()}
       bind:value={query}
       onkeydown={(e) => {
         if (e.key === "Enter") {
@@ -150,7 +151,13 @@
 
   <details class="manual">
     <summary>{m.umuPicker_manualSummary()}</summary>
-    <input type="text" placeholder={m.umuPicker_manualPlaceholder()} value={umuId ?? ""} oninput={(e) => onchange(e.currentTarget.value || null, null)}>
+    <input
+      type="text"
+      placeholder={m.umuPicker_manualPlaceholder()}
+      aria-label={m.umuPicker_manualSummary()}
+      value={umuId ?? ""}
+      oninput={(e) => onchange(e.currentTarget.value || null, null)}
+    >
     <p class="hint">
       {m.umuPicker_manualHintBefore()} <code>umu-&lt;ID&gt;</code>
       {m.umuPicker_manualHintAfter()}

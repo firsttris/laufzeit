@@ -28,7 +28,7 @@ use crate::lock::LockExt;
 use crate::models::Game;
 
 mod archive;
-pub(crate) use archive::user_profile;
+pub(crate) use archive::{linked_documents, unlink_documents, user_profile};
 use archive::{put_back, read_manifest, save_files, write_archive, Manifest, SaveFile, FORMAT};
 
 /// The backups made before a restore that are kept, per game. The user's own
@@ -58,6 +58,9 @@ pub struct SaveBackups {
     pub backups: Vec<SaveBackup>,
     /// The other games in the prefix, whose saves are in the backup too.
     pub shared_with: Vec<String>,
+    /// Where the prefix's `Documents` leads, if that's a folder of the user's:
+    /// saves in there aren't in the backup.
+    pub linked_documents: Option<String>,
 }
 
 fn describe(path: &Path) -> Result<SaveBackup, String> {
@@ -296,6 +299,8 @@ pub fn list_save_backups(
             .filter(|other| other.id != game.id && other.prefix_path == game.prefix_path)
             .map(|other| other.name.clone())
             .collect(),
+        linked_documents: linked_documents(&game.prefix_path)
+            .map(|path| path.display().to_string()),
     })
 }
 

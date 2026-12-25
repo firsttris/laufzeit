@@ -4,6 +4,7 @@
   import PrefixSelect from "#lib/components/PrefixSelect.svelte";
   import Message from "#lib/components/Message.svelte";
   import FirstRunner from "#lib/components/FirstRunner.svelte";
+  import Tabs from "#lib/components/Tabs.svelte";
   import { onMount, untrack } from "svelte";
   import { guardUnsaved, sameSettings } from "#lib/unsaved.ts";
   import { loadAll } from "#lib/load.ts";
@@ -11,7 +12,9 @@
   import { latestValue, newestRunner, runnerFields, runnerIdOf, runnerValue } from "#lib/runnerChoice.ts";
   import { runners, runnersLoaded, refreshRunners } from "#lib/stores/runners.ts";
   import { createPrefix, refreshPrefixes } from "#lib/stores/prefixes.ts";
-  import { addGame, updateGame } from "#lib/stores/games.ts";
+  import { inputOf } from "#lib/quickSettings.ts";
+  import { mergeGame } from "#lib/mergeChanges.ts";
+  import { addGame, games, updateGame } from "#lib/stores/games.ts";
   import { gameKey, refreshCompatibility, refreshLibraryMeta } from "#lib/stores/libraryMeta.ts";
   import { performanceConfig, refreshPerformanceConfig } from "#lib/stores/performance.ts";
   import { graphicsConfig, refreshGraphicsConfig } from "#lib/stores/graphics.ts";
@@ -61,7 +64,8 @@
     initialExePath?: string;
     initialPrefixPath?: string;
     initialRunnerId?: string;
-    onSuccess?: () => void;
+    // With the game, if it's a new one.
+    onSuccess?: (added?: Game) => void;
     // Offered when the chosen program is a setup, not a game.
     onRunSetup?: (exePath: string) => void;
     // To the games of Heroic and Lutris, offered while nothing's chosen yet.
@@ -290,6 +294,7 @@
   // --- Tabs ---
 
   type Tab = "general" | "performance" | "graphics" | "overlay" | "proton" | "notes";
+  const id = $props.id();
   let tab = $state<Tab>("general");
   const tabs = $derived(
     [
@@ -304,14 +309,18 @@
   const activeTab = $derived(tabs.some((t) => t.id === tab) ? tab : "general");
 
   async function pickExe() {
-    const selected = await open({
-      filters: [{ name: m.gameForm_exeFilterName(), extensions: ["exe"] }],
-    });
-    if (typeof selected === "string") {
+    error = null;
+    try {
+      const selected = await open({
+        filters: [{ name: m.gameForm_exeFilterName(), extensions: ["exe"] }],
+      });
+      if (typeof selected !== "string") return;
       const nameOf = (path: string) => prettifyExeName(path.split(/[/\\]/).pop() ?? "");
       // A name taken from the program chosen before follows this one.
       if (!name || (!existingGame && name === nameOf(exePath))) name = nameOf(selected);
       exePath = selected;
+    } catch (e) {
+      error = e;
     }
   }
 
@@ -345,7 +354,9 @@
     submitting = true;
     try {
       if (existingGame) {
-        await updateGame(existingGame.id, input());
+        // As it is by now: the command line may have changed it since this opened.
+        const now = $games.find(({ id }) => id === existingGame.id) ?? existingGame;
+        await updateGame(existingGame.id, mergeGame(inputOf(now), opened, input()));
         if (umuId !== existingGame.umu_id) {
           // It says which game it is, for the badges and the description too.
           Promise.allSettled([refreshLibraryMeta(), refreshCompatibility([gameKey(existingGame)], true)]);
@@ -353,7 +364,8 @@
       } else {
         // Kept, so another try after a failed one uses the same.
         if (prefixPath === NEW_PREFIX) prefixPath = await createPrefix(name);
-        await addGame(input());
+        onSuccess?.(await addGame(input()));
+        return;
       }
       onSuccess?.();
     } catch (e) {
@@ -401,132 +413,125 @@
 
 <form onsubmit={handleSubmit}>
   {#if advanced}
-    <div class="tabs" role="tablist">
-      {#each tabs as tabItem (tabItem.id)}
-        <button type="button" role="tab" aria-selected={activeTab === tabItem.id} class:active={activeTab === tabItem.id} onclick={() => (tab = tabItem.id)}>
-          {tabItem.label}
-          {#if tabItem.count > 0}
-            <span class="count" title={m.gameForm_tabCount({ count: tabItem.count })}>{tabItem.count}</span>
-          {/if}
-        </button>
-      {/each}
-    </div>
+    <Tabs {id} label={m.gameForm_tabs()} {tabs} active={activeTab} onSelect={(picked) => (tab = picked)} />
   {/if}
 
-  {#if activeTab === "general"}
-    <!-- The program first: the name follows from it. -->
-    <label>
-      {m.gameForm_exeLabel()}
-      <div class="row">
-        <input bind:value={exePath} readonly placeholder={m.gameForm_exePlaceholder()} aria-invalid={showMissing && missing.exe}>
-        <button type="button" onclick={pickExe}>{m.gameForm_exeChoose()}</button>
-      </div>
-      {@render requiredHint(missing.exe)}
-      {#if setupChosen}
-        <span class="setup-hint">
-          {m.gameForm_setupHint()}
-          <button type="button" class="small" onclick={() => onRunSetup?.(exePath)}>{m.library_runSetup()}</button>
-        </span>
-      {:else if !existingGame && onImport && !exePath}
-        <span class="setup-hint import">
-          {m.gameForm_importHint()}
-          <button type="button" class="small" onclick={onImport}>{m.gameForm_import()}</button>
-        </span>
-      {/if}
-    </label>
-
-    <label>
-      {m.gameForm_nameLabel()}
-      <input bind:value={name} placeholder={m.gameForm_namePlaceholder()} aria-invalid={showMissing && missing.name}>
-      {@render requiredHint(missing.name)}
-    </label>
-
-    {#if advanced}
+  <div class="panel" id="{id}-panel" {...advanced && { role: "tabpanel", "aria-labelledby": `${id}-${activeTab}` }}>
+    {#if activeTab === "general"}
+      <!-- The program first: the name follows from it. -->
       <label>
-        {m.gameForm_prefixLabel()}
-        <PrefixSelect bind:value={prefixPath} invalid={showMissing && missing.prefix}>
-          {#snippet first()}
-            {#if existingGame}
-              <option value="" disabled selected>{m.gameForm_prefixChoose()}</option>
-            {:else}
-              <option value={NEW_PREFIX}>{m.storeInstall_newPrefix()}</option>
-            {/if}
-          {/snippet}
-        </PrefixSelect>
-        {@render requiredHint(missing.prefix)}
-      </label>
-
-      <label>
-        {m.gameForm_runnerLabel()}
-        <RunnerSelect withLatest bind:value={() => runner, (picked) => (pickedRunner = picked)} invalid={showMissing && missing.runner} />
-        {#if isProton && !umuId}
-          <span class="hint">
-            <Message message={m.gameForm_runnerNoProtonfixesHint} parts={{ tab: protonTabLink }} />
+        {m.gameForm_exeLabel()}
+        <div class="row">
+          <input bind:value={exePath} readonly placeholder={m.gameForm_exePlaceholder()} aria-invalid={showMissing && missing.exe}>
+          <button type="button" onclick={pickExe}>{m.gameForm_exeChoose()}</button>
+        </div>
+        {@render requiredHint(missing.exe)}
+        {#if setupChosen}
+          <span class="setup-hint">
+            {m.gameForm_setupHint()}
+            <button type="button" class="small" onclick={() => onRunSetup?.(exePath)}>{m.library_runSetup()}</button>
+          </span>
+        {:else if !existingGame && onImport && !exePath}
+          <span class="setup-hint import">
+            {m.gameForm_importHint()}
+            <button type="button" class="small" onclick={onImport}>{m.gameForm_import()}</button>
           </span>
         {/if}
-        {@render requiredHint(missing.runner)}
       </label>
 
       <label>
-        {m.gameForm_envVarsLabel()}
-        <textarea placeholder={m.gameForm_envVarsPlaceholder()} bind:value={envVarsText} aria-invalid={wrongEnvLines.length > 0}></textarea>
-        {#if wrongEnvLines.length > 0}
-          <span class="error">{m.gameForm_envVarsInvalid({ lines: wrongEnvLines.join(", ") })}</span>
-        {/if}
-        <span class="hint">{m.gameForm_envVarsHint()}</span>
+        {m.gameForm_nameLabel()}
+        <input bind:value={name} placeholder={m.gameForm_namePlaceholder()} aria-invalid={showMissing && missing.name}>
+        {@render requiredHint(missing.name)}
       </label>
 
-      <label>
-        {m.gameForm_launchArgsLabel()}
-        <input placeholder={m.gameForm_launchArgsPlaceholder()} bind:value={launchArgs}>
-      </label>
-    {:else}
-      {#if $runnersLoaded && $runners.length === 0}
-        <FirstRunner />
+      {#if advanced}
+        <label>
+          {m.gameForm_prefixLabel()}
+          <PrefixSelect bind:value={prefixPath} invalid={showMissing && missing.prefix}>
+            {#snippet first()}
+              {#if existingGame}
+                <option value="" disabled selected>{m.gameForm_prefixChoose()}</option>
+              {:else}
+                <option value={NEW_PREFIX}>{m.storeInstall_newPrefix()}</option>
+              {/if}
+            {/snippet}
+          </PrefixSelect>
+          {@render requiredHint(missing.prefix)}
+        </label>
+
+        <label>
+          {m.gameForm_runnerLabel()}
+          <RunnerSelect withLatest bind:value={() => runner, (picked) => (pickedRunner = picked)} invalid={showMissing && missing.runner} />
+          {#if isProton && !umuId}
+            <span class="hint">
+              <Message message={m.gameForm_runnerNoProtonfixesHint} parts={{ tab: protonTabLink }} />
+            </span>
+          {/if}
+          {@render requiredHint(missing.runner)}
+        </label>
+
+        <label>
+          {m.gameForm_envVarsLabel()}
+          <textarea placeholder={m.gameForm_envVarsPlaceholder()} bind:value={envVarsText} aria-invalid={wrongEnvLines.length > 0}></textarea>
+          {#if wrongEnvLines.length > 0}
+            <span class="error">{m.gameForm_envVarsInvalid({ lines: wrongEnvLines.join(", ") })}</span>
+          {/if}
+          <span class="hint">{m.gameForm_envVarsHint()}</span>
+        </label>
+
+        <label>
+          {m.gameForm_launchArgsLabel()}
+          <input placeholder={m.gameForm_launchArgsPlaceholder()} bind:value={launchArgs}>
+        </label>
       {:else}
-        <p class="hint">{prefixPath === NEW_PREFIX ? m.gameForm_automatic({ runner: runnerId }) : m.gameForm_automaticPrefix({ runner: runnerId })}</p>
+        {#if $runnersLoaded && $runners.length === 0}
+          <FirstRunner />
+        {:else}
+          <p class="hint">{prefixPath === NEW_PREFIX ? m.gameForm_automatic({ runner: runnerId }) : m.gameForm_automaticPrefix({ runner: runnerId })}</p>
+        {/if}
+        <button type="button" class="link more" onclick={() => (advanced = true)}>{m.gameForm_advanced()}</button>
       {/if}
-      <button type="button" class="link more" onclick={() => (advanced = true)}>{m.gameForm_advanced()}</button>
+    {:else if activeTab === "notes"}
+      <label>
+        {m.gameForm_notesLabel()}
+        <textarea class="notes" placeholder={m.gameForm_notesPlaceholder()} bind:value={notes}></textarea>
+        <span class="hint">{m.gameForm_notesFormatHint()}</span>
+        <span class="hint">{m.gameForm_notesHint()}</span>
+      </label>
+    {:else if activeTab === "performance"}
+      {@render inheritHint(m.nav_performance())}
+      <PerformanceEditor value={perfShown} onchange={changePerf} overrides={perfHooks} />
+    {:else if activeTab === "graphics"}
+      {@render inheritHint(m.nav_graphics())}
+      <GraphicsEditor value={gfxShown} onchange={changeGfx} overrides={gfxHooks} compact />
+    {:else if activeTab === "overlay"}
+      {@render inheritHint(m.nav_overlay())}
+      <OverlayEditor value={overlayShown} onchange={changeOverlay} overrides={overlayHooks} />
+    {:else if activeTab === "proton"}
+      <UmuIdPicker
+        {umuId}
+        {umuStore}
+        {name}
+        steamgriddbId={existingGame?.steamgriddb_id ?? null}
+        onchange={(id, store) => {
+          umuId = id;
+          umuStore = store;
+        }}
+      />
+      {@render inheritHint(m.nav_proton())}
+      <ProtonEditor
+        options={protonOptions}
+        values={proton}
+        inherited={$protonConfig?.options ?? {}}
+        error={backendError(protonOptionsError)}
+        onchange={(next) => (proton = next)}
+        {fsr4Model}
+        inheritedFsr4Model={$protonConfig?.fsr4_model ?? "auto"}
+        onFsr4Model={(model) => (fsr4Model = model)}
+      />
     {/if}
-  {:else if activeTab === "notes"}
-    <label>
-      {m.gameForm_notesLabel()}
-      <textarea class="notes" placeholder={m.gameForm_notesPlaceholder()} bind:value={notes}></textarea>
-      <span class="hint">{m.gameForm_notesFormatHint()}</span>
-      <span class="hint">{m.gameForm_notesHint()}</span>
-    </label>
-  {:else if activeTab === "performance"}
-    {@render inheritHint(m.nav_performance())}
-    <PerformanceEditor value={perfShown} onchange={changePerf} overrides={perfHooks} />
-  {:else if activeTab === "graphics"}
-    {@render inheritHint(m.nav_graphics())}
-    <GraphicsEditor value={gfxShown} onchange={changeGfx} overrides={gfxHooks} compact />
-  {:else if activeTab === "overlay"}
-    {@render inheritHint(m.nav_overlay())}
-    <OverlayEditor value={overlayShown} onchange={changeOverlay} overrides={overlayHooks} />
-  {:else if activeTab === "proton"}
-    <UmuIdPicker
-      {umuId}
-      {umuStore}
-      {name}
-      steamgriddbId={existingGame?.steamgriddb_id ?? null}
-      onchange={(id, store) => {
-        umuId = id;
-        umuStore = store;
-      }}
-    />
-    {@render inheritHint(m.nav_proton())}
-    <ProtonEditor
-      options={protonOptions}
-      values={proton}
-      inherited={$protonConfig?.options ?? {}}
-      error={backendError(protonOptionsError)}
-      onchange={(next) => (proton = next)}
-      {fsr4Model}
-      inheritedFsr4Model={$protonConfig?.fsr4_model ?? "auto"}
-      onFsr4Model={(model) => (fsr4Model = model)}
-    />
-  {/if}
+  </div>
 
   {#if showMissing && Object.values(missing).some(Boolean)}
     <p class="error" role="alert">{m.gameForm_missingFields()}</p>
@@ -547,28 +552,15 @@
 </form>
 
 <style>
-  form {
+  form,
+  .panel {
     display: flex;
     flex-direction: column;
     gap: 1em;
   }
 
-  /* The tabs and the submit button stick to the edges of the dialog's
-     scrolling body, so switching tabs and saving never needs a scroll. The
-     negative offsets cancel the body's padding. */
-  .tabs {
-    position: sticky;
-    top: -1.2em;
-    z-index: 2;
-    margin-top: -1.2em;
-    padding: 1.2em 0 0.7em;
-    background: var(--surface);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-    border-bottom: 1px solid var(--border);
-  }
-
+  /* Sticks to the bottom of the dialog's scrolling body, as the tabs to its
+     top (Tabs.svelte), so saving never needs a scroll. */
   .submit {
     position: sticky;
     bottom: -1.2em;
@@ -579,36 +571,6 @@
     padding: 0.9em 1.2em;
     border-top: 1px solid var(--border);
     background: var(--surface);
-  }
-
-  .tabs button {
-    background: none;
-    border-color: transparent;
-    color: var(--text-muted);
-    min-height: 2.1rem;
-    padding: 0 0.8rem;
-  }
-
-  .tabs button:hover {
-    background: var(--hover);
-    color: var(--text-strong);
-  }
-
-  .tabs button.active {
-    background: var(--active);
-    color: var(--text-strong);
-  }
-
-  .count {
-    min-width: 1.25rem;
-    padding: 0 0.35rem;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--on-accent);
-    font-size: 0.75rem;
-    font-weight: 650;
-    line-height: 1.25rem;
-    text-align: center;
   }
 
   .row {

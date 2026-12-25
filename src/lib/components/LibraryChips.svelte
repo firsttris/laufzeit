@@ -85,7 +85,7 @@
       {@render chip(`tested:${status}`, testLabel(status), TEST_ICON[status], `test ${status}`)}
     {/if}
   {/each}
-  {#if (counts.hidden ?? 0) > 0}
+  {#if (counts.hidden ?? 0) > 0 || collection === "hidden"}
     {@render chip("hidden", m.gameList_chips_hidden(), EyeOff)}
   {/if}
 

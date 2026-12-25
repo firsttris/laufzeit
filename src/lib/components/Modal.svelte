@@ -2,6 +2,7 @@
   import X from "@lucide/svelte/icons/x";
   import * as m from "#lib/paraglide/messages.js";
   import type { Snippet } from "svelte";
+  import Boundary from "#lib/components/Boundary.svelte";
   import { closesPicker, isTopLayer, openLayer, trapTab } from "#lib/layers.ts";
 
   let {
@@ -97,7 +98,7 @@
         </button>
       </header>
       <div class="body">
-        {@render children()}
+        <Boundary {children} />
       </div>
     </div>
   </div>

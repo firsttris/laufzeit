@@ -30,32 +30,32 @@ What the review of 0.4.0 found, bundled into pull requests in the order they're 
 
 ## 3. Backend
 
-- [ ] A prefix on a dead network drive freezes the window
-- [ ] Saves in a `Documents` that links to the real one are missing from backups
-- [ ] Exporting to Steam again overwrites own launch options
-- [ ] An expired GitHub token breaks downloads that work without one; one module for GitHub releases
-- [ ] No automatic backup while Laufzeit stays in the tray
-- [ ] Installers' shortcuts aren't found in prefixes from elsewhere
-- [ ] A linked `config.json` is replaced by a file
-- [ ] `--json` into a closed pipe crashes
-- [ ] Migrations of old data run on every start
+- [x] A prefix on a dead network drive freezes the window
+- [x] Saves in a `Documents` that links to the real one are missing from backups
+- [x] Exporting to Steam again overwrites own launch options
+- [x] An expired GitHub token breaks downloads that work without one; one module for GitHub releases
+- [x] No automatic backup while Laufzeit stays in the tray
+- [x] Installers' shortcuts aren't found in prefixes from elsewhere
+- [x] A linked `config.json` is replaced by a file
+- [x] `--json` into a closed pipe crashes
+- [x] Migrations of old data run on every start
 
 ## 4. Window
 
-- [ ] The import says no runner is installed when there is one
-- [ ] Closing the setup dialog after the installer ran loses the result
-- [ ] "Install and start again" can run twice
-- [ ] A failed start is invisible in Big Picture and on other pages; it can't be dismissed
-- [ ] Game updates are only looked for once per start
-- [ ] The edit dialog overwrites changes made meanwhile
-- [ ] An error while drawing replaces the whole window
-- [ ] The "Hidden" filter disappears while it's selected
-- [ ] "Install with Laufzeit" opens on top of the import
-- [ ] Sort names by their numbers
-- [ ] Backup settings show values that weren't saved; settings can undo an outside restore
-- [ ] Failures of file dialogs and "Show folder" are silent
-- [ ] A game just added can be hidden by the search; the search is lost on other pages
-- [ ] Plural of the import, names for fields and progress bars, keyboard in the edit tabs, narrow window in German
+- [x] The import says no runner is installed when there is one
+- [x] Closing the setup dialog after the installer ran loses the result
+- [x] "Install and start again" can run twice
+- [x] A failed start is invisible in Big Picture and on other pages; it can't be dismissed
+- [x] Game updates are only looked for once per start
+- [x] The edit dialog overwrites changes made meanwhile
+- [x] An error while drawing replaces the whole window
+- [x] The "Hidden" filter disappears while it's selected
+- [x] "Install with Laufzeit" opens on top of the import
+- [x] Sort names by their numbers
+- [x] Backup settings show values that weren't saved; settings can undo an outside restore
+- [x] Failures of file dialogs and "Show folder" are silent
+- [x] A game just added can be hidden by the search; the search is lost on other pages
+- [x] Plural of the import, names for fields and progress bars, keyboard in the edit tabs, narrow window in German
 
 ## 5. Out of date
 

@@ -412,3 +412,14 @@ fn a_game_that_cant_start_ends_with_an_error() {
     let run = home.run(&["--run", id]);
     assert_eq!(run.status.code(), Some(1), "{}", home.all_output(&run));
 }
+
+#[test]
+fn a_reader_that_stopped_is_no_crash() {
+    let home = Home::new();
+    let mut command = home.laufzeit(&["--json", "runner", "list"]);
+    let mut child = command.spawn().unwrap();
+    drop(child.stdout.take());
+    let status = child.wait().unwrap();
+    let stderr = fs::read_to_string(home.path("stderr")).unwrap_or_default();
+    assert!(status.success(), "{status}: {stderr}");
+}

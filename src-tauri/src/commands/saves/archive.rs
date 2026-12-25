@@ -103,6 +103,29 @@ pub(super) fn save_folders(prefix: &Path) -> Vec<(PathBuf, PathBuf)> {
     of_user.into_iter().chain(public).collect()
 }
 
+/// The user's own folder that a prefix's `Documents` leads to. Saves in there
+/// are in no backup.
+pub(crate) fn linked_documents(prefix: &Path) -> Option<PathBuf> {
+    let user = user_profile(&prefix.join("drive_c/users"));
+    let inside = fs::canonicalize(prefix).ok()?;
+    ["Documents", "My Documents"]
+        .into_iter()
+        .filter_map(|name| fs::canonicalize(user.join(name)).ok())
+        .find(|target| !target.starts_with(&inside))
+}
+
+/// Gives a prefix a `Documents` of its own where Wine just linked it to the
+/// user's, as Proton does.
+pub(crate) fn unlink_documents(prefix: &Path) -> std::io::Result<()> {
+    let user = user_profile(&prefix.join("drive_c/users"));
+    let documents = user.join("Documents");
+    if documents.is_symlink() && linked_documents(prefix).is_some() {
+        fs::remove_file(&documents)?;
+        fs::create_dir(&documents)?;
+    }
+    Ok(())
+}
+
 /// Every save file of a prefix. Links aren't followed: they lead to another
 /// of these folders, or out of the prefix (Wine links `Documents` to the
 /// user's own, everything in which is none of a game's business).

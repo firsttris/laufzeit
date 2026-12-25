@@ -3,18 +3,30 @@ import { onMount } from "svelte";
 // Forms with changes that aren't saved yet: leaving the page or closing the
 // dialog asks first (see `leave` in +page.svelte).
 
-const forms = new Set<() => boolean>();
+interface Form {
+  isChanged: () => boolean;
+  /** What would be lost, if it's not changes to a form. */
+  message?: () => string;
+}
+
+const forms = new Set<Form>();
 
 /** Registers the calling component's form; `isChanged` is asked on leaving. */
-export function guardUnsaved(isChanged: () => boolean): void {
+export function guardUnsaved(isChanged: () => boolean, message?: () => string): void {
   onMount(() => {
-    forms.add(isChanged);
-    return () => forms.delete(isChanged);
+    const form = { isChanged, message };
+    forms.add(form);
+    return () => forms.delete(form);
   });
 }
 
 export function hasUnsaved(): boolean {
-  return [...forms].some((isChanged) => isChanged());
+  return [...forms].some((form) => form.isChanged());
+}
+
+/** What the form about to be left says would be lost; null for what every form says. */
+export function unsavedMessage(): string | null {
+  return [...forms].find((form) => form.message && form.isChanged())?.message?.() ?? null;
 }
 
 /** Whether two settings hold the same, whatever order their keys are in. */

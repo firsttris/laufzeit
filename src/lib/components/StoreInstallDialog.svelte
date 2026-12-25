@@ -74,8 +74,13 @@
   let canInstall = $derived(!loading && installDir.trim() !== "" && runner !== "");
 
   async function browse() {
-    const selected = await open({ directory: true, defaultPath: installDir || undefined });
-    if (typeof selected === "string") installDir = selected;
+    error = null;
+    try {
+      const selected = await open({ directory: true, defaultPath: installDir || undefined });
+      if (typeof selected === "string") installDir = selected;
+    } catch (e) {
+      error = e;
+    }
   }
 
   function handleSubmit(event: Event) {

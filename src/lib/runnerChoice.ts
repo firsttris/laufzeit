@@ -1,3 +1,4 @@
+import { compareNames } from "#lib/compareNames.ts";
 import type { Game, Runner, RunnerChoice, RunnerRelease } from "#lib/types.ts";
 
 // A game's runner as one value for a picker: the runner's id for a fixed
@@ -23,7 +24,7 @@ export function runnerValue({ runner_id, runner_choice }: Pick<Game, "runner_id"
 /** What a new game starts out with: always the newest Proton, or the newest Wine without one. */
 export function newestRunner(runners: Runner[]): Runner | undefined {
   // By name, its numbers compared as numbers: GE-Proton10-4 is newer than GE-Proton9-27.
-  const newest = [...runners].sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
+  const newest = [...runners].sort((a, b) => compareNames(b.name, a.name));
   return newest.find((runner) => runner.kind === "proton") ?? newest[0];
 }
 

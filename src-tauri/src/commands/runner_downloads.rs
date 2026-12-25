@@ -5,26 +5,15 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
-use reqwest::RequestBuilder;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sha2::{Digest, Sha256, Sha512};
 use tauri::{AppHandle, Emitter, State};
 use tokio::io::AsyncWriteExt;
 
-use crate::commands::github::read_token;
+use crate::commands::github::{self, read_token};
 use crate::config::ConfigState;
 use crate::lock::LockExt;
 use crate::models::RunnerKind;
-
-/// Adds a bearer `Authorization` header when a GitHub token is configured,
-/// leaving the request unauthenticated otherwise — GitHub's API accepts both,
-/// just at a much lower rate limit (60 vs 5000 requests/hour) when anonymous.
-pub(crate) fn with_optional_auth(builder: RequestBuilder, token: Option<&str>) -> RequestBuilder {
-    match token {
-        Some(token) => builder.bearer_auth(token),
-        None => builder,
-    }
-}
 
 #[derive(Debug, Clone, Copy)]
 enum ChecksumAlgorithm {
@@ -166,23 +155,6 @@ pub fn list_runner_sources() -> Vec<RunnerSourceInfo> {
         .collect()
 }
 
-#[derive(Debug, Deserialize)]
-struct GitHubAsset {
-    name: String,
-    browser_download_url: String,
-    size: u64,
-}
-
-#[derive(Debug, Deserialize)]
-struct GitHubRelease {
-    tag_name: String,
-    name: Option<String>,
-    published_at: String,
-    #[serde(default)]
-    prerelease: bool,
-    assets: Vec<GitHubAsset>,
-}
-
 /// A downloadable runner build, as surfaced to the frontend.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -240,30 +212,7 @@ pub async fn list_runner_releases(
 ) -> Result<Vec<RunnerRelease>, AppError> {
     let runner_source = find_source(&source)?;
     let token = read_token(&state);
-    let url = format!(
-        "https://api.github.com/repos/{}/releases?per_page=20",
-        runner_source.repo
-    );
-
-    let response = with_optional_auth(crate::http::client().get(&url), token.as_deref())
-        .send()
-        .await
-        .map_err(|e| format!("Could not reach GitHub: {e}"))?;
-
-    if !response.status().is_success() {
-        let status = response.status();
-        if status.as_u16() == 403 && token.is_none() {
-            return Err(AppError::GitHubRateLimited);
-        }
-        return Err(AppError::GitHubApiError {
-            status: status.to_string(),
-        });
-    }
-
-    let releases: Vec<GitHubRelease> = response
-        .json()
-        .await
-        .map_err(|e| format!("Could not parse GitHub response: {e}"))?;
+    let releases = github::releases(runner_source.repo, 20, token.as_deref()).await?;
 
     let result = releases
         .into_iter()
@@ -279,7 +228,7 @@ pub async fn list_runner_releases(
                 withdrawn: is_withdrawn(&name),
                 prerelease: release.prerelease,
                 name,
-                published_at: release.published_at,
+                published_at: release.published_at.unwrap_or_default(),
                 download_url: asset.browser_download_url,
                 size: asset.size,
             })
@@ -445,7 +394,6 @@ async fn verify_checksum(
     asset_name: &str,
     download_url: &str,
     archive_path: &Path,
-    token: Option<&str>,
 ) -> Result<(), String> {
     let checksum_asset_name = (source.checksum.asset_name)(asset_name);
     let checksum_url = download_url
@@ -453,17 +401,8 @@ async fn verify_checksum(
         .map(|prefix| format!("{prefix}{checksum_asset_name}"))
         .ok_or_else(|| "Could not derive checksum file URL".to_string())?;
 
-    let response = with_optional_auth(crate::http::client().get(&checksum_url), token)
-        .send()
-        .await
-        .map_err(|e| format!("Could not fetch checksum file: {e}"))?;
-    if !response.status().is_success() {
-        return Err(format!(
-            "Could not fetch checksum file (status {})",
-            response.status()
-        ));
-    }
-    let contents = response
+    let contents = crate::http::download(&checksum_url)
+        .await?
         .text()
         .await
         .map_err(|e| format!("Could not read checksum file: {e}"))?;
@@ -600,7 +539,6 @@ pub async fn download_runner(
         let config = state.locked();
         config.runners_dir.clone()
     };
-    let token = read_token(&state);
 
     fs::create_dir_all(&runners_dir)
         .map_err(|e| format!("Could not create runners directory: {e}"))?;
@@ -612,15 +550,7 @@ pub async fn download_runner(
 
     let is_xz = download_url.ends_with(".tar.xz");
 
-    let response = with_optional_auth(crate::http::client().get(&download_url), token.as_deref())
-        .send()
-        .await
-        .map_err(|e| format!("Could not start download: {e}"))?;
-
-    if !response.status().is_success() {
-        return Err(format!("Download failed with status {}", response.status()).into());
-    }
-
+    let response = crate::http::download(&download_url).await?;
     let total = response.content_length();
     let archive_suffix = if is_xz { "tar.xz" } else { "tar.gz" };
     // Next to the runners rather than in /tmp, which is often a RAM-backed
@@ -669,14 +599,8 @@ pub async fn download_runner(
         return Err(message.into());
     }
 
-    if let Err(message) = verify_checksum(
-        runner_source,
-        &asset_name,
-        &download_url,
-        &archive_path,
-        token.as_deref(),
-    )
-    .await
+    if let Err(message) =
+        verify_checksum(runner_source, &asset_name, &download_url, &archive_path).await
     {
         let _ = tokio::fs::remove_file(&archive_path).await;
         return Err(message.into());

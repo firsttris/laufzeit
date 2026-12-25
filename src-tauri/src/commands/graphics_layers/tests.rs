@@ -55,9 +55,9 @@ fn only_releases_with_the_windows_dlls_can_be_picked() {
         tag_name: tag.to_string(),
         assets: vec![GitHubAsset {
             name: asset.to_string(),
-            browser_download_url: String::new(),
-            digest: None,
+            ..Default::default()
         }],
+        ..Default::default()
     };
     let releases = vec![
         release("v3.2.1", "dxvk-3.2.1.tar.gz"),
@@ -91,8 +91,8 @@ fn latest_version_dir_compares_versions_numerically() {
 fn a_download_has_to_be_what_github_has() {
     let asset = |digest: Option<&str>| GitHubAsset {
         name: "dxvk.tar.gz".into(),
-        browser_download_url: String::new(),
         digest: digest.map(String::from),
+        ..Default::default()
     };
     // sha256 of "abc"
     let abc = "sha256:BA7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";

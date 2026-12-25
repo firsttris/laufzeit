@@ -1,10 +1,9 @@
 <script lang="ts">
   import Disc3 from "@lucide/svelte/icons/disc-3";
   import Plus from "@lucide/svelte/icons/plus";
-  import X from "@lucide/svelte/icons/x";
   import * as m from "#lib/paraglide/messages.js";
   import { initCloudSaves } from "#lib/stores/cloudSaves.ts";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { isSettingsView, neighborView, type View } from "#lib/navigation.ts";
   import Sidebar from "#lib/components/Sidebar.svelte";
   import GameList from "#lib/components/GameList.svelte";
@@ -27,15 +26,15 @@
   import { takeRestoredBackup } from "#lib/stores/backup.ts";
   import DownloadsView from "#lib/components/DownloadsView.svelte";
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte";
-  import { actionError } from "#lib/stores/actionError.ts";
   import { followGamepads } from "#lib/gamepad.ts";
   import { jumpShelf, setFullscreen, startsInBigPicture } from "#lib/bigPicture.ts";
-  import { hasUnsaved } from "#lib/unsaved.ts";
+  import { hasUnsaved, unsavedMessage } from "#lib/unsaved.ts";
   import Modal from "#lib/components/Modal.svelte";
+  import Boundary from "#lib/components/Boundary.svelte";
+  import Toasts from "#lib/components/Toasts.svelte";
   import UpdateDialog from "#lib/components/UpdateDialog.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { attempt } from "#lib/stores/actionError.ts";
-  import { backendError } from "#lib/i18n/index.svelte.ts";
   import {
     games,
     initGameEvents,
@@ -46,7 +45,8 @@
     listenForPendingLaunch,
   } from "#lib/stores/games.ts";
   import { listenForConfigChanges } from "#lib/stores/library.ts";
-  import { checkStoreUpdates, notInstalled, storeGames } from "#lib/stores/gameStores.ts";
+  import { notInstalled, storeGames, watchStoreUpdates } from "#lib/stores/gameStores.ts";
+  import { gameKey } from "#lib/stores/libraryMeta.ts";
   import { refreshAppVersion } from "#lib/stores/system.ts";
   import { watchForUpdates } from "#lib/stores/updates.ts";
   import type { Game, StoreGame } from "#lib/types.ts";
@@ -99,6 +99,20 @@
     });
   }
 
+  async function openGame(key: string) {
+    view = "library";
+    openGameKey = key;
+    await tick();
+    mainEl.scrollTop = 0;
+  }
+
+  // To the page of a game just added: in the list, the search or a filter may
+  // hide it. Once its form is gone, and not away from another one's changes.
+  async function showAdded(game: Game | undefined) {
+    await tick();
+    if (game && !hasUnsaved()) openGame(gameKey(game));
+  }
+
   let modalGame = $derived(editing && editing !== "new" ? editing : undefined);
   let modalTitle = $derived(editing === "new" ? m.library_addGameTitle() : m.library_editGameTitle());
 
@@ -143,7 +157,7 @@
   // "Install with Laufzeit" while a dialog is open: after it, so nothing in
   // it is lost.
   let waitingInstallers = $state<string[]>([]);
-  const dialogOpen = $derived(editing !== null || pickingArtworkFor !== null || installingStoreGame !== null || installingExePath !== null);
+  const dialogOpen = $derived(editing !== null || importing || pickingArtworkFor !== null || installingStoreGame !== null || installingExePath !== null);
 
   function openInstaller(exePath: string) {
     if (exePath !== installingExePath && !waitingInstallers.includes(exePath)) waitingInstallers.push(exePath);
@@ -203,10 +217,8 @@
       .catch(() => {});
   });
 
-  // Once a day, in the background; the library shows what it finds.
-  onMount(() => {
-    checkStoreUpdates().catch(() => {});
-  });
+  // In the background; the library shows what it finds.
+  onMount(watchStoreUpdates);
 
   let updatesOpen = $state(false);
   onMount(watchForUpdates);
@@ -216,109 +228,116 @@
   <Sidebar {view} hidden={big} {lastSettings} onShow={show} onBigPicture={enterBigPicture} onUpdates={() => (updatesOpen = true)} />
 
   <main bind:this={mainEl}>
-    {#if view === "library"}
-      <GameList
-        onEdit={(game) => {
-          editing = game;
-        }}
-        onEditArtwork={(game) => (pickingArtworkFor = game)}
-        onAddNew={() => {
-          editing = "new";
-        }}
-        onRunSetup={() => attempt(pickSetup)}
-        onImport={() => (importing = true)}
-        onConnectStore={() => show("stores")}
-        onInstallStoreGame={(game) => (installingStoreGame = game)}
-        onShowPrefix={(path) => {
-          // Its page is only in the desktop view.
-          if (big) exitBigPicture();
-          prefixFocus = path;
-          view = "prefixes";
-        }}
-        bind:openKey={openGameKey}
-        onExitBig={big ? exitBigPicture : undefined}
-      >
-        {#snippet header()}
-          <div class="page-header">
-            <div>
-              <h1>{m.library_heading()}</h1>
-              {#if $games.length > 0 || availableCount > 0}
-                <p class="subtitle">
-                  {m.library_gameCount({ count: $games.length })}
-                  {#if availableCount > 0}
-                    · {m.library_storeAvailableCount({ count: availableCount })}
+    {#key view}
+      <Boundary>
+        {#if view === "library"}
+          <GameList
+            onEdit={(game) => {
+              editing = game;
+            }}
+            onEditArtwork={(game) => (pickingArtworkFor = game)}
+            onAddNew={() => {
+              editing = "new";
+            }}
+            onRunSetup={() => attempt(pickSetup)}
+            onImport={() => (importing = true)}
+            onConnectStore={() => show("stores")}
+            onInstallStoreGame={(game) => (installingStoreGame = game)}
+            onShowPrefix={(path) => {
+              // Its page is only in the desktop view.
+              if (big) exitBigPicture();
+              prefixFocus = path;
+              view = "prefixes";
+            }}
+            bind:openKey={openGameKey}
+            onExitBig={big ? exitBigPicture : undefined}
+          >
+            {#snippet header()}
+              <div class="page-header">
+                <div>
+                  <h1>{m.library_heading()}</h1>
+                  {#if $games.length > 0 || availableCount > 0}
+                    <p class="subtitle">
+                      {m.library_gameCount({ count: $games.length })}
+                      {#if availableCount > 0}
+                        · {m.library_storeAvailableCount({ count: availableCount })}
+                      {/if}
+                    </p>
                   {/if}
-                </p>
-              {/if}
-            </div>
-            <div class="header-actions">
-              <button type="button" title={m.library_runSetupTitle()} onclick={() => attempt(pickSetup)}>
-                <Disc3 size="1.1em" aria-hidden="true" />
-                {m.library_runSetup()}
-              </button>
-              <button
-                type="button"
-                class="primary"
-                onclick={() => {
-                  editing = "new";
-                }}
-              >
-                <Plus size="1.1em" aria-hidden="true" />
-                {m.library_addGame()}
-              </button>
-            </div>
+                </div>
+                <div class="header-actions">
+                  <button type="button" title={m.library_runSetupTitle()} onclick={() => attempt(pickSetup)}>
+                    <Disc3 size="1.1em" aria-hidden="true" />
+                    {m.library_runSetup()}
+                  </button>
+                  <button
+                    type="button"
+                    class="primary"
+                    onclick={() => {
+                      editing = "new";
+                    }}
+                  >
+                    <Plus size="1.1em" aria-hidden="true" />
+                    {m.library_addGame()}
+                  </button>
+                </div>
+              </div>
+            {/snippet}
+          </GameList>
+        {:else if view === "statistics"}
+          <StatisticsView
+            onOpen={(key) => {
+              show("library");
+              openGameKey = key;
+            }}
+          />
+        {:else if view === "prefixes"}
+          <PrefixManager
+            focusPath={prefixFocus}
+            onEditGame={(game) => {
+              editing = game;
+            }}
+          />
+        {:else if view === "runners"}
+          <RunnerList
+            onEditGame={(game) => {
+              editing = game;
+            }}
+          />
+        {:else if view === "performance"}
+          <PerformanceSettings />
+        {:else if view === "graphics"}
+          <GraphicsSettings />
+        {:else if view === "overlay"}
+          <OverlaySettings />
+        {:else if view === "proton"}
+          <ProtonSettings />
+        {:else if view === "downloads"}
+          <div class="page-header">
+            <h1>{m.downloads_heading()}</h1>
           </div>
-        {/snippet}
-      </GameList>
-    {:else if view === "statistics"}
-      <StatisticsView
-        onOpen={(key) => {
-          show("library");
-          openGameKey = key;
-        }}
-      />
-    {:else if view === "prefixes"}
-      <PrefixManager
-        focusPath={prefixFocus}
-        onEditGame={(game) => {
-          editing = game;
-        }}
-      />
-    {:else if view === "runners"}
-      <RunnerList
-        onEditGame={(game) => {
-          editing = game;
-        }}
-      />
-    {:else if view === "performance"}
-      <PerformanceSettings />
-    {:else if view === "graphics"}
-      <GraphicsSettings />
-    {:else if view === "overlay"}
-      <OverlaySettings />
-    {:else if view === "proton"}
-      <ProtonSettings />
-    {:else if view === "downloads"}
-      <div class="page-header">
-        <h1>{m.downloads_heading()}</h1>
-      </div>
-      <DownloadsView onInstallStoreGame={(game) => (installingStoreGame = game)} />
-    {:else if view === "stores"}
-      <StoresSettings />
-    {:else if view === "backup"}
-      <BackupSettings restored={restoredBackup} />
-    {:else if view === "gameSources"}
-      <GameSourcesSettings />
-    {:else}
-      <SteamGridDbSettings />
-    {/if}
+          <DownloadsView onInstallStoreGame={(game) => (installingStoreGame = game)} />
+        {:else if view === "stores"}
+          <StoresSettings />
+        {:else if view === "backup"}
+          <BackupSettings restored={restoredBackup} />
+        {:else if view === "gameSources"}
+          <GameSourcesSettings />
+        {:else}
+          <SteamGridDbSettings />
+        {/if}
+      </Boundary>
+    {/key}
   </main>
 </div>
 
 <Modal open={editing !== null} title={modalTitle} wide onClose={() => leave(() => (editing = null))}>
   <GameForm
     existingGame={modalGame}
-    onSuccess={() => (editing = null)}
+    onSuccess={(added) => {
+      editing = null;
+      showAdded(added);
+    }}
     onRunSetup={(path) => {
       editing = null;
       openInstaller(path);
@@ -355,25 +374,25 @@
 
 <Modal open={installingExePath !== null} title={m.library_installTitle()} closable={!installerRunning} onClose={() => leave(() => (installingExePath = null))}>
   {#if installingExePath}
-    <InstallDialog exePath={installingExePath} onClose={() => (installingExePath = null)} onBusyChange={(busy) => (installerRunning = busy)} />
+    <InstallDialog
+      exePath={installingExePath}
+      onClose={(added) => {
+        installingExePath = null;
+        showAdded(added);
+      }}
+      onBusyChange={(busy) => (installerRunning = busy)}
+    />
   {/if}
 </Modal>
 
 <UpdateDialog open={updatesOpen} onClose={() => (updatesOpen = false)} />
 
-{#if $actionError}
-  <div class="action-error" role="alert">
-    <span>{backendError($actionError)}</span>
-    <button type="button" class="icon-btn ghost-icon" aria-label={m.common_close()} onclick={() => ($actionError = null)}>
-      <X size="1.05rem" aria-hidden="true" />
-    </button>
-  </div>
-{/if}
+<Toasts showsError={(key) => view === "library" && (openGameKey === key || (openGameKey === null && !big))} onOpenGame={(key) => leave(() => openGame(key))} />
 
 <ConfirmDialog
   open={leaving !== null}
   title={m.unsaved_title()}
-  message={m.unsaved_message()}
+  message={unsavedMessage() ?? m.unsaved_message()}
   confirmLabel={m.unsaved_discard()}
   onConfirm={() => {
     leaving?.();
@@ -393,23 +412,6 @@
     flex-shrink: 0;
     flex-wrap: wrap;
     gap: 0.6rem;
-  }
-
-  .action-error {
-    position: fixed;
-    right: 1.5rem;
-    bottom: 1.5rem;
-    z-index: 200;
-    max-width: 32rem;
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.6rem 0.7rem 0.6rem 1.1rem;
-    border: 1px solid var(--danger-line);
-    border-radius: 10px;
-    background: var(--popover);
-    color: var(--danger);
-    box-shadow: var(--shadow-lg);
   }
 
   .shell {
