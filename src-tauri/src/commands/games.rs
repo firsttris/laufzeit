@@ -47,7 +47,7 @@ pub use shortcuts::{
     relink_legacy_shortcuts,
 };
 pub use stop::{
-    end_all_games, end_game_session, end_games_on_sigterm, game_wine_session, kill_game,
+    end_all_games, end_game_session, end_games_on_signal, game_wine_session, kill_game,
     kill_running_game, stop_game_gracefully, stop_game_in_other_instance,
 };
 pub(crate) use wine_prefix::is_win32_prefix;

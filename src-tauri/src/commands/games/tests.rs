@@ -200,6 +200,39 @@ fn own_executable_path_prefers_appimage_env() {
     );
 }
 #[test]
+fn another_programs_appimage_isnt_laufzeits() {
+    let env = crate::env::fake(&[
+        ("APPIMAGE", "/a/Some.AppImage"),
+        ("APPDIR", "/tmp/.mount_SomeX"),
+    ]);
+    let own = |exe: &str| own_appimage(&env, Path::new(exe));
+    assert_eq!(own("/usr/bin/laufzeit"), None);
+    assert_eq!(
+        own("/tmp/.mount_SomeX/usr/bin/laufzeit"),
+        Some(PathBuf::from("/a/Some.AppImage"))
+    );
+}
+#[test]
+fn what_serves_the_whole_prefix_isnt_one_games() {
+    for shared in [
+        "/runners/wine/bin/wineserver\0",
+        "C:\\windows\\system32\\services.exe\0",
+        "C:\\windows\\system32\\winedevice.exe\0",
+        "C:\\windows\\system32\\explorer.exe\0/desktop\0",
+        "explorer.exe\0/desktop\0",
+    ] {
+        assert!(serves_the_prefix(shared.as_bytes()), "{shared}");
+    }
+    for own in [
+        "C:\\Games\\Quake\\quake.exe\0",
+        "C:\\Games\\Quake\\services.exe\0",
+        "/bin/sh\0/runners/wine/bin/wine\0quake.exe\0",
+        "",
+    ] {
+        assert!(!serves_the_prefix(own.as_bytes()), "{own}");
+    }
+}
+#[test]
 fn log_stdio_appends_stdout_and_stderr_to_the_same_file() {
     let log_dir = temp_path("log-stdio");
     let log_path = log_dir.join("game.log");
@@ -875,7 +908,7 @@ fn a_launch_can_be_cancelled_before_anyone_waits() {
         assert!(!launching.cancel(id));
         let guard = launching.claim(id).unwrap();
         assert!(launching.cancel(id));
-        tokio::time::timeout(Duration::from_secs(1), guard.cancelled.notified())
+        tokio::time::timeout(Duration::from_secs(1), guard.launch.cancelled.notified())
             .await
             .unwrap();
     });

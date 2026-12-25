@@ -1,40 +1,86 @@
 # To do
 
-What the review of 0.3.6 found, in the order it's worked through. `[x]` done, `[ ]` open,
-`[-]` blocked, with what it needs.
+What the review of 0.4.0 found, bundled into pull requests in the order they're worked through.
+`[x]` done, `[ ]` open, `[-]` blocked or waiting for a decision, with what it needs.
 
-## Getting to the first game
+## 1. Starting and stopping games
 
-- [x] *Add game*: choose the `.exe`, the name follows, a new prefix and the newest runner are preselected; the rest under *Advanced*
-- [x] Download a missing runner from the dialog itself
-- [x] Run a setup file from the window, `.iso` included
-- [x] An empty library offers three ways: add a game, run a setup file, connect a store
-- [x] README and `docs/cli.md` describe what the window really does
+- [x] `laufzeit game stop` of a game that isn't running ends whatever else runs in its prefix
+- [x] Stopping one game ends the others in the same prefix
+- [x] Ctrl+C on `laufzeit game launch` leaves the game running on its own
+- [x] Cancelling during a cloud sync leaves the store's tool running
+- [x] The window's installer doesn't wait for a `setup.exe` that starts the real one
+- [x] Shortcuts can point to another program's AppImage
+- [x] Two processes can install umu at the same time
 
-## Most useful next
+## 2. Store downloads
 
-- [x] Update and repair installed store games (against the tools' code and output; not tried with a store account yet)
-- [x] Back up and restore save games, per game
-- [x] Automatic backups on by default
-- [x] Import games from Heroic and Lutris, not only their prefixes
-- [x] Explain a failed start: known patterns in the log, with the fix one click away
-- [x] Cloud saves for Epic and GOG (built against the tools' source; still to be tried with real accounts)
+- [ ] Amazon: a download cut off counts as finished, for installs, updates and repairs
+- [ ] Amazon: a repair without enough free space checks nothing and reports success
+- [ ] Epic: files that couldn't be written count as installed
+- [ ] Epic: without a connection the download retries forever and floods its log
+- [ ] GOG: one failed request stops the update check of all games; ask in parallel
+- [ ] GOG: without a valid login, installs and updates hang before they fail
+- [ ] Epic: DLC cut off, bought later or outdated is never installed
+- [ ] Expired logins and missing connections are mixed up
+- [ ] Amazon: uninstalling during another install can lose one of the two
+- [ ] GOG: prerequisites are forgotten when their download fails
+- [ ] Cancelling a tool that hangs does nothing
+- [ ] Requests for games GOG doesn't show, on every library refresh
 
-## Interface
+## 3. Backend
 
-- [x] A shorter sidebar: the settings pages under one entry
-- [x] Calmer cards: the runner's name only on hover and in the list
-- [x] A more compact toolbar in small windows
+- [ ] A prefix on a dead network drive freezes the window
+- [ ] Saves in a `Documents` that links to the real one are missing from backups
+- [ ] Exporting to Steam again overwrites own launch options
+- [ ] An expired GitHub token breaks downloads that work without one; one module for GitHub releases
+- [ ] No automatic backup while Laufzeit stays in the tray
+- [ ] Installers' shortcuts aren't found in prefixes from elsewhere
+- [ ] A linked `config.json` is replaced by a file
+- [ ] `--json` into a closed pipe crashes
+- [ ] Migrations of old data run on every start
 
-## Speed and code
+## 4. Window
 
-- [x] Only render the cards in view
-- [x] Cover paths come with `list_games`, not one call per card
-- [x] Split `run_game` into steps that can be tested, then `games.rs` and `stores.rs`
-- [x] An end-to-end test with a stand-in runner: add, start, stop
-- [x] Renew or remove `docs/rust-test-coverage.md`: removed, `docs/development.md` says how to measure it
+- [ ] The import says no runner is installed when there is one
+- [ ] Closing the setup dialog after the installer ran loses the result
+- [ ] "Install and start again" can run twice
+- [ ] A failed start is invisible in Big Picture and on other pages; it can't be dismissed
+- [ ] Game updates are only looked for once per start
+- [ ] The edit dialog overwrites changes made meanwhile
+- [ ] An error while drawing replaces the whole window
+- [ ] The "Hidden" filter disappears while it's selected
+- [ ] "Install with Laufzeit" opens on top of the import
+- [ ] Sort names by their numbers
+- [ ] Backup settings show values that weren't saved; settings can undo an outside restore
+- [ ] Failures of file dialogs and "Show folder" are silent
+- [ ] A game just added can be hidden by the search; the search is lost on other pages
+- [ ] Plural of the import, names for fields and progress bars, keyboard in the edit tabs, narrow window in German
+
+## 5. Out of date
+
+- [ ] Legendary 0.21.1 from the original project
+- [ ] HDR is automatic in GE-Proton; describe its new override
+- [ ] vkBasalt and MAKO in the Flatpak
+- [ ] Release candidates of Wine aren't recommended
+- [ ] Laufzeit's monitor with Proton's Wayland driver
+- [ ] FSR 4 also runs on RDNA 2 through OptiScaler
+- [ ] Dependencies, Chromium included
+
+## 6. New
+
+- [ ] Anti-cheat status of a game, before it's installed
+- [ ] GOG: choose the language; choose DLC
+- [ ] Choose the graphics card
+- [ ] Gamescope: HDR, variable refresh rate, mouse capture, own arguments
+- [ ] The library refreshes by itself
+- [ ] Proton's controller and DLSS options
+- [ ] NTSync status
+- [ ] A wrapper command and scripts before and after a game
 
 ## Needs somebody
 
+- [-] GOG achievements (comet), itch.io, native Linux games: large, to be decided one by one
+- [-] Trying the stores with real accounts, and importing from real Heroic and Lutris installs
 - [-] Test on a Steam Deck, NVIDIA and GNOME: needs the hardware
 - [-] Submit to Flathub: needs the maintainer's account

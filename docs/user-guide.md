@@ -189,7 +189,7 @@ card.
 
 **Stop** ends the game's whole session: its process tree, the umu container for a Proton game, and
 the Wine session for a Wine game. Use it when a game hangs. It is the same as closing a game the
-hard way, so unsaved progress is lost. A web page the game opened in your browser stays open.
+hard way, so unsaved progress is lost. Another game running in the same prefix goes on. A web page the game opened in your browser stays open.
 
 A game whose launcher starts it and then closes itself counts as running until the game ends.
 

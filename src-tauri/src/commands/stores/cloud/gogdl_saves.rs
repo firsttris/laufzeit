@@ -5,6 +5,7 @@ use std::fs;
 use tauri::AppHandle;
 
 use super::super::gog::Gogdl;
+use super::super::tools::tool_output;
 use super::super::{command_failed, gog, gogdl};
 use super::{finished, gog_paths, synced, write_synced, BackUp, CloudKeep, CloudSync, Found};
 use crate::commands::library::now_secs;
@@ -42,15 +43,15 @@ async fn run_gog(
     since: f64,
     option: &str,
 ) -> Result<(Found, CloudSync), AppError> {
-    let output = gogdl
-        .command(["save-sync"])
+    let mut command = gogdl.command(["save-sync"]);
+    command
         .arg(&folder.path)
         .arg(&link.app_name)
         .args(["--os", "windows", "--ts"])
         .arg(since.to_string())
         .arg(format!("--name={}", folder.name))
-        .arg(option)
-        .output()
+        .arg(option);
+    let output = tool_output(&mut command)
         .await
         .map_err(|e| format!("Could not run gogdl: {e}"))?;
     let log = finished(link.store, output)?;

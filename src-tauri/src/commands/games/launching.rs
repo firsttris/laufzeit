@@ -6,12 +6,14 @@ use std::collections::HashMap;
 use std::fs;
 use std::future::Future;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use tokio::sync::Notify;
 use uuid::Uuid;
 
-use super::processes::signal_marked_processes;
+use super::processes::{marked_processes, signal_processes};
 use super::stop::kill_running_game;
 use super::RunningGames;
 use crate::env::{self, Env};
@@ -39,7 +41,19 @@ pub(crate) fn launch_marker() -> Option<String> {
 /// started via `--run` runs in a windowless Laufzeit of its own, and the
 /// open one must neither start it a second time nor delete its prefix.
 #[derive(Default)]
-pub struct LaunchingGames(Mutex<HashMap<Uuid, Arc<Notify>>>);
+pub struct LaunchingGames(Mutex<HashMap<Uuid, Arc<Launch>>>);
+
+#[derive(Default)]
+pub(crate) struct Launch {
+    /// Woken by `LaunchingGames::cancel`, also when that came first.
+    pub(super) cancelled: Notify,
+    /// The game has ended, only its saves are still on their way.
+    finishing: AtomicBool,
+}
+
+/// How long a cancelled launch gets to bring a game's saves to its store.
+/// Less than what `end_games` waits for it.
+const FINISH_MAX: Duration = Duration::from_secs(10);
 
 impl LaunchingGames {
     /// Marks `id` as launching, or `None` if it already is — in this
@@ -48,15 +62,15 @@ impl LaunchingGames {
         // The lock is released before a guard exists: dropping one locks
         // again (and must never happen for a refused claim, whose drop
         // would end the launch already in progress).
-        let cancelled = Arc::new(Notify::new());
+        let launch = Arc::new(Launch::default());
         match self.0.locked().entry(id) {
             Entry::Occupied(_) => return None,
-            Entry::Vacant(entry) => entry.insert(cancelled.clone()),
+            Entry::Vacant(entry) => entry.insert(launch.clone()),
         };
         let mut guard = LaunchGuard {
             launching: self,
             id,
-            cancelled,
+            launch,
             _lock_file: None,
         };
         // Refused by another process: dropping the guard takes `id` back
@@ -74,7 +88,17 @@ impl LaunchingGames {
     /// `launch_game`); whether there is one.
     pub(super) fn cancel(&self, id: Uuid) -> bool {
         let launch = self.0.locked().get(&id).cloned();
-        launch.inspect(|launch| launch.notify_one()).is_some()
+        launch
+            .inspect(|launch| launch.cancelled.notify_one())
+            .is_some()
+    }
+
+    /// The game of the launch has ended: cancelling it now doesn't cut off
+    /// what is still to do.
+    pub(super) fn finishing(&self, id: Uuid) {
+        if let Some(launch) = self.0.locked().get(&id) {
+            launch.finishing.store(true, Ordering::SeqCst);
+        }
     }
 }
 
@@ -82,8 +106,7 @@ impl LaunchingGames {
 pub(crate) struct LaunchGuard<'a> {
     pub(super) launching: &'a LaunchingGames,
     pub(super) id: Uuid,
-    /// Woken by `LaunchingGames::cancel`, also when that came first.
-    pub(super) cancelled: Arc<Notify>,
+    pub(super) launch: Arc<Launch>,
     /// Held locked for as long as the guard lives; closing it unlocks it,
     /// and so does the process ending in any way.
     pub(super) _lock_file: Option<fs::File>,
@@ -145,7 +168,10 @@ pub(super) async fn run_unless_cancelled<T>(
     tokio::pin!(launch);
     tokio::select! {
         result = &mut launch => return Some(result),
-        () = guard.cancelled.notified() => {}
+        () = guard.launch.cancelled.notified() => {}
+    }
+    if guard.launch.finishing.load(Ordering::SeqCst) {
+        return tokio::time::timeout(FINISH_MAX, launch).await.ok();
     }
     // It may have started in the very moment it was cancelled.
     if running.0.locked().contains_key(&guard.id) {
@@ -155,8 +181,9 @@ pub(super) async fn run_unless_cancelled<T>(
     // What the launch had running: setting up the prefix, an installer. It
     // still holds the prefix meanwhile, so that whatever waits for that
     // doesn't begin next to it.
-    if !signal_marked_processes(guard.id, libc::SIGTERM).await {
-        signal_marked_processes(guard.id, libc::SIGKILL).await;
+    let processes = || marked_processes(guard.id);
+    if !signal_processes(processes, libc::SIGTERM).await {
+        signal_processes(processes, libc::SIGKILL).await;
     }
     None
 }

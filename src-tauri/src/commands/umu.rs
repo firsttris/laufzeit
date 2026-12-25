@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::commands::github::read_token;
 use crate::commands::runner_downloads::{replace_dir, restore_replaced_dir, with_optional_auth};
-use crate::config::ConfigState;
+use crate::config::{lock_file, ConfigState};
 use crate::env::{self, Env};
 use crate::host_env::host_data_home;
 
@@ -198,8 +198,18 @@ async fn install_latest(app: &AppHandle, token: Option<&str>) -> Result<UmuStatu
 
 /// Held around `install_latest`, which stages into one fixed directory: two
 /// games launched at once on a fresh system would otherwise both download
-/// umu and delete each other's half-extracted copy.
+/// umu and delete each other's half-extracted copy. Between processes (one
+/// started by Steam next to the window), `lock_install` sees to that.
 static INSTALL_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Waits until no other process installs umu to `dir`, and keeps them from
+/// it until the file is closed.
+async fn lock_install(dir: &Path) -> Result<fs::File, String> {
+    let path = dir.with_extension("lock");
+    tauri::async_runtime::spawn_blocking(move || lock_file(&path))
+        .await
+        .map_err(|e| e.to_string())?
+}
 
 /// Returns the path to our managed `umu-run`, downloading it the first time
 /// it's needed (a no-op afterwards — updating is an explicit user action,
@@ -212,6 +222,7 @@ pub async fn ensure_umu(app: &AppHandle, token: Option<&str>) -> Result<PathBuf,
     }
     if !path.is_file() {
         let _lock = INSTALL_LOCK.lock().await;
+        let _between_processes = lock_install(&dir).await?;
         // Another launch may have installed it while this one waited.
         if !path.is_file() {
             install_latest(app, token).await?;
@@ -277,6 +288,7 @@ pub async fn install_umu(
 ) -> Result<UmuStatus, AppError> {
     let token = read_token(&state);
     let _lock = INSTALL_LOCK.lock().await;
+    let _between_processes = lock_install(&umu_dir(&app)?).await?;
     install_latest(&app, token.as_deref())
         .await
         .map_err(AppError::from)

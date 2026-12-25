@@ -8,13 +8,17 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{json, Value};
 
-use super::{give_to_nobody, is_root, wait_until, Home};
+use super::{give_to_nobody, is_root, runs, wait_until, Home};
 
 /// Legendary 0.20.43's `sync-saves`, with its rules for which side is newer.
 /// The cloud's save is `cloud/save`, its date the file's.
 const LEGENDARY: &str = r#"#!/usr/bin/env python3
 import json, os, shutil, sys, time
 config = os.environ["LEGENDARY_CONFIG_PATH"]
+if "launch" in sys.argv:
+    game = os.path.dirname(config).split("/data/")[0] + "/games/quail"
+    print(json.dumps({"game_executable": "quail.exe", "game_directory": game}))
+    sys.exit()
 if "sync-saves" not in sys.argv:
     sys.exit("not part of the stand-in")
 app, option = sys.argv[3], sys.argv[4:]
@@ -27,6 +31,11 @@ local, cloud = game["save_path"] + "/save", f"{config}/cloud/save"
 date = lambda path: os.path.getmtime(path) if os.path.exists(path) else None
 here, there, synced = date(local), date(cloud), game["save_timestamp"]
 say = lambda text: print("[cli] INFO: " + text, file=sys.stderr)
+if len(option) == 2 and os.path.exists(f"{config}/hold"):
+    open(f"{config}/working.new", "w").write(str(os.getpid()))
+    os.rename(f"{config}/working.new", f"{config}/working")
+    while os.path.exists(f"{config}/hold"):
+        time.sleep(0.1)
 dates = lambda: [say(f"- {side} save date: {when or 'N/A'}") for side, when in (("Cloud", there), ("Local", here))]
 force = "--force-upload" in option or "--force-download" in option
 def finish(source, dest, text):
@@ -219,6 +228,43 @@ fn saves_changed_on_both_sides_since_a_sync_that_found_none_are_a_conflict() {
     let result = home.sync();
     assert_eq!(read(&save), "played here", "the sync said {result}");
     assert_eq!(result, "conflict");
+}
+
+/// A game whose saves are on their way to the cloud after it was stopped, and
+/// the process of the tool that brings them there.
+fn stopped_and_syncing(home: &Home) -> (super::Running, u32) {
+    let id = "6f2c1a3e-0000-4000-8000-000000000001";
+    home.json(&["game", "saves", "cloud", id, "on"]);
+    let (launch, _) = home.launch("quail", "a");
+    home.save(&save_in(home.path("a")), "one", 0);
+    let tool = home.data("stores/epic/legendary");
+    write(&tool.join("hold"), "");
+    home.hand_over();
+    home.json(&["game", "stop", "quail"]);
+    wait_until("the upload starts", || tool.join("working").exists());
+    let pid = read(&tool.join("working")).trim().parse().unwrap();
+    (launch, pid)
+}
+
+#[test]
+fn quitting_lets_the_saves_reach_the_cloud() {
+    let home = Home::with_cloud_saves();
+    let (launch, _) = stopped_and_syncing(&home);
+    home.signal("game launch quail", libc::SIGTERM);
+    std::thread::sleep(Duration::from_secs(1));
+    fs::remove_file(home.data("stores/epic/legendary/hold")).unwrap();
+    launch.finish();
+    assert_eq!(read(&home.cloud_save()), "one");
+    assert_eq!(home.sync(), "up_to_date");
+}
+
+#[test]
+fn a_sync_that_hangs_ends_with_laufzeit() {
+    let home = Home::with_cloud_saves();
+    let (launch, tool) = stopped_and_syncing(&home);
+    home.signal("game launch quail", libc::SIGTERM);
+    launch.finish();
+    assert!(!runs(tool), "the store's tool goes on");
 }
 
 #[test]

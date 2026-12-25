@@ -2,7 +2,9 @@
 //! telling the game's own programs from Wine's.
 
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
 use std::fs;
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -293,12 +295,59 @@ pub fn game_processes_visible(id: Uuid) -> bool {
     !marked_processes(id).is_empty()
 }
 
-/// Waits up to `timeout` for the game's last marked process to end; whether
-/// it did.
-pub(super) async fn marked_processes_end(id: Uuid, timeout: Duration) -> bool {
+/// Whether a command line is that of a part of Wine that everything in a
+/// prefix shares, no matter which game's start brought it up.
+pub(super) fn serves_the_prefix(cmdline: &[u8]) -> bool {
+    const SHARED: &[&str] = &[
+        "explorer.exe",
+        "plugplay.exe",
+        "rpcss.exe",
+        "services.exe",
+        "svchost.exe",
+        "tabtip.exe",
+        "winedevice.exe",
+        "wineserver",
+        "wineserver32",
+        "wineserver64",
+    ];
+    let program = cmdline.split(|&b| b == 0).next().unwrap_or_default();
+    let program = String::from_utf8_lossy(program).to_lowercase();
+    let name = program.rsplit(['/', '\\']).next().unwrap_or_default();
+    let wines_own = !name.ends_with(".exe") || program.contains(":\\windows\\") || program == name;
+    wines_own && SHARED.contains(&name)
+}
+
+/// The game's marked processes without what serves the whole prefix.
+pub(super) fn own_processes(id: Uuid) -> Vec<u32> {
+    let mut pids = marked_processes(id);
+    pids.retain(|&pid| !process_serves_the_prefix(pid));
+    pids
+}
+
+fn process_serves_the_prefix(pid: u32) -> bool {
+    fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|line| serves_the_prefix(&line))
+}
+
+/// Whether another game than `id` runs in `prefix`.
+pub(super) fn others_in_prefix(id: Uuid, prefix: &str) -> bool {
+    all_marked_processes_in(Path::new("/proc"))
+        .into_iter()
+        .filter(|(game, pid)| *game != id && !process_serves_the_prefix(*pid))
+        .any(|(_, pid)| {
+            let environ = fs::read(format!("/proc/{pid}/environ")).unwrap_or_default();
+            let theirs = environ
+                .split(|&b| b == 0)
+                .find_map(|var| var.strip_prefix(b"WINEPREFIX="));
+            theirs.is_some_and(|theirs| Path::new(OsStr::from_bytes(theirs)) == Path::new(prefix))
+        })
+}
+
+/// Waits up to `timeout` for the last process that `find` finds to end;
+/// whether it did.
+pub(super) async fn processes_end(find: impl Fn() -> Vec<u32>, timeout: Duration) -> bool {
     let deadline = Instant::now() + timeout;
     loop {
-        if marked_processes(id).is_empty() {
+        if find().is_empty() {
             return true;
         }
         if Instant::now() >= deadline {
@@ -308,11 +357,11 @@ pub(super) async fn marked_processes_end(id: Uuid, timeout: Duration) -> bool {
     }
 }
 
-/// Sends `signal` to the game's marked processes, then gives them
+/// Sends `signal` to the processes that `find` finds, then gives them
 /// `STOP_STEP` to end; whether they did.
-pub(super) async fn signal_marked_processes(id: Uuid, signal: libc::c_int) -> bool {
-    for pid in marked_processes(id) {
+pub(super) async fn signal_processes(find: impl Fn() -> Vec<u32>, signal: libc::c_int) -> bool {
+    for pid in find() {
         send_signal(pid, signal);
     }
-    marked_processes_end(id, STOP_STEP).await
+    processes_end(find, STOP_STEP).await
 }

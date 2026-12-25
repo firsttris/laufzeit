@@ -242,7 +242,7 @@ pub fn wineserver_binary(runner_path: &Path) -> Result<PathBuf, String> {
 /// `/run/.containerenv` is what podman (and so distrobox) creates inside a
 /// container to mark it as one, which is what we actually care about here,
 /// regardless of whether this is a debug or release build.
-fn host_exec_available() -> bool {
+pub(crate) fn host_exec_available() -> bool {
     Path::new("/run/.containerenv").is_file()
         && std::env::var_os("PATH")
             .map(|paths| {
