@@ -364,10 +364,15 @@ pub fn run() {
             watch_config_file(app.handle());
             end_games_on_signal(app.handle());
             // Best-effort and off the startup path: once a day, so a change
-            // (the user's, an agent's) can always be undone.
+            // (the user's, an agent's) can always be undone. Laufzeit may
+            // stay in the tray for weeks, so it's looked at again and again.
             let backup_app = app.handle().clone();
-            tauri::async_runtime::spawn_blocking(move || {
-                commands::backup::daily_backup(&backup_app)
+            std::thread::spawn(move || {
+                config::save_migrated(&backup_app);
+                loop {
+                    commands::backup::daily_backup(&backup_app);
+                    std::thread::sleep(std::time::Duration::from_secs(60 * 60));
+                }
             });
             check_tray_host(app.handle());
             // Without a tray icon Laufzeit still has to start: closing the

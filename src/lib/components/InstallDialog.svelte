@@ -4,6 +4,7 @@
   import RunnerSelect from "#lib/components/RunnerSelect.svelte";
   import PrefixSelect from "#lib/components/PrefixSelect.svelte";
   import { onMount } from "svelte";
+  import { guardUnsaved } from "#lib/unsaved.ts";
   import { loadAll } from "#lib/load.ts";
   import { open } from "@tauri-apps/plugin-dialog";
   import { refreshPrefixes, addPrefix, createPrefix } from "#lib/stores/prefixes.ts";
@@ -13,7 +14,7 @@
   import { nameFromSetup, prettifyExeName } from "#lib/gameName.ts";
   import { showLog } from "#lib/logViewer.ts";
   import GameForm from "./GameForm.svelte";
-  import type { DetectedShortcut } from "#lib/types.ts";
+  import type { DetectedShortcut, Game } from "#lib/types.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
   let {
@@ -22,7 +23,8 @@
     onBusyChange,
   }: {
     exePath: string;
-    onClose: () => void;
+    // With the game, once it was added.
+    onClose: (added?: Game) => void;
     // Told while the installer runs, so the surrounding modal stays open
     // until its result (the shortcuts it created) is in.
     onBusyChange?: (busy: boolean) => void;
@@ -48,6 +50,8 @@
   //           to picking the exe by hand.
   // "add": hand the chosen exe off to GameForm to actually add the game.
   let phase = $state<"setup" | "review" | "add">("setup");
+  // The setup ran, maybe for an hour; what it installed isn't in the library yet.
+  guardUnsaved(() => phase !== "setup", m.installDialog_notAdded);
   let candidates = $state<DetectedShortcut[]>([]);
   let chosenExePath = $state("");
   let chosenName = $state("");
@@ -58,11 +62,11 @@
   });
 
   async function createNewPrefix() {
-    const selected = await open({ directory: true });
-    if (typeof selected !== "string") return;
     creatingPrefix = true;
     error = null;
     try {
+      const selected = await open({ directory: true });
+      if (typeof selected !== "string") return;
       prefixPath = await addPrefix(selected);
     } catch (e) {
       error = e;
@@ -103,13 +107,17 @@
   }
 
   async function pickExeManually() {
-    const selected = await open({
-      filters: [{ name: m.gameForm_exeFilterName(), extensions: ["exe"] }],
-    });
-    if (typeof selected === "string") {
+    error = null;
+    try {
+      const selected = await open({
+        filters: [{ name: m.gameForm_exeFilterName(), extensions: ["exe"] }],
+      });
+      if (typeof selected !== "string") return;
       chosenExePath = selected;
       chosenName = prettifyExeName(selected.split(/[/\\]/).pop() ?? "");
       phase = "add";
+    } catch (e) {
+      error = e;
     }
   }
 </script>

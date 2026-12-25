@@ -12,7 +12,8 @@
 
 1. **Read what Laufzeit says.** For the most common causes it names what's wrong, and where a click
    can solve it, offers that: **Install and start again** for a missing runtime such as `MSVCP140.dll`
-   or .NET, **Use OpenGL and start again** when there's no working Vulkan driver.
+   or .NET, **Use OpenGL and start again** when there's no working Vulkan driver. On another page of the
+   window, a message at the bottom right leads to the game.
 2. **Read the log.** After any other failed start the game shows the exit status and a **Show log**
    button. The log contains everything Wine/Proton and the game printed. The last lines usually name the
    problem, such as a missing DLL.

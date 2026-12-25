@@ -412,3 +412,65 @@ fn a_game_that_cant_start_ends_with_an_error() {
     let run = home.run(&["--run", id]);
     assert_eq!(run.status.code(), Some(1), "{}", home.all_output(&run));
 }
+
+#[test]
+fn a_reader_that_stopped_is_no_crash() {
+    let home = Home::new();
+    let mut command = home.laufzeit(&["--json", "runner", "list"]);
+    let mut child = command.spawn().unwrap();
+    drop(child.stdout.take());
+    let status = child.wait().unwrap();
+    let stderr = fs::read_to_string(home.path("stderr")).unwrap_or_default();
+    assert!(status.success(), "{status}: {stderr}");
+}
+
+#[test]
+fn a_result_that_cant_be_written_is_an_error() {
+    let home = Home::new();
+    let mut command = home.laufzeit(&["--json", "runner", "list"]);
+    let full = fs::File::create("/dev/full").unwrap();
+    let status = command.stdout(full).status().unwrap();
+    assert!(!status.success(), "{status}");
+}
+
+/// A config from before prefixes were noted by their `pfx`, first read while
+/// the drive with the game's prefix isn't there.
+#[test]
+fn a_prefix_on_a_drive_that_was_gone_is_still_found() {
+    let home = Home::new();
+    home.add_game("Quake", "quake.exe", "drive/compat");
+    let config = home.path("config/com.tristan.laufzeit/config.json");
+    let mut old: Value = serde_json::from_str(&fs::read_to_string(&config).unwrap()).unwrap();
+    old.as_object_mut().unwrap().remove("config_version");
+    fs::write(&config, old.to_string()).unwrap();
+    let _ = fs::remove_dir_all(home.path("drive"));
+
+    home.json(&["game", "edit", "quake", "--name", "Quake II"]);
+    fs::create_dir_all(home.path("drive/compat/pfx/drive_c")).unwrap();
+
+    let games = home.json(&["game", "list"]);
+    let prefix = home.path("drive/compat/pfx");
+    assert_eq!(games[0]["prefix_path"], prefix.to_str().unwrap());
+}
+
+/// Wine linked `Documents` to the user's before the first setup failed: the
+/// next one still gives the prefix its own.
+#[test]
+fn a_prefix_set_up_at_the_second_try_has_its_own_documents() {
+    let home = Home::new();
+    let mine = home.path("home/Documents");
+    let user = home.path("prefix/drive_c/users/steamuser");
+    fs::create_dir_all(&mine).unwrap();
+    fs::create_dir_all(&user).unwrap();
+    std::os::unix::fs::symlink(&mine, user.join("Documents")).unwrap();
+    fs::write(home.path("prefix/.laufzeit-setup"), "").unwrap();
+    if is_root() {
+        give_to_nobody(home.dir.path());
+    }
+    home.add_game("Quake", "quake.exe", "prefix");
+    let (launch, _) = home.launch("quake", "prefix");
+    home.json(&["game", "stop", "quake"]);
+    launch.finish();
+    assert!(!user.join("Documents").is_symlink());
+    assert!(mine.is_dir());
+}

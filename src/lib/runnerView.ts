@@ -1,3 +1,4 @@
+import { compareNames } from "#lib/compareNames.ts";
 import { searchText } from "#lib/libraryView.ts";
 import { newestFirst } from "#lib/stores/runners.ts";
 import type { Game, Runner } from "#lib/types.ts";
@@ -24,7 +25,7 @@ export function runnerEntries(runners: Runner[], games: Game[]): RunnerEntry[] {
   const byRunner = Map.groupBy(games, (game) => game.runner_id);
   return newestFirst(runners).map((runner) => ({
     runner,
-    games: (byRunner.get(runner.id) ?? []).toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
+    games: (byRunner.get(runner.id) ?? []).toSorted((a, b) => compareNames(a.name, b.name)),
   }));
 }
 

@@ -6,6 +6,8 @@ use std::time::SystemTime;
 
 use serde::Serialize;
 
+use crate::commands::saves::user_profile;
+
 /// An `.exe` shortcut target found among the `.lnk` files an installer
 /// created inside a prefix's Desktop/Start Menu, used to guess which exe is
 /// the actual game once its installer has finished (see `run_installer` in
@@ -42,14 +44,15 @@ const NOISE_PATTERNS: &[&str] = &[
     "dotnet",
 ];
 
-/// Directories, relative to a prefix's `drive_c`, that installers commonly
-/// drop shortcuts into — both wine's classic (XP-style) layout and the
-/// Vista+ layout some runners configure instead, for both the (steered, see
-/// `steer_profile_to_steamuser`) `steamuser` profile and `Public`.
-const SHORTCUT_DIRS: &[&str] = &[
-    "users/steamuser/Desktop",
-    "users/steamuser/Start Menu/Programs",
-    "users/steamuser/AppData/Roaming/Microsoft/Windows/Start Menu/Programs",
+/// Directories that installers commonly drop shortcuts into, in the user's
+/// profile and in `Public`: both wine's classic (XP-style) layout and the
+/// Vista+ one some runners configure instead.
+const USER_SHORTCUT_DIRS: &[&str] = &[
+    "Desktop",
+    "Start Menu/Programs",
+    "AppData/Roaming/Microsoft/Windows/Start Menu/Programs",
+];
+const PUBLIC_SHORTCUT_DIRS: &[&str] = &[
     "users/Public/Desktop",
     "users/Public/Start Menu/Programs",
     "ProgramData/Microsoft/Windows/Start Menu/Programs",
@@ -68,8 +71,11 @@ pub fn find_recently_created_shortcuts(
 ) -> Vec<DetectedShortcut> {
     let drive_c = prefix_path.join("drive_c");
     let mut lnk_files = Vec::new();
-    for dir in SHORTCUT_DIRS {
-        collect_lnk_files(&drive_c.join(dir), 4, &mut lnk_files);
+    let user = user_profile(&drive_c.join("users"));
+    let of_user = USER_SHORTCUT_DIRS.iter().map(|dir| user.join(dir));
+    let public = PUBLIC_SHORTCUT_DIRS.iter().map(|dir| drive_c.join(dir));
+    for dir in of_user.chain(public) {
+        collect_lnk_files(&dir, 4, &mut lnk_files);
     }
 
     let mut seen_targets = HashSet::new();

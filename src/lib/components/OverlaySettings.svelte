@@ -4,11 +4,11 @@
   import OverlayEditor from "#lib/components/OverlayEditor.svelte";
   import SettingsPanel from "#lib/components/SettingsPanel.svelte";
   import { mangoHudConfig, refreshMangoHudConfig, saveMangoHudConfig } from "#lib/stores/mangohud.ts";
-  import type { MangoHudConfig } from "#lib/types.ts";
-  import { guardUnsaved, sameSettings } from "#lib/unsaved.ts";
+  import { SettingsDraft } from "#lib/settingsDraft.svelte.ts";
+  import { guardUnsaved } from "#lib/unsaved.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
-  let draft = $state<MangoHudConfig | null>(null);
+  const draft = new SettingsDraft(() => $mangoHudConfig);
   let saving = $state(false);
   let error = $state<unknown>(null);
   let saved = $state(false);
@@ -17,20 +17,15 @@
     refreshMangoHudConfig().catch((e) => (error = e));
   });
 
-  $effect(() => {
-    if (!draft && $mangoHudConfig) draft = { ...$mangoHudConfig };
-  });
-
-  const changed = $derived(draft !== null && !sameSettings(draft, $mangoHudConfig));
-  guardUnsaved(() => changed);
+  guardUnsaved(() => draft.changed);
 
   async function handleSave() {
-    if (!draft) return;
+    if (!draft.value) return;
     saving = true;
     error = null;
     saved = false;
     try {
-      await saveMangoHudConfig(draft);
+      await saveMangoHudConfig(draft.value);
       saved = true;
     } catch (e) {
       error = e;
@@ -43,21 +38,21 @@
 <SettingsPanel
   title={m.overlaySettings_title()}
   hint={m.overlaySettings_hint()}
-  {changed}
+  changed={draft.changed}
   {saving}
   {saved}
   error={backendError(error)}
   onSave={handleSave}
   onDiscard={() => {
-    draft = null;
+    draft.discard();
     error = null;
   }}
 >
-  {#if draft}
+  {#if draft.value}
     <OverlayEditor
-      value={draft}
+      value={draft.value}
       onchange={(patch) => {
-        draft = { ...draft!, ...patch };
+        draft.value = { ...draft.value!, ...patch };
         saved = false;
       }}
     />

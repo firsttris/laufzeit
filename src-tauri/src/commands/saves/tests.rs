@@ -238,3 +238,21 @@ fn folders_of_the_same_name_are_each_copied_before_a_change() {
         );
     }
 }
+
+#[test]
+fn a_new_prefix_keeps_its_documents_to_itself() {
+    let mine = TestDir::new("my-documents");
+    let prefix = TestDir::new("documents-prefix");
+    let user = prefix.join("drive_c/users/steamuser");
+    fs::create_dir_all(user.join("AppData")).unwrap();
+    std::os::unix::fs::symlink(&*mine, user.join("Documents")).unwrap();
+    assert_eq!(linked_documents(&prefix), fs::canonicalize(&*mine).ok());
+    unlink_documents(&prefix).unwrap();
+    assert!(user.join("Documents").is_dir() && !user.join("Documents").is_symlink());
+    assert_eq!(linked_documents(&prefix), None);
+    assert!(mine.is_dir());
+
+    // One within the prefix, as Wine makes `My Documents`, is no problem.
+    std::os::unix::fs::symlink("Documents", user.join("My Documents")).unwrap();
+    assert_eq!(linked_documents(&prefix), None);
+}

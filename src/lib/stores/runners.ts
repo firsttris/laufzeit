@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { writable } from "svelte/store";
+import { compareNames } from "#lib/compareNames.ts";
 import type { Game, Runner, RunnerDownloadDonePayload, RunnerDownloadProgressPayload, RunnerRelease, RunnerSourceInfo } from "#lib/types.ts";
 
 export const runners = writable<Runner[]>([]);
@@ -35,7 +36,7 @@ export async function useLatestRunners(keep: string[]): Promise<void> {
 
 /** Newest first by name, its numbers compared as numbers (GE-Proton10-4 is newer than GE-Proton9-27). */
 export function newestFirst(list: Runner[]): Runner[] {
-  return [...list].sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
+  return [...list].sort((a, b) => compareNames(b.name, a.name));
 }
 
 export const runnerSources = writable<RunnerSourceInfo[]>([]);

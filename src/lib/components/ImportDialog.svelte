@@ -5,7 +5,8 @@ they're in the library with their prefixes, settings and play times. -->
   import * as m from "#lib/paraglide/messages.js";
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import { importGames, listImportableGames } from "#lib/stores/gameImport.ts";
-  import { runners } from "#lib/stores/runners.ts";
+  import { showAllGames } from "#lib/stores/libraryFilter.ts";
+  import { refreshRunners, runners, runnersLoaded } from "#lib/stores/runners.ts";
   import type { ImportableGame } from "#lib/types.ts";
   import FirstRunner from "./FirstRunner.svelte";
   import Modal from "./Modal.svelte";
@@ -30,6 +31,8 @@ they're in the library with their prefixes, settings and play times. -->
     games = null;
     error = null;
     chosen = [];
+    // Nothing else has asked for them yet in an empty library.
+    refreshRunners().catch((e) => (error = e));
     try {
       games = await listImportableGames();
       chosen = available.map((game) => game.key);
@@ -43,6 +46,7 @@ they're in the library with their prefixes, settings and play times. -->
     error = null;
     try {
       await importGames(chosen);
+      showAllGames();
       onClose();
     } catch (e) {
       error = e;
@@ -84,7 +88,7 @@ they're in the library with their prefixes, settings and play times. -->
       {#if fromStore}
         <p class="muted">{m.import_storeHint()}</p>
       {/if}
-      {#if $runners.length === 0}
+      {#if $runnersLoaded && $runners.length === 0}
         <FirstRunner />
       {/if}
     {:else}

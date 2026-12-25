@@ -3,14 +3,11 @@
   import * as m from "#lib/paraglide/messages.js";
   import { onMount } from "svelte";
   import { steamGridDbConfig, refreshSteamGridDbConfig, saveSteamGridDbConfig } from "#lib/stores/steamgriddb.ts";
-  import type { SteamGridDbConfig } from "#lib/types.ts";
+  import { SettingsDraft } from "#lib/settingsDraft.svelte.ts";
   import { guardUnsaved } from "#lib/unsaved.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
-  const FALLBACK: SteamGridDbConfig = { api_key: "" };
-
-  let config = $state<SteamGridDbConfig>({ ...FALLBACK });
-  let initialized = $state(false);
+  const draft = new SettingsDraft(() => ({ api_key: $steamGridDbConfig?.api_key ?? "" }));
   let saving = $state(false);
   let error = $state<unknown>(null);
   let saved = $state(false);
@@ -19,14 +16,7 @@
     refreshSteamGridDbConfig().catch((e) => (error = e));
   });
 
-  $effect(() => {
-    if (!initialized && $steamGridDbConfig) {
-      config = { ...$steamGridDbConfig, api_key: $steamGridDbConfig.api_key ?? "" };
-      initialized = true;
-    }
-  });
-
-  const changed = $derived(initialized && (config.api_key?.trim() ?? "") !== ($steamGridDbConfig?.api_key ?? ""));
+  const changed = $derived(draft.value.api_key.trim() !== ($steamGridDbConfig?.api_key ?? ""));
   guardUnsaved(() => changed);
 
   async function handleSave() {
@@ -34,7 +24,7 @@
     error = null;
     saved = false;
     try {
-      await saveSteamGridDbConfig({ api_key: config.api_key?.trim() || null });
+      await saveSteamGridDbConfig({ api_key: draft.value.api_key.trim() || null });
       saved = true;
     } catch (e) {
       error = e;
@@ -53,14 +43,14 @@
   error={backendError(error)}
   onSave={handleSave}
   onDiscard={() => {
-    initialized = false;
+    draft.discard();
     error = null;
   }}
 >
   <div class="card-box">
     <label>
       {m.steamGridDbSettings_apiKeyLabel()}
-      <input type="password" placeholder={m.steamGridDbSettings_apiKeyPlaceholder()} bind:value={config.api_key} oninput={() => (saved = false)}>
+      <input type="password" placeholder={m.steamGridDbSettings_apiKeyPlaceholder()} bind:value={draft.value.api_key} oninput={() => (saved = false)}>
     </label>
   </div>
 </SettingsPanel>

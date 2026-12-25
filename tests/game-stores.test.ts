@@ -273,6 +273,20 @@ describe("updates", () => {
     await stores.checkStoreUpdates();
   });
 
+  it("asks again every hour while Laufzeit runs on", async () => {
+    vi.useFakeTimers();
+    invoke.mockReset().mockResolvedValue(false);
+    const stop = stores.watchStoreUpdates();
+    expect(invoke).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
+    expect(invoke).toHaveBeenCalledTimes(9);
+    expect(invoke).toHaveBeenLastCalledWith("check_store_updates", { store: "amazon", force: false });
+    stop();
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+    expect(invoke).toHaveBeenCalledTimes(9);
+    vi.useRealTimers();
+  });
+
   it("tries the same again after a failed repair", async () => {
     const actions: unknown[] = [];
     invoke.mockImplementation(async (command: string, args: { action: string }) => {

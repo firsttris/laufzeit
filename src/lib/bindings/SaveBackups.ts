@@ -12,4 +12,9 @@ backups: Array<SaveBackup>,
 /**
  * The other games in the prefix, whose saves are in the backup too.
  */
-shared_with: Array<string>, };
+shared_with: Array<string>, 
+/**
+ * Where the prefix's `Documents` leads, if that's a folder of the user's:
+ * saves in there aren't in the backup.
+ */
+linked_documents: string | null, };

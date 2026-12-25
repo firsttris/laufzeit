@@ -350,7 +350,7 @@
   "runnerSelect_fixedGroup": "Feste Version",
   "runnerList_empty": "Keine Runner gefunden. Lege Proton- oder Wine-Builds im Runner-Verzeichnis ab.",
   "runnerList_used": "Verwendet",
-  "runnerList_searchPlaceholder": "Nach Runner oder Spiel suchen",
+  "runnerList_searchPlaceholder": "Runner oder Spiel…",
   "runnerList_sortLabel": "Runner sortieren",
   "runnerList_sortName": "Neueste zuerst",
   "runnerList_filterLabel": "Runner anzeigen",
@@ -994,6 +994,7 @@
   "saves_title": "Spielstände",
   "saves_none": "Noch keine Sicherung der Spielstände.",
   "saves_shared": "Der Prefix wird geteilt, in der Sicherung sind also auch die Spielstände von: {games}.",
+  "saves_linkedDocuments": "Der Prefix dieses Spiels nutzt deinen eigenen Ordner {path} als „Dokumente“. Spielstände darin sind nicht im Backup.",
   "saves_backUp": "Jetzt sichern",
   "saves_busy": "Einen Moment…",
   "saves_restore": "Wiederherstellen",
@@ -1010,7 +1011,16 @@
   "import_title": "Aus Heroic oder Lutris übernehmen",
   "import_looking": "Suche nach Spielen…",
   "import_hint": "Die Spiele kommen mit Prefix, Einstellungen und Spielzeit. Nichts wird verschoben, sie laufen also auch im anderen Launcher weiter.",
-  "import_all": "Alle {count} Spiele",
+  "import_all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} Spiel",
+        "countPlural=other": "Alle {count} Spiele"
+      }
+    }
+  ],
   "import_storeHint": "Spiele aus Stores starten ohne deren Anmeldung. Verlangt ein Spiel sie, installiere es stattdessen in Laufzeit aus dem Store.",
   "import_none": "In Heroic und Lutris sind keine installierten Windows-Spiele zu finden.",
   "import_allThere": "Alle Spiele aus Heroic und Lutris sind schon in deiner Bibliothek.",
@@ -1043,5 +1053,13 @@
   "cloudSaves_keepLocal": "Die von hier",
   "cloudSaves_keepCloud": "Die von {store}",
   "cloudSaves_failed": "Die Spielstände wurden nicht abgeglichen: {error}",
-  "nav_settings": "Einstellungen"
+  "nav_settings": "Einstellungen",
+  "installDialog_notAdded": "Das Setup ist durch, aber das Spiel ist noch nicht in deiner Bibliothek.",
+  "githubSettings_tokenLabel": "GitHub-Token",
+  "runnerDownloads_progressLabel": "Downloadfortschritt von {name}",
+  "gameForm_tabs": "Einstellungen des Spiels",
+  "renderError_title": "Das ließ sich nicht anzeigen",
+  "renderError_hint": "Deine Spiele und Einstellungen sind sicher. Lade das Fenster neu, um weiterzumachen.",
+  "renderError_reload": "Neu laden",
+  "toasts_showGame": "Spiel anzeigen"
 }

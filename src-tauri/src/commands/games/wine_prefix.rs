@@ -12,6 +12,7 @@ use super::prefix_setup::{
 use super::{append_log_note, log_stdio};
 use crate::commands::graphics_layers::{ensure_directx_layer_cache, ensure_wine_mono_msi};
 use crate::commands::runners::{runner_command, wine_binary};
+use crate::commands::saves::{linked_documents, unlink_documents};
 use crate::models::Runner;
 
 /// Symlinks `dst_path` to `src_path`'s fully-resolved target, replacing
@@ -209,6 +210,9 @@ pub(super) async fn set_up_wine_prefix(
     if fresh || outdated {
         on_initializing();
         let marker = prefix_path.join(SETUP_MARKER);
+        // Not by a first setup that failed or was cut off.
+        let linked_before =
+            (outdated || !marker.exists()) && linked_documents(prefix_path).is_some();
         discard_half_setup(prefix_path)?;
         let kind = if outdated { SETUP_IS_UPDATE } else { "" };
         let locked = fs::File::create(&marker)
@@ -232,6 +236,11 @@ pub(super) async fn set_up_wine_prefix(
             .map_err(|e| format!("Could not initialize prefix: {e}"))?;
         if !status.success() && fresh {
             return Err(format!("Prefix initialization failed with status {status}"));
+        }
+        // Wine links an empty `Documents` to the user's, where a game's saves
+        // are in no backup. One that was linked before may have saves in it.
+        if !linked_before {
+            let _ = unlink_documents(prefix_path);
         }
         let _ = fs::remove_file(&marker);
     }

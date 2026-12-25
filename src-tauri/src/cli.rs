@@ -526,6 +526,17 @@ async fn execute(app: &AppHandle, cli: Cli) -> Result<(), AppError> {
     }
 }
 
+/// `println!`, which panics when whoever reads has stopped (`… | head`).
+fn say(line: &str) -> Result<(), String> {
+    use std::io::{ErrorKind, Write};
+    match writeln!(std::io::stdout(), "{line}") {
+        Err(e) if e.kind() != ErrorKind::BrokenPipe => {
+            Err(format!("Could not write the result: {e}"))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// How results are printed: as text for a person, or as JSON.
 #[derive(Clone, Copy)]
 struct Out {
@@ -538,11 +549,11 @@ impl Out {
         if self.json {
             let json = serde_json::to_string_pretty(value)
                 .map_err(|e| format!("Could not serialize the result: {e}"))?;
-            println!("{json}");
+            say(&json)?;
         } else {
             let text = text();
             if !text.is_empty() {
-                println!("{text}");
+                say(&text)?;
             }
         }
         Ok(())

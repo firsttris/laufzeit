@@ -1,16 +1,17 @@
-use crate::error::AppError;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager, State};
 
-use crate::commands::github::read_token;
-use crate::commands::runner_downloads::{replace_dir, restore_replaced_dir, with_optional_auth};
+use crate::commands::github::{self, read_token, GitHubAsset, GitHubRelease};
+use crate::commands::runner_downloads::{replace_dir, restore_replaced_dir};
 use crate::config::{lock_file, ConfigState};
 use crate::env::{self, Env};
+use crate::error::AppError;
 use crate::host_env::host_data_home;
+use crate::locale::Locale;
 
 /// umu-launcher (https://github.com/Open-Wine-Components/umu-launcher) is
 /// what every Proton runner is launched through — see `launch_game`. It runs
@@ -50,10 +51,6 @@ fn release_zipapp_asset(assets: &[GitHubAsset]) -> Option<&GitHubAsset> {
     assets
         .iter()
         .find(|asset| asset.name.ends_with("-zipapp.tar"))
-}
-
-fn asset_sha256_hex(asset: &GitHubAsset) -> Option<&str> {
-    asset.digest.as_deref()?.strip_prefix("sha256:")
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -97,60 +94,31 @@ fn runtime_dir_complete(dir: &Path) -> bool {
         .unwrap_or(false)
 }
 
-#[derive(Deserialize)]
-struct GitHubAsset {
-    name: String,
-    browser_download_url: String,
-    /// `sha256:<hex>`, computed by GitHub itself on upload. umu doesn't
-    /// publish a separate checksum file for its zipapp, so this is what the
-    /// download gets verified against.
-    digest: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct GitHubRelease {
-    tag_name: String,
-    assets: Vec<GitHubAsset>,
-}
-
-async fn latest_release(token: Option<&str>) -> Result<GitHubRelease, String> {
-    let url = format!("https://api.github.com/repos/{UMU_REPO}/releases/latest");
-    let response = with_optional_auth(crate::http::client().get(url), token)
-        .send()
-        .await
-        .map_err(|e| format!("Could not reach GitHub: {e}"))?;
-    if !response.status().is_success() {
-        return Err(format!("GitHub API returned status {}", response.status()));
-    }
-    response
-        .json()
-        .await
-        .map_err(|e| format!("Could not parse GitHub response: {e}"))
+async fn latest_release(token: Option<&str>) -> Result<GitHubRelease, AppError> {
+    github::release(UMU_REPO, None, token).await
 }
 
 /// Downloads the latest umu release's zipapp, verifies it and swaps it in
 /// place of whatever copy was there before (see `replace_dir`). Unpacked
 /// into a staging directory first, so a failed or interrupted update never
 /// leaves a half-extracted copy behind in place of a working one.
-async fn install_latest(app: &AppHandle, token: Option<&str>) -> Result<UmuStatus, String> {
+async fn install_latest(app: &AppHandle, token: Option<&str>) -> Result<UmuStatus, AppError> {
     let release = latest_release(token).await?;
 
     let asset = release_zipapp_asset(&release.assets)
         .ok_or_else(|| format!("umu {} has no zipapp release asset", release.tag_name))?;
-    let expected = asset_sha256_hex(asset)
+    let expected = asset
+        .sha256()
         .ok_or_else(|| format!("GitHub reported no SHA-256 digest for {}", asset.name))?
         .to_string();
 
-    let bytes = with_optional_auth(
-        crate::http::client().get(&asset.browser_download_url),
-        token,
-    )
-    .send()
-    .await
-    .map_err(|e| format!("Could not download {}: {e}", asset.name))?
-    .bytes()
-    .await
-    .map_err(|e| format!("Could not download {}: {e}", asset.name))?;
+    // umu publishes no checksum file for its zipapp, so GitHub's digest is
+    // what the download gets verified against.
+    let bytes = crate::http::download(&asset.browser_download_url)
+        .await?
+        .bytes()
+        .await
+        .map_err(|e| format!("Could not download {}: {e}", asset.name))?;
 
     let actual = hex::encode(Sha256::digest(&bytes));
     if !actual.eq_ignore_ascii_case(&expected) {
@@ -158,7 +126,8 @@ async fn install_latest(app: &AppHandle, token: Option<&str>) -> Result<UmuStatu
             "Checksum mismatch for {}: expected {expected}, got {actual} — \
              the download is corrupted or incomplete",
             asset.name
-        ));
+        )
+        .into());
     }
 
     let dir = umu_dir(app)?;
@@ -225,7 +194,9 @@ pub async fn ensure_umu(app: &AppHandle, token: Option<&str>) -> Result<PathBuf,
         let _between_processes = lock_install(&dir).await?;
         // Another launch may have installed it while this one waited.
         if !path.is_file() {
-            install_latest(app, token).await?;
+            install_latest(app, token)
+                .await
+                .map_err(|e| e.localized(Locale::En))?;
         }
     }
     Ok(path)
@@ -289,9 +260,7 @@ pub async fn install_umu(
     let token = read_token(&state);
     let _lock = INSTALL_LOCK.lock().await;
     let _between_processes = lock_install(&umu_dir(&app)?).await?;
-    install_latest(&app, token.as_deref())
-        .await
-        .map_err(AppError::from)
+    install_latest(&app, token.as_deref()).await
 }
 
 #[cfg(test)]

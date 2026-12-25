@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { prettifyExeName } from "#lib/gameName.ts";
 import { formatEnvVars, invalidEnvLines, parseEnvVars } from "#lib/envVars.ts";
-import { sameBlock, sameFields } from "#lib/settings.ts";
+import { numberIn, sameBlock, sameFields } from "#lib/settings.ts";
 import { loadAll } from "#lib/load.ts";
 import { backendError, setLocale } from "#lib/i18n/index.svelte.ts";
 import { prefixRunner } from "#lib/stores/runners.ts";
@@ -44,6 +44,13 @@ describe("override folding", () => {
     expect(sameBlock(gamescope, { enabled: false, width: 1280, fullscreen: false })).toBe(true);
     expect(sameBlock({ ...gamescope, enabled: true }, { enabled: true, width: 1280, fullscreen: true })).toBe(false);
     expect(sameBlock({ ...gamescope, enabled: true }, { ...gamescope, enabled: true })).toBe(true);
+  });
+});
+
+describe("numberIn", () => {
+  it("brings a typed number into the field's range", () => {
+    const typed = (valueAsNumber: number) => numberIn({ valueAsNumber, min: "1", max: "365" });
+    expect([typed(7), typed(2.4), typed(9999), typed(-5), typed(0), typed(Number.NaN)]).toEqual([7, 2, 365, 1, 1, 1]);
   });
 });
 

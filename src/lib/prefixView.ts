@@ -1,4 +1,5 @@
 import type { Game, PrefixInfo, PrefixState } from "#lib/types.ts";
+import { compareNames } from "#lib/compareNames.ts";
 import { searchText } from "#lib/libraryView.ts";
 
 // What the prefixes page and the prefix pickers show: each prefix with the
@@ -89,7 +90,7 @@ export function prefixEntries(prefixes: PrefixInfo[], games: Game[], states: Rec
     return {
       path: prefix.path,
       state: states[prefix.path] ?? null,
-      games: (byPath.get(path) ?? []).sort((a, b) => a.name.localeCompare(b.name)),
+      games: (byPath.get(path) ?? []).sort((a, b) => compareNames(a.name, b.name)),
       root,
       rest: root ? path.slice(root.length + 1) : path,
     };
@@ -125,14 +126,14 @@ export function matchesQuery(entry: PrefixEntry, query: string): boolean {
 }
 
 export function sortPrefixes(entries: PrefixEntry[], sort: PrefixSort): PrefixEntry[] {
-  const byPath = (a: PrefixEntry, b: PrefixEntry) => a.path.localeCompare(b.path);
+  const byPath = (a: PrefixEntry, b: PrefixEntry) => compareNames(a.path, b.path);
   // Unused ones have no name to go by, so they come last, by path.
   const byName = (a: PrefixEntry, b: PrefixEntry) => {
     const [nameA, nameB] = [a.games[0]?.name, b.games[0]?.name];
     if (nameA === undefined || nameB === undefined) {
       return Number(nameA === undefined) - Number(nameB === undefined) || byPath(a, b);
     }
-    return nameA.localeCompare(nameB) || byPath(a, b);
+    return compareNames(nameA, nameB) || byPath(a, b);
   };
   const sorted = [...entries];
   switch (sort) {
@@ -188,7 +189,7 @@ export function prefixOptions(prefixes: PrefixInfo[], games: Game[]): PrefixOpti
   for (const option of options) {
     if ((seen.get(option.label) ?? 0) > 1) option.label = option.path;
   }
-  return options.sort((a, b) => a.label.localeCompare(b.label));
+  return options.sort((a, b) => compareNames(a.label, b.label));
 }
 
 /**

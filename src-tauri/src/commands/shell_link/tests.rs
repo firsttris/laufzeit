@@ -130,3 +130,24 @@ fn reads_names_in_the_western_codepage_and_in_utf8() {
     );
     assert_eq!(read("C:\\Glück\0".as_bytes()), "C:\\Glück");
 }
+
+#[test]
+fn finds_shortcuts_of_a_prefix_with_another_user() {
+    let prefix = temp_path("other-user");
+    let desktop = prefix.join("drive_c/users/deck/Desktop");
+    fs::create_dir_all(&desktop).unwrap();
+    fs::create_dir_all(prefix.join("drive_c/users/steamuser")).unwrap();
+    fs::create_dir_all(prefix.join("drive_c/Game")).unwrap();
+    fs::write(prefix.join("drive_c/Game/game.exe"), "").unwrap();
+    fs::create_dir_all(prefix.join("dosdevices")).unwrap();
+    symlink("../drive_c", prefix.join("dosdevices/c:")).unwrap();
+    // Only the header's flag for link info, and that.
+    let mut link = vec![0u8; 0x4c];
+    link[0] = 0x4c;
+    link[0x14] = 0b10;
+    link.extend(build_ascii_link_info("C:\\Game\\", "game.exe"));
+    fs::write(desktop.join("Game.lnk"), link).unwrap();
+    let found = super::find_recently_created_shortcuts(&prefix, std::time::SystemTime::UNIX_EPOCH);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].name, "Game");
+}

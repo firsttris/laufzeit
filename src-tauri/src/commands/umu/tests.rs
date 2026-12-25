@@ -10,6 +10,7 @@ fn zipapp_asset(name: &str, digest: Option<&str>) -> GitHubAsset {
         name: name.to_string(),
         browser_download_url: "https://example.invalid/umu.tar".to_string(),
         digest: digest.map(str::to_string),
+        ..Default::default()
     }
 }
 
@@ -23,7 +24,7 @@ fn release_helpers_pick_zipapp_and_digest() {
     let asset = release_zipapp_asset(&assets).unwrap();
 
     assert_eq!(asset.name, "umu-0.1.0-zipapp.tar");
-    assert_eq!(asset_sha256_hex(asset), Some("abc123"));
+    assert_eq!(asset.sha256(), Some("abc123"));
 }
 
 #[test]
@@ -31,8 +32,8 @@ fn release_helpers_reject_missing_or_malformed_digest() {
     let missing = zipapp_asset("umu-0.1.0-zipapp.tar", None);
     let malformed = zipapp_asset("umu-0.1.0-zipapp.tar", Some("md5:abc123"));
 
-    assert_eq!(asset_sha256_hex(&missing), None);
-    assert_eq!(asset_sha256_hex(&malformed), None);
+    assert_eq!(missing.sha256(), None);
+    assert_eq!(malformed.sha256(), None);
 }
 
 #[test]

@@ -229,6 +229,18 @@ export async function checkStoreUpdates(force = false): Promise<void> {
   if (force && failed) throw failed.reason;
 }
 
+const HOUR = 60 * 60 * 1000;
+
+/** Asks now and every hour: Laufzeit runs on in the tray for days. The backend asks a store once in 20 hours at most. */
+export function watchStoreUpdates(): () => void {
+  const look = () => {
+    checkStoreUpdates().catch(() => {});
+  };
+  look();
+  const timer = setInterval(look, HOUR);
+  return () => clearInterval(timer);
+}
+
 /** The library's game first, then the store's: between the two answers the game is never in neither. */
 async function refreshInstalled(): Promise<void> {
   await Promise.allSettled([refreshGames().finally(() => refreshStoreGames()), refreshPrefixes(), refreshPartials()]);

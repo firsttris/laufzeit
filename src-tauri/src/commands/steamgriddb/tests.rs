@@ -39,6 +39,7 @@ fn sample_game(id: Uuid, name: &str) -> Game {
 
 fn sample_config(games: Vec<Game>) -> AppConfig {
     AppConfig {
+        config_version: 0,
         runners_dir: PathBuf::from("/runners"),
         prefixes: Vec::<PrefixInfo>::new(),
         games,

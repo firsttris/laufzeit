@@ -6,11 +6,11 @@
   import SettingsPanel from "#lib/components/SettingsPanel.svelte";
   import { performanceConfig, refreshPerformanceConfig, savePerformanceConfig } from "#lib/stores/performance.ts";
   import { maxMapCountStatus, refreshMaxMapCountStatus, fixMaxMapCount } from "#lib/stores/system.ts";
-  import type { PerformanceConfig } from "#lib/types.ts";
-  import { guardUnsaved, sameSettings } from "#lib/unsaved.ts";
+  import { SettingsDraft } from "#lib/settingsDraft.svelte.ts";
+  import { guardUnsaved } from "#lib/unsaved.ts";
   import { backendError, getLocale } from "#lib/i18n/index.svelte.ts";
 
-  let draft = $state<PerformanceConfig | null>(null);
+  const draft = new SettingsDraft(() => $performanceConfig);
   let saving = $state(false);
   let error = $state<unknown>(null);
   let saved = $state(false);
@@ -20,10 +20,6 @@
 
   onMount(() => {
     loadAll(refreshPerformanceConfig(), refreshMaxMapCountStatus()).catch((e) => (error = e));
-  });
-
-  $effect(() => {
-    if (!draft && $performanceConfig) draft = { ...$performanceConfig };
   });
 
   async function handleFixMapCount() {
@@ -38,16 +34,15 @@
     }
   }
 
-  const changed = $derived(draft !== null && !sameSettings(draft, $performanceConfig));
-  guardUnsaved(() => changed);
+  guardUnsaved(() => draft.changed);
 
   async function handleSave() {
-    if (!draft) return;
+    if (!draft.value) return;
     saving = true;
     error = null;
     saved = false;
     try {
-      await savePerformanceConfig(draft);
+      await savePerformanceConfig(draft.value);
       saved = true;
     } catch (e) {
       error = e;
@@ -60,21 +55,21 @@
 <SettingsPanel
   title={m.performanceSettings_title()}
   hint={m.performanceSettings_hint()}
-  {changed}
+  changed={draft.changed}
   {saving}
   {saved}
   error={backendError(error)}
   onSave={handleSave}
   onDiscard={() => {
-    draft = null;
+    draft.discard();
     error = null;
   }}
 >
-  {#if draft}
+  {#if draft.value}
     <PerformanceEditor
-      value={draft}
+      value={draft.value}
       onchange={(patch) => {
-        draft = { ...draft!, ...patch };
+        draft.value = { ...draft.value!, ...patch };
         saved = false;
       }}
     />

@@ -162,6 +162,28 @@ fn launch_options(launch: &OwnLaunch, game_id: Uuid) -> String {
         .join(" ")
 }
 
+/// The launch options of an earlier export for `launch`. The user's own
+/// additions stay (`gamemoderun %command% …`), but not how a Flatpak starts
+/// Laufzeit when this isn't one, nor the other way round.
+fn updated_options(existing: &str, launch: &OwnLaunch, game_id: Uuid) -> String {
+    const PROGRAM: &str = "%command%";
+    let options = launch_options(launch, game_id);
+    let Some((before, after)) = existing.split_once(&format!("--run {game_id}")) else {
+        return options;
+    };
+    let args_at = before.rfind(PROGRAM).map_or(0, |at| at + PROGRAM.len());
+    let (own, args) = before.split_at(args_at);
+    let same_build = match launch.args.last() {
+        Some(app_id) => args.contains(app_id),
+        None => !args.trim_start().starts_with("run "),
+    };
+    if same_build {
+        return existing.to_string();
+    }
+    let space = if own.is_empty() { "" } else { " " };
+    format!("{own}{space}{options}{after}")
+}
+
 /// The index of the game's existing shortcut, recognized by its launch
 /// options.
 fn find_shortcut(shortcuts: &Map, game_id: Uuid) -> Option<usize> {
@@ -230,11 +252,11 @@ fn upsert_shortcut(
         "icon",
         Value::String(icon.map(|p| p.display().to_string()).unwrap_or_default()),
     );
-    binary_vdf::set(
-        fields,
-        "LaunchOptions",
-        Value::String(launch_options(launch, game.id)),
-    );
+    let options = match binary_vdf::get(fields, "LaunchOptions") {
+        Some(Value::String(existing)) => updated_options(existing, launch, game.id),
+        _ => launch_options(launch, game.id),
+    };
+    binary_vdf::set(fields, "LaunchOptions", Value::String(options));
 
     renumber(shortcuts);
 }

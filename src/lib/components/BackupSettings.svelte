@@ -19,6 +19,7 @@
     restoreBackup,
     saveBackupConfig,
   } from "#lib/stores/backup.ts";
+  import { numberIn } from "#lib/settings.ts";
   import { backendError, getLocale } from "#lib/i18n/index.svelte.ts";
   import { formatBytes } from "#lib/stores/gameStores.ts";
   import ConfirmDialog from "./ConfirmDialog.svelte";
@@ -68,20 +69,32 @@
     }
   }
 
-  // Saved on every change; the backend brings the numbers into range.
+  // Saved on every change, on top of what's saved by then: restoring a backup
+  // on the command line changes these too.
   async function saveSettings(change: Partial<BackupConfig>) {
     if (!settings) return;
     error = null;
     try {
-      settings = await saveBackupConfig({ ...settings, ...change });
+      settings = await saveBackupConfig({ ...(await getBackupConfig()), ...change });
     } catch (e) {
       error = e;
     }
   }
 
+  async function saveNumber(input: HTMLInputElement, key: "interval_days" | "keep") {
+    await saveSettings({ [key]: numberIn(input) });
+    // Written back: if it's the one from before, Svelte sees nothing to update.
+    if (settings) input.valueAsNumber = settings[key];
+  }
+
   async function browseDir() {
-    const selected = await open({ directory: true, defaultPath: settings?.dir ?? undefined });
-    if (typeof selected === "string") saveSettings({ dir: selected });
+    error = null;
+    try {
+      const selected = await open({ directory: true, defaultPath: settings?.dir ?? undefined });
+      if (typeof selected === "string") await saveSettings({ dir: selected });
+    } catch (e) {
+      error = e;
+    }
   }
 
   function create() {
@@ -193,17 +206,11 @@
           <div class="fields">
             <label>
               {m.backup_intervalLabel()}
-              <input
-                type="number"
-                min="1"
-                max="365"
-                value={settings.interval_days}
-                onchange={(e) => saveSettings({ interval_days: e.currentTarget.valueAsNumber || 1 })}
-              >
+              <input type="number" min="1" max="365" value={settings.interval_days} onchange={(e) => saveNumber(e.currentTarget, "interval_days")}>
             </label>
             <label>
               {m.backup_keepLabel()}
-              <input type="number" min="1" max="100" value={settings.keep} onchange={(e) => saveSettings({ keep: e.currentTarget.valueAsNumber || 1 })}>
+              <input type="number" min="1" max="100" value={settings.keep} onchange={(e) => saveNumber(e.currentTarget, "keep")}>
               <span class="hint">{m.backup_keepHint()}</span>
             </label>
           </div>

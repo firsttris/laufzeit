@@ -267,3 +267,16 @@ fn a_store_status_or_artwork_kind_a_newer_version_added_doesnt_either() {
     assert_eq!(config.stores.install_dirs.len(), 1);
     assert_eq!(config.library.tested.keys().collect::<Vec<_>>(), ["a"]);
 }
+
+#[test]
+fn a_linked_config_stays_a_link() {
+    let dir = TestDir::new("linked-config");
+    fs::create_dir_all(dir.join("dotfiles")).unwrap();
+    fs::write(dir.join("dotfiles/laufzeit.json"), "old").unwrap();
+    let path = dir.join("config.json");
+    std::os::unix::fs::symlink("dotfiles/laufzeit.json", &path).unwrap();
+    write_private_file(&path, b"new").unwrap();
+    assert!(path.is_symlink());
+    let written = fs::read_to_string(dir.join("dotfiles/laufzeit.json")).unwrap();
+    assert_eq!(written, "new");
+}

@@ -28,7 +28,7 @@ The **Library** shows your games as cover cards (grid view) or as a compact list
 switch with the two buttons at the right of the toolbar, and set the size of the cards with the
 slider next to them. Search filters by name (`/` jumps to it). You can sort by name, by when you last
 played, by when a game was added, by play time, or by runner. Laufzeit remembers the view, the sort,
-the filters and the card size.
+the filters and the card size; the search stays until you clear it or close the window.
 
 The library has up to three sections: **Continue playing** (the games you played last), **Installed**
 and **In your stores** (the stores' games you haven't installed yet). A click on a section's title
@@ -159,7 +159,7 @@ for the newest version on start and once a day; switch that off in the same wind
 screen, with large covers in rows (*Continue playing*, your favorites, everything installed, and what
 your stores still have for you) and the picture of the chosen game behind them. **A** opens a game's
 page with everything on it, **B** goes back, and the shoulder buttons jump from row to row. *Desktop
-view* at the top leads back.
+view* at the top leads back. A game that didn't start is marked **Error**; its page says why.
 
 It's the same library, not a second one. In the **Steam Deck's Game Mode**, and in any other Gamescope
 session, Laufzeit starts in this view by itself: add Laufzeit to Steam as a non-Steam game to have it
@@ -212,7 +212,8 @@ The **⋮** menu on a card (while you point at it) or in a list row has:
 
 **Add game** opens the game dialog. A new game only needs its **Program (.exe)**: it gets a prefix of its
 own and follows the newest runner. **Prefix, runner and more settings** opens the rest, which is what
-you see when editing a game. The **General** tab holds what every game needs:
+you see when editing a game. Once added, the game's page opens. The **General** tab holds what every
+game needs:
 
 | Field | Notes |
 | --- | --- |
@@ -254,7 +255,8 @@ For games that come as an installer:
 3. Go through the installer. While it runs, the dialog stays open.
 4. When the installer exits, Laufzeit scans the prefix's desktop and start menu for shortcuts the
    installer created. Pick the one that starts the game, or choose the `.exe` yourself.
-5. The game dialog opens with everything filled in. Check it and click **Add**.
+5. The game dialog opens with everything filled in. Check it and click **Add**. Closing the dialog
+   before that asks first, since the game isn't in your library yet.
 
 If no shortcut is found or setup failed, **Show setup log** shows what the installer printed.
 
@@ -698,7 +700,7 @@ back those up [per game](#save-games)), nor are your store logins.
   API keys and the GitHub token only go in when you tick the box.
 - **Restore from file…** replaces the library and all settings with a backup's. Laufzeit shows what's
   in it first and asks.
-- **Automatic backups** are on in a new installation: Laufzeit backs up by itself when it starts, once
+- **Automatic backups** are on in a new installation: Laufzeit backs up by itself, when it starts and while it runs, once
   the last backup is old enough (a week, or as you set it) and something changed since. The newest
   four are kept; you can change that and the folder they go to, or turn them off. If you've used
   Laufzeit since before this was the default, your setting stays as it was. Laufzeit

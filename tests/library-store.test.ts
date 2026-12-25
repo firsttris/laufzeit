@@ -55,4 +55,24 @@ describe("config changes from another process", () => {
 
     expect(get(games)).toEqual([{ id: "b", name: "Prey" }]);
   });
+
+  it("reload the settings too, so no page saves the ones from before a restore", async () => {
+    invoke.mockImplementation(async (cmd: string) => ({ from: cmd }));
+    await listenForConfigChanges();
+
+    await listeners.get("config-changed")!();
+
+    const settings = await Promise.all([
+      import("#lib/stores/performance.ts").then((s) => get(s.performanceConfig)),
+      import("#lib/stores/graphics.ts").then((s) => get(s.graphicsConfig)),
+      import("#lib/stores/mangohud.ts").then((s) => get(s.mangoHudConfig)),
+      import("#lib/stores/proton.ts").then((s) => get(s.protonConfig)),
+      import("#lib/stores/gameSources.ts").then((s) => get(s.gameSourcesConfig)),
+      import("#lib/stores/steamgriddb.ts").then((s) => get(s.steamGridDbConfig)),
+      import("#lib/stores/github.ts").then((s) => get(s.githubConfig)),
+    ]);
+    expect(settings).toEqual(
+      ["performance", "graphics", "mangohud", "proton", "game_sources", "steamgriddb", "github"].map((name) => ({ from: `get_${name}_config` })),
+    );
+  });
 });

@@ -34,27 +34,9 @@
     dismissStoreInstallError,
     uninstallStoreGame,
   } from "#lib/stores/gameStores.ts";
-  import {
-    compatibility,
-    libraryMeta,
-    libraryMetaLoaded,
-    refreshCompatibility,
-    refreshLibraryMeta,
-    setFavorite,
-    TEST_STATUSES,
-    testOf,
-  } from "#lib/stores/libraryMeta.ts";
-  import {
-    collectionCounts,
-    entriesOf,
-    libraryView,
-    recentlyPlayed,
-    sourceCounts,
-    type Collection,
-    type Entry,
-    type SortBy,
-    type Source,
-  } from "#lib/libraryView.ts";
+  import { compatibility, libraryMeta, libraryMetaLoaded, refreshCompatibility, refreshLibraryMeta, setFavorite, testOf } from "#lib/stores/libraryMeta.ts";
+  import { collectionCounts, entriesOf, libraryView, recentlyPlayed, sourceCounts, type Entry, type SortBy, type Source } from "#lib/libraryView.ts";
+  import { libraryCollection, libraryQuery, librarySource } from "#lib/stores/libraryFilter.ts";
   import { isNumberIn, isOneOf, isStringList, loadSetting, saveSetting } from "#lib/persisted.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
   import BigPicture from "./BigPicture.svelte";
@@ -114,23 +96,15 @@
   }
 
   const SORTS = ["name-asc", "name-desc", "last-played", "recently-added", "playtime", "runner"] as const satisfies readonly SortBy[];
-  const isSource = (value: unknown): value is Source => isOneOf("all", "local", "epic", "gog", "amazon")(value);
-  const isCollection = (value: unknown): value is Collection =>
-    isOneOf("all", "installed", "favorites", "hidden")(value) ||
-    (typeof value === "string" && (value.startsWith("category:") || TEST_STATUSES.some((status) => value === `tested:${status}`)));
-
   let viewMode = $state<"grid" | "list">(loadViewMode());
-  let query = $state("");
   let sortBy = $state<SortBy>(loadSetting("library-sort", "name-asc", isOneOf(...SORTS)));
-  // Where games come from: added by hand ("local") or from a store.
-  let source = $state<Source>(loadSetting("library-source", "all", isSource));
-  let collection = $state<Collection>(loadSetting("library-collection", "all", isCollection));
+  let source = $derived($librarySource);
+  let collection = $derived($libraryCollection);
+  let query = $derived($libraryQuery);
   let cardSize = $state(loadSetting("library-card-size", 170, isNumberIn(130, 260)));
   let collapsed = $state<string[]>(loadSetting("library-collapsed", [], isStringList));
 
   $effect(() => saveSetting("library-sort", sortBy));
-  $effect(() => saveSetting("library-source", source));
-  $effect(() => saveSetting("library-collection", collection));
   $effect(() => saveSetting("library-card-size", cardSize));
   $effect(() => saveSetting("library-collapsed", collapsed));
 
@@ -138,7 +112,7 @@
   // not before the categories have loaded, which would drop a kept choice.
   $effect(() => {
     if ($libraryMetaLoaded && collection.startsWith("category:") && !$libraryMeta.categories.some((c) => `category:${c.id}` === collection)) {
-      collection = "all";
+      $libraryCollection = "all";
     }
   });
 
@@ -466,13 +440,13 @@
           bind:this={searchInput}
           type="search"
           placeholder={m.gameList_toolbar_searchShortcut()}
-          bind:value={query}
+          bind:value={$libraryQuery}
           aria-label={m.gameList_toolbar_searchLabel()}
         >
       </div>
 
       {#if storesInLibrary.length > 0 || source !== "all"}
-        <select bind:value={source} aria-label={m.gameList_sources_label()}>
+        <select bind:value={$librarySource} aria-label={m.gameList_sources_label()}>
           {#each sourceOptions as option (option)}
             <option value={option}>
               {option === "all" ? m.gameList_sources_all() : option === "local" ? m.gameList_sources_local() : storeName(option)}
@@ -530,7 +504,7 @@
       </div>
     </div>
 
-    <LibraryChips bind:collection {counts} categories={$libraryMeta.categories} />
+    <LibraryChips bind:collection={$libraryCollection} {counts} categories={$libraryMeta.categories} />
   {/if}
 
   {#if loadError && !hasAnything}
@@ -666,7 +640,7 @@
     }
 
     .toolbar select {
-      flex: 0 1 9rem;
+      flex: 0 1 auto;
       min-width: 6rem;
       white-space: nowrap;
     }

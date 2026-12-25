@@ -21,6 +21,7 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import { revealItemsInDir } from "@tauri-apps/plugin-opener";
   import { prefixes, prefixStates, refreshPrefixes, refreshPrefixStates, addPrefix, deletePrefix } from "#lib/stores/prefixes.ts";
+  import { attempt } from "#lib/stores/actionError.ts";
   import { games, refreshGames } from "#lib/stores/games.ts";
   import { showLog } from "#lib/logViewer.ts";
   import GameNames from "#lib/components/GameNames.svelte";
@@ -181,9 +182,12 @@
   const runnersOf = (entry: PrefixEntry) => [...new Set(entry.games.map((g) => g.runner_id))].join(", ");
 
   async function pickFolder() {
-    const selected = await open({ directory: true });
-    if (typeof selected === "string") {
-      path = selected;
+    error = null;
+    try {
+      const selected = await open({ directory: true });
+      if (typeof selected === "string") path = selected;
+    } catch (e) {
+      error = e;
     }
   }
 
@@ -442,7 +446,7 @@
             disabled={entry.state === "missing"}
             onclick={() => {
               close();
-              revealItemsInDir(entry.path).catch(() => {});
+              attempt(() => revealItemsInDir(entry.path));
             }}
           >
             <FolderOpen size="1rem" aria-hidden="true" />

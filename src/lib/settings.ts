@@ -34,3 +34,8 @@ export function sameBlock<T extends { enabled: boolean }>(a: T, b: T): boolean {
   if (!a.enabled && !b.enabled) return true;
   return sameFields(a, b);
 }
+
+/** The whole number typed into a field, within the field's `min` and `max`; the smallest for none. */
+export function numberIn({ valueAsNumber, min, max }: Pick<HTMLInputElement, "valueAsNumber" | "min" | "max">): number {
+  return Math.min(Math.max(Math.round(valueAsNumber) || 0, Number(min)), Number(max));
+}

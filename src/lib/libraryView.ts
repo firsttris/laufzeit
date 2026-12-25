@@ -1,4 +1,5 @@
 import type { Game, LibraryConfig, StoreGame, StoreKind, TestStatus } from "#lib/types.ts";
+import { compareNames } from "#lib/compareNames.ts";
 import { TEST_STATUSES, gameKey, storeEntryKey, testOf } from "#lib/stores/libraryMeta.ts";
 
 // What the library shows: every game, installed or not, filtered by the
@@ -74,7 +75,7 @@ export function searchText(text: string): string {
 }
 
 export function sortEntries(list: Entry[], sortBy: SortBy, meta: LibraryConfig): Entry[] {
-  const byName = (a: Entry, b: Entry) => a.name.localeCompare(b.name);
+  const byName = (a: Entry, b: Entry) => compareNames(a.name, b.name);
   const activity = (entry: Entry) => meta.activity[entry.key];
   // Newest or most first; games without the value last, by name.
   const descending = (value: (entry: Entry) => number | null | undefined) => (a: Entry, b: Entry) => (value(b) ?? -1) - (value(a) ?? -1) || byName(a, b);
@@ -93,7 +94,7 @@ export function sortEntries(list: Entry[], sortBy: SortBy, meta: LibraryConfig):
     case "playtime":
       return sorted.sort(descending((e) => activity(e)?.playtime_secs || null));
     case "runner":
-      return sorted.sort((a, b) => runnerOf(a).localeCompare(runnerOf(b)) || byName(a, b));
+      return sorted.sort((a, b) => compareNames(runnerOf(a), runnerOf(b)) || byName(a, b));
   }
 }
 

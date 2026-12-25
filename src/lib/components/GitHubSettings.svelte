@@ -2,16 +2,13 @@
   import * as m from "#lib/paraglide/messages.js";
   import { onMount } from "svelte";
   import { githubConfig, refreshGitHubConfig, saveGitHubConfig } from "#lib/stores/github.ts";
-  import type { GitHubConfig } from "#lib/types.ts";
+  import { SettingsDraft } from "#lib/settingsDraft.svelte.ts";
   import { guardUnsaved } from "#lib/unsaved.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
 
   let { open = false }: { open?: boolean } = $props();
 
-  const FALLBACK: GitHubConfig = { token: "" };
-
-  let config = $state<GitHubConfig>({ ...FALLBACK });
-  let initialized = $state(false);
+  const draft = new SettingsDraft(() => ({ token: $githubConfig?.token ?? "" }));
   let saving = $state(false);
   let error = $state<unknown>(null);
   let saved = $state(false);
@@ -20,21 +17,14 @@
     refreshGitHubConfig().catch((e) => (error = e));
   });
 
-  $effect(() => {
-    if (!initialized && $githubConfig) {
-      config = { ...$githubConfig, token: $githubConfig.token ?? "" };
-      initialized = true;
-    }
-  });
-
-  guardUnsaved(() => initialized && (config.token?.trim() ?? "") !== ($githubConfig?.token ?? ""));
+  guardUnsaved(() => draft.value.token.trim() !== ($githubConfig?.token ?? ""));
 
   async function handleSave() {
     saving = true;
     error = null;
     saved = false;
     try {
-      await saveGitHubConfig({ token: config.token?.trim() || null });
+      await saveGitHubConfig({ token: draft.value.token.trim() || null });
       saved = true;
     } catch (e) {
       error = e;
@@ -49,7 +39,13 @@
   <p class="hint">{m.githubSettings_hint()}</p>
 
   <div class="row">
-    <input type="password" placeholder={m.githubSettings_tokenPlaceholder()} bind:value={config.token} oninput={() => (saved = false)}>
+    <input
+      type="password"
+      placeholder={m.githubSettings_tokenPlaceholder()}
+      aria-label={m.githubSettings_tokenLabel()}
+      bind:value={draft.value.token}
+      oninput={() => (saved = false)}
+    >
     <button type="button" disabled={saving} onclick={handleSave}>
       {saving ? m.githubSettings_saving() : m.common_save()}
     </button>

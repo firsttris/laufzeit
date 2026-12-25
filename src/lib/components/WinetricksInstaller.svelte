@@ -4,6 +4,7 @@
   import * as m from "#lib/paraglide/messages.js";
   import RunnerSelect from "#lib/components/RunnerSelect.svelte";
   import Message from "#lib/components/Message.svelte";
+  import { compareNames } from "#lib/compareNames.ts";
   import { msgGroup } from "#lib/i18n/msg-groups.ts";
   import { onMount, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
@@ -46,7 +47,7 @@
   let filteredVerbs = $derived.by(() => {
     const q = search.trim().toLowerCase();
     const list = q ? allVerbs.filter((v) => v.id.toLowerCase().includes(q) || v.title.toLowerCase().includes(q)) : allVerbs;
-    return [...list].sort((a, b) => a.title.localeCompare(b.title));
+    return [...list].sort((a, b) => compareNames(a.title, b.title));
   });
 
   onMount(() => {
@@ -141,7 +142,13 @@
         {:else if catalogueError}
           <p class="error">{backendError(catalogueError)}</p>
         {:else}
-          <input class="search" type="search" placeholder={m.winetricksInstaller_searchPlaceholder()} bind:value={search}>
+          <input
+            class="search"
+            type="search"
+            placeholder={m.winetricksInstaller_searchPlaceholder()}
+            aria-label={m.winetricksInstaller_searchPlaceholder()}
+            bind:value={search}
+          >
           <div class="catalogue-list">
             {#each filteredVerbs as verb (verb.id)}
               <label class="catalogue-row">

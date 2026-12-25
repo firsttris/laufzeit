@@ -1,7 +1,9 @@
 use crate::error::AppError;
+use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use serde::Serialize;
@@ -207,6 +209,16 @@ fn read_installed_verbs(prefix: &Path) -> Result<Vec<String>, String> {
     }
 }
 
+/// Held while winetricks installs into a prefix, one lock for each: a second
+/// one started meanwhile would write the same registry and files. Not the
+/// lock of `prepare_prefix`, which the install itself takes on its way.
+fn install_lock(prefix_path: &Path) -> Arc<tokio::sync::Mutex<()>> {
+    static LOCKS: Mutex<BTreeMap<PathBuf, Arc<tokio::sync::Mutex<()>>>> =
+        Mutex::new(BTreeMap::new());
+    let mut locks = LOCKS.locked();
+    locks.entry(prefix_path.to_path_buf()).or_default().clone()
+}
+
 /// Runs winetricks against a prefix with the given runner's wine, to install
 /// one or more redistributable packages ("verbs", in winetricks' own
 /// terminology — the frontend only offers a small curated subset of the
@@ -251,6 +263,9 @@ pub async fn install_winetricks_verbs(
     let token = read_token(&state);
 
     let runner = find_runner(&runners_dir, &runner_id)?;
+
+    let lock = install_lock(&prefix);
+    let _installing = lock.lock().await;
 
     let log_path = new_log_file(&prefix_log_dir(&app, &prefix)?)?;
     let (log_out, log_err) = log_stdio(&log_path)?;

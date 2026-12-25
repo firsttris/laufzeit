@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
@@ -26,6 +26,10 @@ const CONFIG_FILE_NAME: &str = "config.json";
 /// platform config directory (e.g. `~/.config/laufzeit/config.json`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppConfig {
+    /// Which one-time changes the config has been through (see
+    /// `CONFIG_VERSION`).
+    #[serde(default)]
+    pub config_version: u32,
     pub runners_dir: PathBuf,
     #[serde(default)]
     pub prefixes: Vec<PrefixInfo>,
@@ -58,6 +62,9 @@ pub struct AppConfig {
     pub backup: BackupConfig,
 }
 
+/// 1: paths of prefixes point at the prefix itself (see `fix_prefix_paths`).
+const CONFIG_VERSION: u32 = 1;
+
 impl AppConfig {
     fn default_for(app: &AppHandle) -> Result<Self, String> {
         let data_dir = app
@@ -65,6 +72,7 @@ impl AppConfig {
             .app_data_dir()
             .map_err(|e| format!("Could not resolve data directory: {e}"))?;
         Ok(Self {
+            config_version: CONFIG_VERSION,
             runners_dir: data_dir.join("runners"),
             prefixes: Vec::new(),
             games: Vec::new(),
@@ -178,23 +186,57 @@ pub fn load_config(app: &AppHandle) -> Result<AppConfig, String> {
     migrate(&mut value);
     let mut config: AppConfig = serde_json::from_value(value).map_err(|e| invalid(&e))?;
     load_icons(app, &mut config);
-    fix_prefix_paths(&mut config);
+    // Not every time: a look at each prefix waits long for a drive that's
+    // gone, with the window waiting too.
+    if config.config_version < CONFIG_VERSION {
+        // One on a drive that isn't there now gets its turn once it is.
+        if fix_prefix_paths(&mut config) {
+            config.config_version = CONFIG_VERSION;
+        }
+    }
     Ok(config)
+}
+
+/// Saves a config that an earlier version wrote in today's shape, so it's
+/// brought there once instead of on every read. Best-effort.
+pub fn save_migrated(app: &AppHandle) {
+    let version = |raw: String| {
+        let config: Value = serde_json::from_str(&raw).ok()?;
+        Some(config.get("config_version").and_then(Value::as_u64))
+    };
+    let written = config_file_path(app)
+        .ok()
+        .and_then(|path| fs::read_to_string(path).ok())
+        .and_then(version);
+    let old = written.is_some_and(|version| version < Some(CONFIG_VERSION.into()));
+    // Else it would be written on every start while a prefix is missing.
+    let done = || load_config(app).is_ok_and(|config| config.config_version >= CONFIG_VERSION);
+    if old && done() {
+        if let Err(e) = edit_config(app, |_| Ok(())) {
+            eprintln!("{}", e.localized(crate::locale::Locale::En));
+        }
+    }
 }
 
 /// A Proton compat data folder added before `effective_prefix_path` existed
 /// was registered as it is, rather than its `pfx/` — and games set up in it
-/// with it. Both are pointed at the actual prefix; the file follows on the
-/// next save.
-fn fix_prefix_paths(config: &mut AppConfig) {
+/// with it. Both are pointed at the actual prefix. Returns whether all of
+/// them were there to look at.
+fn fix_prefix_paths(config: &mut AppConfig) -> bool {
     let mut seen = HashSet::new();
+    let mut all_there = true;
+    let mut fix = |path: &mut PathBuf| {
+        *path = effective_prefix_path(path);
+        all_there &= !fs::metadata(path).is_err_and(|e| e.kind() == ErrorKind::NotFound);
+    };
     config.prefixes.retain_mut(|prefix| {
-        prefix.path = effective_prefix_path(&prefix.path);
+        fix(&mut prefix.path);
         seen.insert(prefix.path.clone())
     });
     for game in &mut config.games {
-        game.prefix_path = effective_prefix_path(&game.prefix_path);
+        fix(&mut game.prefix_path);
     }
+    all_there
 }
 
 /// Fills in each game's exe icon path (see `icons::exe_icon_path`). A
@@ -311,8 +353,12 @@ pub fn save_config(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
 
 /// Replaces a file atomically with one only its owner can read: the config
 /// holds the API keys and the GitHub token.
+///
+/// A link (into a dotfiles folder, say) stays one: what it leads to is
+/// replaced.
 pub(crate) fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let path = &fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let tmp = path.with_extension("json.tmp");
     let mut file = fs::OpenOptions::new()
         .create(true)
