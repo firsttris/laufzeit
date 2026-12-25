@@ -210,8 +210,10 @@ pub(super) async fn set_up_wine_prefix(
     if fresh || outdated {
         on_initializing();
         let marker = prefix_path.join(SETUP_MARKER);
+        // Not by a first setup that failed or was cut off.
+        let linked_before =
+            (outdated || !marker.exists()) && linked_documents(prefix_path).is_some();
         discard_half_setup(prefix_path)?;
-        let linked_before = linked_documents(prefix_path).is_some();
         let kind = if outdated { SETUP_IS_UPDATE } else { "" };
         let locked = fs::File::create(&marker)
             .and_then(|mut file| {

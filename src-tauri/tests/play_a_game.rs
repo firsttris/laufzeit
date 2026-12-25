@@ -452,3 +452,25 @@ fn a_prefix_on_a_drive_that_was_gone_is_still_found() {
     let prefix = home.path("drive/compat/pfx");
     assert_eq!(games[0]["prefix_path"], prefix.to_str().unwrap());
 }
+
+/// Wine linked `Documents` to the user's before the first setup failed: the
+/// next one still gives the prefix its own.
+#[test]
+fn a_prefix_set_up_at_the_second_try_has_its_own_documents() {
+    let home = Home::new();
+    let mine = home.path("home/Documents");
+    let user = home.path("prefix/drive_c/users/steamuser");
+    fs::create_dir_all(&mine).unwrap();
+    fs::create_dir_all(&user).unwrap();
+    std::os::unix::fs::symlink(&mine, user.join("Documents")).unwrap();
+    fs::write(home.path("prefix/.laufzeit-setup"), "").unwrap();
+    if is_root() {
+        give_to_nobody(home.dir.path());
+    }
+    home.add_game("Quake", "quake.exe", "prefix");
+    let (launch, _) = home.launch("quake", "prefix");
+    home.json(&["game", "stop", "quake"]);
+    launch.finish();
+    assert!(!user.join("Documents").is_symlink());
+    assert!(mine.is_dir());
+}
