@@ -381,6 +381,56 @@ fn a_game_isnt_uninstalled_while_its_repaired() {
     assert!(!uninstall.status.success());
 }
 
+/// gogdl 1.4.1 with a game in English and German. It installs any language it
+/// knows, without a word when the game doesn't have it.
+const GOGDL_INSTALL: &str = r#"#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+if "auth" in args:
+    print(json.dumps({"access_token": "a", "refresh_token": "r", "user_id": "1"}))
+elif "info" in args:
+    size = {"download_size": 1, "disk_size": 1}
+    print(json.dumps({"size": {"*": size}, "dlcs": [], "folder_name": "Quail",
+        "languages": ["en-US", "de-DE"], "dependencies": []}))
+elif "download" in args:
+    game = args[args.index("--path") + 1] + "/Quail"
+    os.makedirs(game, exist_ok=True)
+    open(f"{game}/quail.exe", "w").close()
+    open(f"{game}/lang", "w").write(args[args.index("--lang") + 1])
+    task = {"isPrimary": True, "type": "FileTask", "path": "quail.exe"}
+    json.dump({"gameId": "1", "playTasks": [task]}, open(f"{game}/goggame-1.info", "w"))
+"#;
+
+#[test]
+fn a_gog_game_isnt_installed_in_a_language_it_lacks() {
+    let home = Home::new();
+    home.tool("gogdl-1.4.1", GOGDL_INSTALL);
+    let library = json!([{ "app_name": "1", "title": "Quail", "cover_url": null }]);
+    write(&home.data("stores/gog/library.json"), &library.to_string());
+    home.hand_over();
+    let dir = home.path("games");
+    let install = |language| {
+        home.run(&[
+            "store",
+            "install",
+            "quail",
+            "--dir",
+            dir.to_str().unwrap(),
+            "--runner",
+            "stand-in",
+            "--language",
+            language,
+        ])
+    };
+    let french = install("fr-FR");
+    let said = home.all_output(&french);
+    assert!(!french.status.success(), "installed: {said}");
+    assert!(said.contains("de-DE, en-US"), "{said}");
+    let german = install("de-DE");
+    assert!(german.status.success(), "{}", home.all_output(&german));
+    assert_eq!(read(&dir.join("Quail/lang")), "de-DE");
+}
+
 #[test]
 fn a_game_two_launchers_have_is_taken_over_once() {
     let home = Home::new();
