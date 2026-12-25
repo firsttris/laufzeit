@@ -176,8 +176,11 @@ pub(super) async fn sync_epic(
         let log = match run_epic(&legendary, game, link, &[action]).await {
             Ok(log) => log,
             Err(e) => {
-                // It didn't get to the saves, for lack of a connection.
-                write_synced(&game.prefix_path, link, before)?;
+                // A download may have got to the saves here. The ones here
+                // are as they were otherwise, so the time still holds.
+                if result != CloudSync::Downloaded {
+                    write_synced(&game.prefix_path, link, before)?;
+                }
                 return Err(e);
             }
         };

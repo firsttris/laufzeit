@@ -39,6 +39,10 @@ if len(option) == 2 and os.path.exists(f"{config}/hold"):
 dates = lambda: [say(f"- {side} save date: {when or 'N/A'}") for side, when in (("Cloud", there), ("Local", here))]
 force = "--force-upload" in option or "--force-download" in option
 def finish(source, dest, text):
+    if source == cloud and os.path.exists(f"{config}/full"):
+        say("Downloading remote savegame...")
+        open(dest, "w").write("ha")
+        sys.exit("OSError: [Errno 28] No space left on device")
     shutil.copy2(source, dest)
     game["save_timestamp"] = time.time()
     say(text)
@@ -227,6 +231,26 @@ fn saves_changed_on_both_sides_since_a_sync_that_found_none_are_a_conflict() {
     home.save(&home.cloud_save(), "played elsewhere", 20);
     let result = home.sync();
     assert_eq!(read(&save), "played here", "the sync said {result}");
+    assert_eq!(result, "conflict");
+}
+
+#[test]
+fn a_save_that_only_half_arrived_doesnt_replace_the_clouds() {
+    let home = Home::with_cloud_saves();
+    let save = save_in(home.path("a"));
+    home.save(&save, "one", -60);
+    assert_eq!(home.sync(), "uploaded");
+    home.save(&home.cloud_save(), "played elsewhere", -10);
+    let full = home.data("stores/epic/legendary/full");
+    write(&full, "");
+    let failed = home.run(&["game", "saves", "sync", "quail"]);
+    assert!(!failed.status.success());
+    assert_eq!(read(&save), "ha");
+
+    fs::remove_file(full).unwrap();
+    let result = home.sync();
+    let cloud = read(&home.cloud_save());
+    assert_eq!(cloud, "played elsewhere", "the sync said {result}");
     assert_eq!(result, "conflict");
 }
 
