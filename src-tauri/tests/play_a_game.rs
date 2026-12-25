@@ -423,3 +423,12 @@ fn a_reader_that_stopped_is_no_crash() {
     let stderr = fs::read_to_string(home.path("stderr")).unwrap_or_default();
     assert!(status.success(), "{status}: {stderr}");
 }
+
+#[test]
+fn a_result_that_cant_be_written_is_an_error() {
+    let home = Home::new();
+    let mut command = home.laufzeit(&["--json", "runner", "list"]);
+    let full = fs::File::create("/dev/full").unwrap();
+    let status = command.stdout(full).status().unwrap();
+    assert!(!status.success(), "{status}");
+}
