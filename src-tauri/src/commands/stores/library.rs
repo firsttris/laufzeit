@@ -1,7 +1,7 @@
 //! The games of a store's account: the list kept from the last sync, its
 //! covers, and which of them are installed.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -12,6 +12,7 @@ use tauri::{AppHandle, State};
 use super::accounts::{gog_credentials, gog_get};
 use super::tools::{command_failed, gogdl, legendary, nile, nile_config_dir, store_dir};
 use super::{amazon, epic, gog, maintain};
+use crate::commands::library::now_secs;
 use crate::commands::steamgriddb::{
     artwork_dir, asset_cache_path, download_image_unchecked, image_extension,
     remove_stale_asset_files,
@@ -320,20 +321,43 @@ async fn gog_library(app: &AppHandle) -> Result<Vec<StoreLibraryEntry>, AppError
     ids.sort();
     ids.dedup();
     let token = credentials.access_token.as_str();
-    let (mut entries, unknown) = split_known(read_library(app, StoreKind::Gog), ids);
-    let found: Vec<StoreLibraryEntry> = stream::iter(unknown)
+    let (mut entries, mut unknown) = split_known(read_library(app, StoreKind::Gog), ids);
+    let left_out_file = store_dir(app, StoreKind::Gog)?.join("left-out.json");
+    let mut left_out = read_left_out(&left_out_file, now_secs());
+    unknown.retain(|id| !left_out.contains_key(id));
+    let found: Vec<(String, Option<StoreLibraryEntry>)> = stream::iter(unknown)
         .map(|id| async move {
             let url = format!("https://gamesdb.gog.com/platforms/gog/external_releases/{id}");
             let json = gog_get(&url, token).await.ok()?;
-            gog::parse_gamesdb(&json)
+            Some((id, gog::parse_gamesdb(&json)))
         })
         .buffer_unordered(GOG_LOOKUPS)
-        .filter_map(|entry| async move { entry })
+        .filter_map(|answer| async move { answer })
         .collect()
         .await;
-    entries.extend(found);
+    for (id, entry) in found {
+        match entry {
+            Some(entry) => entries.push(entry),
+            None => drop(left_out.insert(id, now_secs())),
+        }
+    }
+    let _ = fs::write(
+        left_out_file,
+        serde_json::to_vec(&left_out).unwrap_or_default(),
+    );
     entries.sort_by_key(|entry| entry.title.to_lowercase());
     Ok(entries)
+}
+
+/// The ids that aren't for the library, with when GOG said so (Unix seconds),
+/// less the ones to ask about again.
+pub(super) fn read_left_out(path: &Path, now: u64) -> BTreeMap<String, u64> {
+    let mut left_out: BTreeMap<String, u64> = fs::read(path)
+        .ok()
+        .and_then(|raw| serde_json::from_slice(&raw).ok())
+        .unwrap_or_default();
+    left_out.retain(|_, at| now.saturating_sub(*at) < 30 * 24 * 60 * 60);
+    left_out
 }
 
 /// The cached entries the account still has, and the ids to look up: those

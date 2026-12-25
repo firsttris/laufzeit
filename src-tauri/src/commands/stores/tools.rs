@@ -139,6 +139,24 @@ pub(super) async fn nile(app: &AppHandle) -> Result<Nile, AppError> {
     })
 }
 
+/// Whether what a tool (or `Could not reach …`, Laufzeit itself) says means
+/// that there's no connection to the store.
+fn unreachable(message: &str) -> bool {
+    [
+        "Could not reach",
+        "HTTP request for login failed",
+        "ConnectionError",
+        "ConnectTimeout",
+        "Max retries exceeded",
+        "Failed to establish a new connection",
+        "Name or service not known",
+        "Temporary failure in name resolution",
+        "Network is unreachable",
+    ]
+    .iter()
+    .any(|text| message.contains(text))
+}
+
 pub(super) fn command_failed(store: StoreKind, message: String) -> AppError {
     let needs_login = match store {
         StoreKind::Epic => epic::needs_login(&message),
@@ -147,6 +165,11 @@ pub(super) fn command_failed(store: StoreKind, message: String) -> AppError {
     };
     if needs_login {
         return AppError::StoreNotConnected {
+            store: store.display_name().to_string(),
+        };
+    }
+    if unreachable(&message) {
+        return AppError::StoreUnreachable {
             store: store.display_name().to_string(),
         };
     }

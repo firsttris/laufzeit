@@ -658,6 +658,7 @@
   "backendErrors_python_not_found": "Python 3 wurde nicht gefunden. Die Store-Werkzeuge brauchen es — installiere das Paket python3 deiner Distribution.",
   "backendErrors_store_command_failed": "{store} meldet einen Fehler: {message}",
   "backendErrors_store_not_connected": "{store} ist nicht verbunden oder die Anmeldung ist abgelaufen. Verbinde den Store unter Stores erneut.",
+  "backendErrors_store_unreachable": "{store} ist nicht erreichbar. Prüfe deine Verbindung und versuche es noch einmal. Ein Download geht dort weiter, wo er aufgehört hat.",
   "backendErrors_store_invalid_auth_code": "Das ist kein Anmeldecode. Füge ein, was die Schritte oben beschreiben — die Seite oder die Adresse, auf der dein Browser gelandet ist.",
   "backendErrors_store_login_failed": "Die Anmeldung hat nicht geklappt. Der Code gilt nur einmal und nur wenige Minuten — öffne die Anmeldeseite erneut und nimm den neuen Code.",
   "backendErrors_store_game_already_installed": "„{title}“ ist bereits installiert.",

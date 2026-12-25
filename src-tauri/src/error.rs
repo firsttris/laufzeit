@@ -211,6 +211,11 @@ pub enum AppError {
     StoreNotConnected {
         store: String,
     },
+    /// stores — the store can't be reached, or no longer in the middle of a
+    /// download.
+    StoreUnreachable {
+        store: String,
+    },
     /// stores::connect_store — what was pasted isn't an authorization code.
     StoreInvalidAuthCode,
     /// stores::connect_store — the store didn't accept the code (expired,

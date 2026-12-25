@@ -1,4 +1,5 @@
 use super::amazon::Nile;
+use super::download::run_install;
 use super::epic::Legendary;
 use super::install::*;
 use super::install_defaults::*;
@@ -573,4 +574,53 @@ fn a_line_rewritten_in_place_is_progress_and_only_logged_once() {
     assert_eq!(percent, 75.0);
     assert_eq!(log.matches("Verification").count(), 1, "{log}");
     assert!(log.contains("plain\nlast\n"), "{log}");
+}
+
+#[test]
+fn what_gog_doesnt_show_is_asked_about_once_a_month() {
+    let dir = TestDir::new("left-out");
+    let path = dir.join("left-out.json");
+    let day = 24 * 60 * 60;
+    assert!(read_left_out(&path, 100 * day).is_empty());
+    fs::write(&path, format!(r#"{{"1":{},"2":{}}}"#, 60 * day, 90 * day)).unwrap();
+    let left_out = read_left_out(&path, 100 * day);
+    assert_eq!(left_out.keys().collect::<Vec<_>>(), ["2"]);
+}
+
+#[test]
+fn no_connection_isnt_an_expired_login() {
+    let offline = "[Core] ERROR: HTTP request for login failed: ConnectionError(MaxRetryError(\"…\")), please try again later.\n[cli] CRITICAL: Login failed, cannot continue!";
+    let error = |store, message: Option<String>| command_failed(store, message.unwrap());
+    assert!(matches!(
+        error(StoreKind::Epic, super::epic::error_message(offline)),
+        AppError::StoreUnreachable { .. }
+    ));
+    let expired = "[Core] ERROR: Stored credentials are no longer valid! Please login again.\n[cli] CRITICAL: Login failed, cannot continue!";
+    assert!(matches!(
+        error(StoreKind::Epic, super::epic::error_message(expired)),
+        AppError::StoreNotConnected { .. }
+    ));
+    let revoked = "ERROR [AUTH_MANAGER]:\tFailed to refresh the token <Response [400]>\nERROR [LIBRARY]:\tThere was an error getting versions";
+    assert!(matches!(
+        error(StoreKind::Amazon, super::amazon::error_message(revoked)),
+        AppError::StoreNotConnected { .. }
+    ));
+}
+
+#[test]
+fn a_cancelled_tool_that_hangs_is_ended() {
+    let dir = TestDir::new("hangs");
+    let log = dir.join("log");
+    fs::write(&log, "").unwrap();
+    let installs = StoreInstalls::default();
+    let key = (StoreKind::Gog, "1".to_string());
+    let _slot = installs.start(&key).ok().unwrap();
+    installs.0.locked().get_mut(&key).unwrap().cancelled = true;
+    let mut command = tokio::process::Command::new("sh");
+    command.args(["-c", "trap '' TERM; while :; do sleep 0.2; done"]);
+    let run = run_install(command, "sh", &log, &installs, &key, &|_| {});
+    let result = tauri::async_runtime::block_on(async {
+        tokio::time::timeout(Duration::from_secs(30), run).await
+    });
+    assert!(matches!(result, Ok(Err(AppError::StoreInstallCancelled))));
 }

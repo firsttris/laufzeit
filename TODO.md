@@ -15,18 +15,18 @@ What the review of 0.4.0 found, bundled into pull requests in the order they're 
 
 ## 2. Store downloads
 
-- [ ] Amazon: a download cut off counts as finished, for installs, updates and repairs
-- [ ] Amazon: a repair without enough free space checks nothing and reports success
-- [ ] Epic: files that couldn't be written count as installed
-- [ ] Epic: without a connection the download retries forever and floods its log
-- [ ] GOG: one failed request stops the update check of all games; ask in parallel
-- [ ] GOG: without a valid login, installs and updates hang before they fail
-- [ ] Epic: DLC cut off, bought later or outdated is never installed
-- [ ] Expired logins and missing connections are mixed up
-- [ ] Amazon: uninstalling during another install can lose one of the two
-- [ ] GOG: prerequisites are forgotten when their download fails
-- [ ] Cancelling a tool that hangs does nothing
-- [ ] Requests for games GOG doesn't show, on every library refresh
+- [x] Amazon: a download cut off counts as finished, for installs, updates and repairs
+- [x] Amazon: a repair without enough free space checks nothing and reports success
+- [x] Epic: files that couldn't be written count as installed
+- [x] Epic: without a connection the download retries forever and floods its log
+- [x] GOG: one failed request stops the update check of all games; ask in parallel
+- [x] GOG: without a valid login, installs and updates hang before they fail
+- [x] Epic: DLC cut off, bought later or outdated is never installed
+- [x] Expired logins and missing connections are mixed up
+- [x] Amazon: uninstalling during another install can lose one of the two
+- [x] GOG: prerequisites are forgotten when their download fails
+- [x] Cancelling a tool that hangs does nothing
+- [x] Requests for games GOG doesn't show, on every library refresh
 
 ## 3. Backend
 

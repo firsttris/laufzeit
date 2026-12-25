@@ -82,7 +82,14 @@ pub fn files_dir(config_dir: &Path) -> PathBuf {
 
 /// The last error Nile logged (`ERROR [AUTH_MANAGER]:\t Failed to …`), or
 /// when it crashed, the exception's message.
+///
+/// Why the login failed comes first when it did: Nile goes on without one,
+/// into errors that say nothing.
 pub fn error_message(stderr: &str) -> Option<String> {
+    let login = "Failed to refresh the token";
+    if let Some(at) = stderr.find(login) {
+        return stderr[at..].lines().next().map(str::to_string);
+    }
     let logged = stderr.lines().rev().find_map(|line| {
         let line = line.trim_start();
         ["ERROR [", "CRITICAL ["]
@@ -532,6 +539,8 @@ pub fn relaxed_json(raw: &str) -> String {
     }
     out
 }
+
+pub mod manifest;
 
 #[cfg(test)]
 mod tests;
