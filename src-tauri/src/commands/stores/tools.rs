@@ -141,7 +141,7 @@ pub(super) async fn nile(app: &AppHandle) -> Result<Nile, AppError> {
 
 /// Whether what a tool (or `Could not reach …`, Laufzeit itself) says means
 /// that there's no connection to the store.
-fn unreachable(message: &str) -> bool {
+pub(super) fn unreachable(message: &str) -> bool {
     [
         "Could not reach",
         "HTTP request for login failed",

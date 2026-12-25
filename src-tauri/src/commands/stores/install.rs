@@ -214,7 +214,7 @@ pub(super) async fn install(
                 key: &key,
             };
             let command = legendary.command(epic::install_args(&app_name, &install_dir));
-            download.run(command, &app_name, &emit).await?;
+            download.run(command, &emit).await?;
             // The game is there. What a DLC lacks now, the next update brings.
             let dlc = download.dlc(app, &app_name, &Default::default()).await;
             if matches!(dlc, Err(AppError::StoreInstallCancelled)) {

@@ -140,7 +140,7 @@ async fn maintain(
                 key: &key,
             };
             let command = legendary.command(args);
-            download.run(command, &link.app_name, &emit).await?;
+            download.run(command, &emit).await?;
             if check.exists() {
                 return Err(install_failed(
                     store,

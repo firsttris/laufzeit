@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 use tauri::AppHandle;
 
 use super::download::run_watched;
@@ -12,7 +12,7 @@ use super::epic::{self, Legendary};
 use super::install::install_failed;
 use super::maintain::refuse_dlc;
 use super::running::StoreInstalls;
-use super::tools::{command_failed, epic_metadata_file, write_private};
+use super::tools::{command_failed, epic_metadata_file, unreachable, write_private};
 use super::watch::Watch;
 use crate::error::AppError;
 use crate::models::StoreKind;
@@ -26,15 +26,14 @@ pub(super) struct Download<'a> {
 }
 
 impl Download<'_> {
-    /// Runs Legendary for `app_name`. After a file it couldn't write it takes
+    /// Runs Legendary. After a file it couldn't write it takes
     /// that for done all the same, so its notes are put right.
     pub(super) async fn run(
         &self,
         command: tokio::process::Command,
-        app_name: &str,
         emit: &(dyn Fn(f64) + Sync),
     ) -> Result<(), AppError> {
-        let before = self.installed_entry(app_name);
+        let before = installed_entries(self.legendary);
         let watch = Watch::default();
         let result = run_watched(
             command,
@@ -48,18 +47,12 @@ impl Download<'_> {
         .await;
         let unwritten = watch.unwritten_files();
         if !unwritten.is_empty() {
-            self.distrust(app_name, &unwritten, before);
+            self.distrust(&unwritten, &before);
         }
         result
     }
 
-    fn installed_entry(&self, app_name: &str) -> Option<Value> {
-        let installed = read_installed(self.legendary);
-        let apps: Value = serde_json::from_str(&installed).ok()?;
-        apps.get(app_name).cloned()
-    }
-
-    fn distrust(&self, app_name: &str, unwritten: &BTreeSet<String>, before: Option<Value>) {
+    fn distrust(&self, unwritten: &BTreeSet<String>, before: &Map<String, Value>) {
         let tmp = self.legendary.config_dir.join("tmp");
         for entry in fs::read_dir(tmp).into_iter().flatten().flatten() {
             let path = entry.path();
@@ -69,10 +62,13 @@ impl Download<'_> {
                 }
             }
         }
-        // It got to the end before it was stopped.
-        if self.installed_entry(app_name) != before {
+        // It got to the end of these, the game or DLC, before it was stopped.
+        for (app_name, entry) in installed_entries(self.legendary) {
+            if before.get(&app_name) == Some(&entry) {
+                continue;
+            }
             let installed = read_installed(self.legendary);
-            if let Some(installed) = epic::to_be_verified(&installed, app_name) {
+            if let Some(installed) = epic::to_be_verified(&installed, &app_name) {
                 let path = self.legendary.config_dir.join("installed.json");
                 let new = path.with_extension("json.new");
                 if write_private(&new, installed.as_bytes()).is_ok() {
@@ -95,8 +91,13 @@ impl Download<'_> {
         for dlc_name in dlc.missing.iter().chain(updates) {
             let command = self.legendary.command(epic::dlc_args(dlc_name));
             // A second run through 0 to 100 would look like starting over.
-            match self.run(command, dlc_name, &|_| {}).await {
-                Ok(()) | Err(AppError::StoreInstallFailed { .. }) => {}
+            match self.run(command, &|_| {}).await {
+                Ok(()) => {}
+                Err(AppError::StoreInstallFailed { message, .. }) => {
+                    if may_work_later(&message) {
+                        continue;
+                    }
+                }
                 Err(error) => return Err(error),
             }
             if !epic::installed_apps(&read_installed(self.legendary)).contains(dlc_name) {
@@ -109,6 +110,19 @@ impl Download<'_> {
 
 fn read_installed(legendary: &Legendary) -> String {
     fs::read_to_string(legendary.config_dir.join("installed.json")).unwrap_or_default()
+}
+
+fn installed_entries(legendary: &Legendary) -> Map<String, Value> {
+    serde_json::from_str(&read_installed(legendary)).unwrap_or_default()
+}
+
+/// Whether a DLC's install failed for a reason that passes, rather than
+/// because Legendary can't install it.
+fn may_work_later(message: &str) -> bool {
+    epic::needs_login(message)
+        || unreachable(message)
+        || message.contains("Writing for ")
+        || message.contains("Server Error")
 }
 
 /// The DLC the account owns of a game.
@@ -157,6 +171,69 @@ mod tests {
     use super::*;
     use crate::test_util::TestDir;
 
+    /// A failed download of `A` by a Legendary that does `script`, and what
+    /// it left in its folder.
+    fn failed_download(script: &str) -> (AppError, TestDir) {
+        let dir = TestDir::new("unwritten");
+        fs::create_dir_all(dir.join("tmp")).unwrap();
+        fs::write(dir.join("tmp/A.resume"), "aa:one.pak\nbb:two.pak\n").unwrap();
+        fs::write(dir.join("installed.json"), "{}").unwrap();
+        fs::write(dir.join("log"), "").unwrap();
+        let binary = dir.join("tool");
+        let script = format!("#!/bin/sh\ncd \"$LEGENDARY_CONFIG_PATH\"\n{script}\n");
+        fs::write(&binary, script).unwrap();
+        fs::set_permissions(&binary, fs::Permissions::from_mode(0o755)).unwrap();
+        let installs = StoreInstalls::default();
+        let key = (StoreKind::Epic, "A".to_string());
+        let _slot = installs.start(&key).ok().unwrap();
+        let legendary = Legendary {
+            binary,
+            config_dir: dir.to_path_buf(),
+        };
+        let download = Download {
+            legendary: &legendary,
+            log_path: &dir.join("log"),
+            installs: &installs,
+            key: &key,
+        };
+        let command = legendary.command(["install"]);
+        let result = tauri::async_runtime::block_on(download.run(command, &|_| {}));
+        (result.unwrap_err(), dir)
+    }
+
+    #[test]
+    fn dlc_with_a_file_that_couldnt_be_written_is_checked_again() {
+        let (_, dir) = failed_download(
+            r#"echo '{"A": {}, "Dlc": {}}' > installed.json
+            echo '[DLManager] CRITICAL: Writing for dlc.pak failed!' >&2
+            sleep 60"#,
+        );
+        let installed = fs::read_to_string(dir.join("installed.json")).unwrap();
+        let installed: Value = serde_json::from_str(&installed).unwrap();
+        assert_eq!(installed["Dlc"]["needs_verification"], true);
+    }
+
+    #[test]
+    fn only_dlc_legendary_cant_install_is_refused() {
+        // How it ends for one without any files.
+        assert!(!may_work_later(
+            "'NoneType' object has no attribute 'install_tags'"
+        ));
+        assert!(may_work_later("HTTP request for login failed: …"));
+        assert!(may_work_later("Writing for dlc.pak failed!"));
+    }
+
+    #[test]
+    fn a_download_given_up_may_free_its_memory() {
+        // Legendary's gigabyte in /dev/shm outlives a SIGKILL.
+        let (_, dir) = failed_download(
+            "trap 'touch freed; exit 1' TERM
+            echo '[DLManager] CRITICAL: Writing for two.pak failed!' >&2
+            sleep 60",
+        );
+        assert!(dir.join("freed").exists());
+    }
+
     #[test]
     fn a_file_that_couldnt_be_written_is_downloaded_again() {
         let dir = TestDir::new("unwritten");
@@ -188,7 +265,7 @@ mod tests {
             key: &key,
         };
         let command = legendary.command(["install"]);
-        let result = tauri::async_runtime::block_on(download.run(command, "A", &|_| {}));
+        let result = tauri::async_runtime::block_on(download.run(command, &|_| {}));
         assert!(matches!(result, Err(AppError::StoreDiskFull { .. })));
         let resume = fs::read_to_string(dir.join("tmp/A.resume")).unwrap();
         assert_eq!(resume, "aa:one.pak\n");

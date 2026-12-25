@@ -149,13 +149,21 @@ pub(super) async fn run_watched(
         let Some(install) = active.get(key) else {
             continue;
         };
-        if watch.gives_up() {
-            install.signal(libc::SIGKILL);
-        } else if install.cancelled {
-            // A tool that hangs doesn't react to being asked.
-            let since = stopping.get_or_insert_with(Instant::now);
-            if since.elapsed() > STOP_PATIENCE {
-                install.signal(libc::SIGKILL);
+        if install.cancelled || watch.gives_up() {
+            // Asked first: killed, Legendary would leave its shared memory
+            // behind. A tool that hangs doesn't react to that.
+            match stopping {
+                None => {
+                    // Cancelling has asked already.
+                    if !install.cancelled {
+                        install.stop();
+                    }
+                    stopping = Some(Instant::now());
+                }
+                Some(since) if since.elapsed() > STOP_PATIENCE => {
+                    install.signal(libc::SIGKILL);
+                }
+                Some(_) => {}
             }
         }
     }

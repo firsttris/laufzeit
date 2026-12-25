@@ -63,6 +63,33 @@ else:
 json.dump(installed, open(f"{config}/installed.json", "w"))
 "#;
 
+/// Legendary 0.20.43 with a game `Quail` and its DLC `QuailDlc`, whose
+/// version in the store is `2`. While `offline` is there, only the list of
+/// updates still arrives.
+const LEGENDARY_DLC: &str = r#"#!/usr/bin/env python3
+import json, os, sys
+config, args = os.environ["LEGENDARY_CONFIG_PATH"], sys.argv[1:]
+installed = json.load(open(f"{config}/installed.json"))
+def install(app):
+    if app not in installed and "--update-only" in args:
+        sys.exit(f'[cli] ERROR: Update requested for "{app}", but app not installed!')
+    installed[app] = {**installed["Quail"], "app_name": app, "version": "2"}
+    json.dump(installed, open(f"{config}/installed.json", "w"))
+if "--tsv" in args:
+    print("App name\tApp title\tInstalled version\tAvailable version\tUpdate available")
+    for app, game in installed.items():
+        print(f"{app}\t{app}\t{game['version']}\t2\t{game['version'] != '2'}")
+elif "list-installed" in args:
+    print(json.dumps(list(installed.values())))
+elif os.path.exists(f"{config}/offline"):
+    print("[Core] ERROR: HTTP request for login failed: ConnectionError(...)", file=sys.stderr)
+    sys.exit("[cli] ERROR: Login failed! Cannot continue with download process.")
+elif installed.get(args[2], {}).get("version") != "2":
+    install(args[2])
+    if args[2] == "Quail" and "--skip-dlcs" not in args:
+        install("QuailDlc")
+"#;
+
 /// An update or repair that goes on for as long as `hold` is there.
 const GOGDL: &str = r#"#!/bin/sh
 hold="$GOGDL_CONFIG_PATH/hold"
@@ -146,6 +173,25 @@ impl Home {
             write(&home.path(prefix).join("user.reg"), "");
             fs::create_dir_all(home.path(prefix).join("drive_c/users/steamuser")).unwrap();
         }
+        home.hand_over();
+        home
+    }
+
+    /// The same from Epic, at `version`, with a DLC that isn't installed.
+    fn with_new_dlc(version: &str) -> Self {
+        let home = Self::with_store_game("epic");
+        home.tool("legendary-0.20.43", LEGENDARY_DLC);
+        let config = home.data("stores/epic/legendary");
+        let installed = json!({ "Quail": { "app_name": "Quail", "version": version,
+            "install_path": home.path("games/quail"), "executable": "quail.exe" } });
+        write(&config.join("installed.json"), &installed.to_string());
+        let assets = json!({ "Windows": [{ "app_name": "QuailDlc", "catalog_item_id": "dlc" }] });
+        write(&config.join("assets.json"), &assets.to_string());
+        let metadata = json!({ "metadata": { "dlcItemList": [{ "id": "dlc" }] } });
+        write(&config.join("metadata/Quail.json"), &metadata.to_string());
+        let library = json!([{ "app_name": "Quail", "title": "Quail", "cover_url": null }]);
+        let library_file = home.data("stores/epic/library.json");
+        write(&library_file, &library.to_string());
         home.hand_over();
         home
     }
@@ -252,6 +298,36 @@ fn a_save_that_only_half_arrived_doesnt_replace_the_clouds() {
     let cloud = read(&home.cloud_save());
     assert_eq!(cloud, "played elsewhere", "the sync said {result}");
     assert_eq!(result, "conflict");
+}
+
+#[test]
+fn a_games_update_brings_its_new_dlc() {
+    let home = Home::with_new_dlc("1");
+    home.json(&["store", "update", "quail"]);
+    let installed = read(&home.data("stores/epic/legendary/installed.json"));
+    assert!(installed.contains("QuailDlc"), "{installed}");
+}
+
+#[test]
+fn dlc_that_lacked_a_connection_is_still_an_update() {
+    let home = Home::with_new_dlc("2");
+    let offline = home.data("stores/epic/legendary/offline");
+    write(&offline, "");
+    // Legendary finds nothing to do for the game before it needs a login.
+    let tool = LEGENDARY_DLC.replace(
+        "elif os.path.exists",
+        "elif args[2] != 'Quail' and os.path.exists",
+    );
+    home.tool("legendary-0.20.43", &tool);
+    home.hand_over();
+    home.run(&["store", "update", "quail"]);
+    fs::remove_file(offline).unwrap();
+
+    let updates = home.json(&["store", "update", "--check"]);
+    assert!(updates.to_string().contains("Quail"), "{updates}");
+    home.json(&["store", "update", "quail"]);
+    let updates = home.json(&["store", "update", "--check"]);
+    assert!(!updates.to_string().contains("Quail"), "{updates}");
 }
 
 /// A game whose saves are on their way to the cloud after it was stopped, and
