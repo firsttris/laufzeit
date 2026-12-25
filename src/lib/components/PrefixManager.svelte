@@ -361,7 +361,7 @@
 {/snippet}
 
 {#snippet chip(value: PrefixFilter, label: string)}
-  <button type="button" class="chip" class:active={filter === value} aria-pressed={filter === value} onclick={() => (filter = value)}>
+  <button type="button" class={["chip", { active: filter === value }]} aria-pressed={filter === value} onclick={() => (filter = value)}>
     {label}
     <span class="count">{counts[value]}</span>
   </button>
@@ -369,7 +369,7 @@
 
 {#snippet row(entry: PrefixEntry)}
   <!-- Focusable from code only, for reveal(). -->
-  <li data-path={entry.path} tabindex="-1" class:highlighted={highlighted === entry.path}>
+  <li data-path={entry.path} tabindex="-1" class={{ highlighted: highlighted === entry.path }}>
     <div class="main"><GameNames games={entry.games} {onEditGame} /></div>
     <span class="path" title={entry.path}>{entry.rest}</span>
     <span class="runner" title={runnersOf(entry)}>{runnersOf(entry)}</span>

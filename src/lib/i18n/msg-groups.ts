@@ -52,6 +52,11 @@ export const msgGroup = {
     optiscaler: m.protonOptions_optiscaler_label,
     lowlatencylayer: m.protonOptions_lowlatencylayer_label,
     pipewire: m.protonOptions_pipewire_label,
+    forcehdr: m.protonOptions_forcehdr_label,
+    ngxupdater: m.protonOptions_ngxupdater_label,
+    steaminputfallback: m.protonOptions_steaminputfallback_label,
+    sonyxinput: m.protonOptions_sonyxinput_label,
+    dualsenseasdualshock4: m.protonOptions_dualsenseasdualshock4_label,
   },
   protonOptions_description: {
     hdr: m.protonOptions_hdr_description,
@@ -72,6 +77,11 @@ export const msgGroup = {
     optiscaler: m.protonOptions_optiscaler_description,
     lowlatencylayer: m.protonOptions_lowlatencylayer_description,
     pipewire: m.protonOptions_pipewire_description,
+    forcehdr: m.protonOptions_forcehdr_description,
+    ngxupdater: m.protonOptions_ngxupdater_description,
+    steaminputfallback: m.protonOptions_steaminputfallback_description,
+    sonyxinput: m.protonOptions_sonyxinput_description,
+    dualsenseasdualshock4: m.protonOptions_dualsenseasdualshock4_description,
   },
   fsr4Models: {
     auto: m.fsr4Models_auto,

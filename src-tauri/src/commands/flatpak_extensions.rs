@@ -18,12 +18,13 @@ const EXTENSIONS_DIR: &str = "/usr/lib/extensions/vulkan";
 const EXTENSION_BRANCH: &str = "26.08";
 
 /// The tools: the name the frontend uses, their extension's name, and
-/// whether Flathub has a build of it for `EXTENSION_BRANCH` (vkBasalt only
-/// goes up to 25.08, which the 26.08 runtime doesn't load).
-const TOOLS: &[(&str, &str, bool)] = &[
+/// whether Flathub has a build of it for `EXTENSION_BRANCH`: after a new
+/// runtime, one may lag behind.
+type Tool = (&'static str, &'static str, bool);
+const TOOLS: &[Tool] = &[
     ("gamescope", "gamescope", true),
     ("mangohud", "MangoHud", true),
-    ("vkbasalt", "vkBasalt", false),
+    ("vkbasalt", "vkBasalt", true),
 ];
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -42,11 +43,11 @@ pub fn missing_flatpak_extensions() -> Vec<MissingExtension> {
     if !is_flatpak() {
         return Vec::new();
     }
-    missing_in(Path::new(EXTENSIONS_DIR))
+    missing_in(Path::new(EXTENSIONS_DIR), TOOLS)
 }
 
-fn missing_in(extensions_dir: &Path) -> Vec<MissingExtension> {
-    TOOLS
+fn missing_in(extensions_dir: &Path, tools: &[Tool]) -> Vec<MissingExtension> {
+    tools
         .iter()
         .filter(|(_, name, _)| !extensions_dir.join(name).is_dir())
         .map(|(tool, name, on_flathub)| MissingExtension {
@@ -69,7 +70,8 @@ mod tests {
     fn lists_the_extensions_that_arent_mounted() {
         let dir = TestDir::new("vulkan-extensions");
         std::fs::create_dir_all(dir.join("MangoHud")).unwrap();
-        let missing = missing_in(&dir);
+        let tools = [TOOLS[0], TOOLS[1], ("late", "Late", false)];
+        let missing = missing_in(&dir, &tools);
         assert_eq!(
             missing,
             vec![
@@ -80,9 +82,8 @@ mod tests {
                             .into()
                     ),
                 },
-                // Not on Flathub for 26.08 (review of #60).
                 MissingExtension {
-                    tool: "vkbasalt".into(),
+                    tool: "late".into(),
                     command: None,
                 },
             ]

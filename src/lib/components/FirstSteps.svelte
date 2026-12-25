@@ -28,7 +28,7 @@
   ]);
 </script>
 
-<div class="steps" class:pairs={steps.length === 4}>
+<div class={["steps", { pairs: steps.length === 4 }]}>
   {#each steps as step (step.title)}
     <button type="button" onclick={step.action}>
       <step.icon size="1.4rem" aria-hidden="true" />

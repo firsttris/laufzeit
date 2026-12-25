@@ -183,7 +183,7 @@
   >
     {#if value.vkbasalt.enabled}
       <ExtensionHint tool="vkbasalt" name="vkBasalt" />
-      <div class="vkbasalt" class:compact>
+      <div class={["vkbasalt", { compact }]}>
         {#if !compact}
           <div class="preview">
             <span class="title">{m.graphicsEditor_previewTitle()}</span>
@@ -272,7 +272,7 @@
       <p class="desc">{m.graphicsEditor_monitorDescription()}</p>
       <div class="choice segmented" role="radiogroup" aria-label={m.graphicsEditor_monitorLabel()}>
         {#each monitorChoices as choice (choice.value)}
-          <label class:active={value.launch_monitor === choice.value}>
+          <label class={{ active: value.launch_monitor === choice.value }}>
             <input
               type="radio"
               name="launch-monitor"

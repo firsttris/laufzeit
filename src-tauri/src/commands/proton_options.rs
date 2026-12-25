@@ -29,6 +29,32 @@ const MANAGED_ELSEWHERE: &[&str] = &[
     "ENABLE_VKBASALT",
 ];
 
+/// On/off options Proton-GE reads in another way: the variable, a name like
+/// the others', and what a script that knows it contains (the controller
+/// ones are read by its Wine).
+const READ_ELSEWHERE: &[(&str, &str, &str)] = &[
+    (
+        "PROTON_ENABLE_NGX_UPDATER",
+        "ngxupdater",
+        "\"PROTON_ENABLE_NGX_UPDATER\"",
+    ),
+    (
+        "PROTON_STEAMINPUT_FALLBACK",
+        "steaminputfallback",
+        "\"PROTON_STEAMINPUT_FALLBACK\"",
+    ),
+    (
+        "PROTON_SONY_DUALSENSE_AS_DUALSHOCK4",
+        "dualsenseasdualshock4",
+        "\"PROTON_SONY_DUALSENSE_AS_DUALSHOCK4\"",
+    ),
+    (
+        "PROTON_SONY_HIDRAW_XINPUT",
+        "sonyxinput",
+        "\"PROTON_SONY_AUTO_XINPUT\"",
+    ),
+];
+
 /// Collects every `check_environment("<ENV>", "<config>")` call in a `proton`
 /// script. Proton reads nearly all of its user-facing switches through that
 /// one helper, which treats any non-empty value other than `"0"` as on and
@@ -61,6 +87,15 @@ pub fn parse_proton_options(script: &str) -> Vec<ProtonOption> {
                 config: config.to_string(),
                 aliases: Vec::new(),
             }),
+        }
+    }
+    for (env, config, mentioned) in READ_ELSEWHERE {
+        if script.contains(mentioned) && !options.iter().any(|option| option.env == *env) {
+            options.push(ProtonOption {
+                env: env.to_string(),
+                config: config.to_string(),
+                aliases: Vec::new(),
+            });
         }
     }
     options

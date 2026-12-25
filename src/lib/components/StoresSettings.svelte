@@ -35,10 +35,10 @@
   let waiting = $derived(loading && $storeAccounts.length === 0);
   let loadError = $state<unknown>(null);
   // Per store: what it's busy with, its last error, the login in progress.
-  let busy = $state<Partial<Record<StoreKind, "login" | "login-app" | "connect" | "sync" | "disconnect">>>({});
-  let errors = $state<Partial<Record<StoreKind, unknown>>>({});
-  let loggingIn = $state<Partial<Record<StoreKind, boolean>>>({});
-  let codes = $state<Partial<Record<StoreKind, string>>>({});
+  const busy = $state<Partial<Record<StoreKind, "login" | "login-app" | "connect" | "sync" | "disconnect">>>({});
+  const errors = $state<Partial<Record<StoreKind, unknown>>>({});
+  const loggingIn = $state<Partial<Record<StoreKind, boolean>>>({});
+  const codes = $state<Partial<Record<StoreKind, string>>>({});
   let confirmingDisconnect = $state<StoreAccount | null>(null);
 
   const logos: Record<StoreKind, string> = { epic: "EG", gog: "GOG", amazon: "AG" };
@@ -106,8 +106,8 @@
 
 <div class="stores" aria-busy={waiting}>
   {#each waiting ? placeholders : $storeAccounts as account (account.store)}
-    {@const store = account.store}
-    <section class="store" class:waiting inert={waiting}>
+    {const store = $derived(account.store)}
+    <section class={["store", { waiting }]} inert={waiting}>
       <div class="head">
         <div class="identity">
           <div class="logo" aria-hidden="true">{logos[store]}</div>

@@ -272,7 +272,7 @@ with the same prefixes, runners and settings.
 
 Laufzeit talks to each store through the command line tool the
 [Heroic Games Launcher](https://heroicgameslauncher.com/) uses for it:
-[Legendary](https://github.com/Heroic-Games-Launcher/legendary) for Epic and
+[Legendary](https://github.com/legendary-gl/legendary) for Epic and
 [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) for GOG and
 [Nile](https://github.com/imLinguin/nile) for Amazon. A tool is downloaded when you connect its
 store, at a version pinned in Laufzeit and checked against its SHA-256, and deleted again when you
@@ -612,7 +612,7 @@ three states: **Default** leaves the decision to Proton and protonfixes, **On** 
 
 The common switches have a description, for example HDR, the Wayland driver, WineD3D instead of
 DXVK, updating DLSS, FSR 4 or XeSS, NVAPI, NTSync and Fsync, a per-game shader cache, more memory for
-32-bit games, controllers via SDL, AMD's machine-learning frame generation, and OptiScaler, which
+32-bit games, controllers via SDL, help for games that get along badly with PlayStation controllers, AMD's machine-learning frame generation, and OptiScaler, which
 swaps a game's DLSS, FSR or XeSS for another upscaler. All other switches the runner understands are listed under
 **Advanced**.
 

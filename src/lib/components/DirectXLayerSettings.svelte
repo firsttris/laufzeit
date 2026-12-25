@@ -8,7 +8,7 @@
   let error = $state<unknown>(null);
   let updated = $state(false);
   // Fetched from GitHub only once the section is opened.
-  let versions = $state<Record<string, string[]>>({});
+  const versions = $state<Record<string, string[]>>({});
 
   let anyInstalled = $derived($directXLayers.some((layer) => layer.installed));
 

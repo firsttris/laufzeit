@@ -44,8 +44,7 @@
 </script>
 
 <article
-  class="card"
-  class:installing
+  class={["card", { installing }]}
   oncontextmenu={(e) => {
     e.preventDefault();
     onOpenDetails();
@@ -63,7 +62,7 @@
 
     <span class="source">{storeName(game.store)}</span>
 
-    <div class="star-corner" class:favorite>
+    <div class={["star-corner", { favorite }]}>
       <FavoriteStar {favorite} onToggle={onToggleFavorite} onImage />
     </div>
 

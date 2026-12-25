@@ -109,3 +109,25 @@ pub(super) fn keep_inherited_preload(env: &mut [(String, String)], inherited: Op
         }
     }
 }
+
+/// Tells Proton's Wayland driver the `monitor` to start on. It goes by the
+/// desktop's primary one, whatever X11's is. One the user named stays, also
+/// where Laufzeit was started with it (`inherited`).
+pub(super) fn set_wayland_monitor(
+    env: &mut Vec<(String, String)>,
+    monitor: &str,
+    inherited: &dyn Fn(&str) -> Option<String>,
+) {
+    let value_of = |name: &str| {
+        let set = env.iter().rev().find(|(key, _)| key == name);
+        set.map(|(_, value)| value.clone())
+            .or_else(|| inherited(name))
+    };
+    let on = |name| value_of(name).is_some_and(|value| !value.is_empty() && value != "0");
+    let wayland = on("PROTON_ENABLE_WAYLAND") || on("PROTON_USE_WAYLAND");
+    let named =
+        value_of("PROTON_WAYLAND_MONITOR").or_else(|| value_of("WAYLANDDRV_PRIMARY_MONITOR"));
+    if wayland && named.is_none() {
+        env.push(("PROTON_WAYLAND_MONITOR".to_string(), monitor.to_string()));
+    }
+}

@@ -33,7 +33,7 @@ open one's panel (`<id>-panel`, labelled by `<id>-<tab>`). -->
       aria-selected={active === tab.id}
       aria-controls={active === tab.id ? `${id}-panel` : undefined}
       tabindex={active === tab.id ? 0 : -1}
-      class:active={active === tab.id}
+      class={{ active: active === tab.id }}
       onclick={() => onSelect(tab.id)}
       onkeydown={(event) => handleKeydown(event, index)}
     >

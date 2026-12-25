@@ -73,8 +73,7 @@
       type="button"
       role="tab"
       aria-selected={source.id === selectedSource}
-      class="chip"
-      class:active={source.id === selectedSource}
+      class={["chip", { active: source.id === selectedSource }]}
       onclick={() => selectSource(source.id)}
     >
       {source.label}
@@ -98,12 +97,12 @@
   <div class="row-list">
     <ul class="rows">
       {#each releases as release (release.tag)}
-        {@const state = $runnerDownloadState[release.tag]}
-        {@const problem = state?.error ? backendError(state.error) : release.withdrawn ? m.runnerDownloads_withdrawn() : null}
-        {@const percent = state?.total ? Math.min(100, Math.floor((state.downloaded / state.total) * 100)) : undefined}
+        {const state = $derived($runnerDownloadState[release.tag])}
+        {const problem = $derived(state?.error ? backendError(state.error) : release.withdrawn ? m.runnerDownloads_withdrawn() : null)}
+        {const percent = $derived(state?.total ? Math.min(100, Math.floor((state.downloaded / state.total) * 100)) : undefined)}
         <li>
           <span class="main" title={release.name}>{release.name}</span>
-          <span class="note" class:error={problem} title={problem} role={state?.error ? "alert" : undefined}>
+          <span class={["note", { error: problem }]} title={problem} role={state?.error ? "alert" : undefined}>
             {#if problem}
               {problem}
             {:else if release.prerelease}

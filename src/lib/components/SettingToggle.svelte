@@ -29,7 +29,7 @@
   } = $props();
 </script>
 
-<div class="setting" class:overridden>
+<div class={["setting", { overridden }]}>
   <div class="row">
     <div>
       <span class="label">

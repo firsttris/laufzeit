@@ -1,8 +1,8 @@
 //! The command line tools Laufzeit drives a store with.
 //!
-//! Each store is reached through a tool from the Heroic Games Launcher
-//! project (Legendary for Epic, gogdl for GOG, Nile for Amazon), which keeps up with the stores' APIs, download formats and login
-//! flows. Laufzeit doesn't bundle them: a tool is downloaded the first time
+//! Each store is reached through a tool that the Heroic Games Launcher uses
+//! too (Legendary for Epic, Heroic's own gogdl for GOG, Nile for Amazon),
+//! which keeps up with the stores' APIs, download formats and login flows. Laufzeit doesn't bundle them: a tool is downloaded the first time
 //! its store is connected, from a release pinned here by version and SHA-256,
 //! so an update is a reviewed change to this file rather than whatever a
 //! release page serves that day. Disconnecting the store deletes it again.
@@ -48,25 +48,26 @@ pub struct Helper {
     pub needs_python: bool,
 }
 
-/// Heroic's fork of Legendary, which Heroic itself ships and keeps working
-/// against Epic's current APIs (the original project is no longer updated).
+/// The original project again, as Heroic does: Heroic's fork of it ended with
+/// 0.20.43. What the fork added and this lacks is telling that saves changed
+/// on both sides, so `cloud::legendary_saves` does.
 pub const LEGENDARY: Helper = Helper {
     name: "legendary",
     display_name: "Legendary",
-    version: "0.20.43",
+    version: "0.21.1",
     assets: &[
         HelperAsset {
             arch: "x86_64",
-            url: "https://github.com/Heroic-Games-Launcher/legendary/releases/download/0.20.43/legendary_linux_x86_64",
-            sha256: "2b82497051afd95670994146e6038d6e1c98a1c60c21949def668b52aef7d3f7",
+            url: "https://github.com/legendary-gl/legendary/releases/download/0.21.1/legendary_linux_x64",
+            sha256: "dbed33bbe96031e65858233e4badf0a1d401bb6cb0cc995d1237cf3a0c826a45",
         },
         HelperAsset {
             arch: "aarch64",
-            url: "https://github.com/Heroic-Games-Launcher/legendary/releases/download/0.20.43/legendary_linux_arm64",
-            sha256: "e28d4bed5d7635e22093d62ed4686a4d66e9c1d8bc4f1b731f834cd16d43c86a",
+            url: "https://github.com/legendary-gl/legendary/releases/download/0.21.1/legendary_linux_arm64",
+            sha256: "e901cb52ada10d5cef6ffb2a0985099958124457bfb455a571023d1e042143d9",
         },
     ],
-    source_url: "https://github.com/Heroic-Games-Launcher/legendary",
+    source_url: "https://github.com/legendary-gl/legendary",
     needs_python: true,
 };
 

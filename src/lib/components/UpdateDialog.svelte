@@ -45,8 +45,8 @@
 
     <div class="actions">
       {#if $update.kind === "available"}
-        {@const { version, installable } = $update}
-        <button type="button" class:primary={!installable} onclick={run(() => openUpdatePage(version))}>
+        {const { version, installable } = $derived($update)}
+        <button type="button" class={{ primary: !installable }} onclick={run(() => openUpdatePage(version))}>
           <ExternalLink size="1.05em" aria-hidden="true" />
           {installable ? m.updates_newNotes() : m.updates_openPage()}
         </button>

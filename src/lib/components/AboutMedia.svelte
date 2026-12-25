@@ -42,10 +42,10 @@
 </script>
 
 {#if !failed}
-  {@const [width, height] = media.size ?? [undefined, undefined]}
+  {const [width, height] = $derived(media.size ?? [undefined, undefined])}
   {#if media.video && !clipFailed}
     <video
-      class:wide
+      class={{ wide }}
       {@attach whenNear}
       {@attach whileInSight}
       {width}
@@ -64,7 +64,7 @@
       onerror={() => (clipFailed = true)}
     ></video>
   {:else if media.image}
-    <img class:wide {@attach whenNear} {width} {height} src={near ? media.image : undefined} alt="" onerror={() => (failed = true)}>
+    <img class={{ wide }} {@attach whenNear} {width} {height} src={near ? media.image : undefined} alt="" onerror={() => (failed = true)}>
   {/if}
 {/if}
 

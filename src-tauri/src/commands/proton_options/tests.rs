@@ -40,3 +40,16 @@ fn skips_calls_without_string_literals() {
     let script = r#"self.check_environment(name, "x") self.check_environment("A", cfg)"#;
     assert!(parse_proton_options(script).is_empty());
 }
+
+#[test]
+fn finds_options_read_in_another_way() {
+    let script = r#"
+        self.env.setdefault("PROTON_SONY_AUTO_XINPUT", "1")
+        if "PROTON_ENABLE_NGX_UPDATER" in self.env and nonzero(self.env["PROTON_ENABLE_NGX_UPDATER"]):
+"#;
+    let configs: Vec<String> = parse_proton_options(script)
+        .into_iter()
+        .map(|option| option.config)
+        .collect();
+    assert_eq!(configs, ["ngxupdater", "sonyxinput"]);
+}

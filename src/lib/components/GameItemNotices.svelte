@@ -37,7 +37,7 @@
 </script>
 
 {#if runState?.error}
-  <div class="toast" class:inline>
+  <div class={["toast", { inline }]}>
     <span>{backendError(runState.error)}</span>
     <LaunchFixButton {game} error={runState.error} />
     {#if runState.logPath}
@@ -50,7 +50,7 @@
 {/if}
 
 {#if cloud && !active && (cloud.error || cloud.result === "conflict")}
-  <div class="toast" class:inline>
+  <div class={["toast", { inline }]}>
     {#if cloud.error}
       <span>{m.cloudSaves_failed({ error: backendError(cloud.error) })}</span>
       <button type="button" class="small" onclick={() => dismissCloudState(game.id)}>{m.downloads_dismiss()}</button>
@@ -62,7 +62,7 @@
 {/if}
 
 {#if game.store && item.storeKey && $storeInstallErrors[item.storeKey]}
-  <div class="toast" class:inline>
+  <div class={["toast", { inline }]}>
     <span>{backendError($storeInstallErrors[item.storeKey])}</span>
     <button type="button" class="small" onclick={() => game.store && dismissStoreInstallError(game.store.store, game.store.app_name)}>
       {m.downloads_dismiss()}
@@ -71,13 +71,13 @@
 {/if}
 
 {#if item.revealError}
-  <div class="toast" class:inline>
+  <div class={["toast", { inline }]}>
     <span>{m.gameCard_revealFailed({ error: backendError(item.revealError) })}</span>
   </div>
 {/if}
 
 {#if typeof item.shortcutState === "object"}
-  <div class="toast" class:inline>
+  <div class={["toast", { inline }]}>
     <span>{m.gameCard_shortcutFailed({ error: backendError(item.shortcutState.error) })}</span>
   </div>
 {/if}

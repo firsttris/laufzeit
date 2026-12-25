@@ -11,9 +11,7 @@
 
 <button
   type="button"
-  class="star"
-  class:on={favorite}
-  class:on-image={onImage}
+  class={["star", { on: favorite, "on-image": onImage }]}
   aria-pressed={favorite}
   aria-label={favorite ? m.favorite_remove() : m.favorite_add()}
   title={favorite ? m.favorite_remove() : m.favorite_add()}

@@ -44,7 +44,7 @@
     <p class="error" role="alert">{error}</p>
   {/if}
 
-  <div class="save-row" class:shown={changed || saving}>
+  <div class={["save-row", { shown: changed || saving }]}>
     {#if changed || saving}
       <span class="unsaved">{m.settingsPanel_unsaved()}</span>
       <button type="button" class="ghost" disabled={saving} onclick={onDiscard}>{m.unsaved_discard()}</button>

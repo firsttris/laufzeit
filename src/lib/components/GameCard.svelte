@@ -55,8 +55,7 @@
 </script>
 
 <article
-  class="card"
-  class:running={runState?.running}
+  class={["card", { running: runState?.running }]}
   oncontextmenu={(e) => {
     e.preventDefault();
     onOpenDetails();
@@ -84,7 +83,7 @@
       <span class="test-corner"><TestDot {test} onImage /></span>
     {/if}
 
-    <div class="menu-corner" class:favorite>
+    <div class={["menu-corner", { favorite }]}>
       <FavoriteStar {favorite} onToggle={onToggleFavorite} onImage />
       <GameActionsMenu
         {item}
@@ -121,10 +120,8 @@
 
         <button
           type="button"
-          class="play-btn"
-          class:running={runState?.running}
+          class={["play-btn", { running: runState?.running, starting: runState?.initializing }]}
           onclick={() => attempt(() => (runState?.running ? killGame(game.id) : runState?.initializing ? cancelLaunch(game.id) : launchGame(game.id)))}
-          class:starting={runState?.initializing}
           aria-label={runState?.running ? m.gameCard_playKill() : runState?.initializing ? m.gameCard_playCancel() : m.gameCard_playStart()}
           title={runState?.running ? m.gameCard_playKill() : runState?.initializing ? m.gameCard_playCancel() : m.gameCard_playStart()}
         >

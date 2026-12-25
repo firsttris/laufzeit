@@ -87,7 +87,7 @@
   // Progress samples and download sizes, by key, while this view is open;
   // each progress update adds a sample.
   let samples = $state<Record<string, Sample[]>>({});
-  let sizes = $state<Record<string, number | null>>({});
+  const sizes = $state<Record<string, number | null>>({});
 
   $effect(() => {
     const now = Date.now();
@@ -156,8 +156,8 @@
   <h2 class="group">{m.downloads_active()}</h2>
   <ul class="downloads">
     {#each active as [key, percent] (key)}
-      {@const game = byKey.get(key)}
-      {@const rate = estimate(samples[key] ?? [], sizes[key])}
+      {const game = $derived(byKey.get(key))}
+      {const rate = $derived(estimate(samples[key] ?? [], sizes[key]))}
       <li class="download">
         {@render thumb(game)}
         <div class="info">
@@ -224,7 +224,7 @@
   <h2 class="group">{m.downloads_failed()}</h2>
   <ul class="downloads">
     {#each failed as [key, error] (key)}
-      {@const game = byKey.get(key)}
+      {const game = $derived(byKey.get(key))}
       <li class="download failed">
         {@render thumb(game)}
         <div class="info">
@@ -247,7 +247,7 @@
   <h2 class="group">{m.downloads_unfinished()}</h2>
   <ul class="downloads">
     {#each paused as [key, partial] (key)}
-      {@const game = byKey.get(key)}
+      {const game = $derived(byKey.get(key))}
       <li class="download">
         {@render thumb(game)}
         <div class="info">

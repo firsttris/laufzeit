@@ -68,12 +68,11 @@
     <h3>{m.details_test()}</h3>
     <div class="chips" role="group" aria-label={m.details_test()}>
       {#each TEST_STATUSES as status (status)}
-        {@const chosen = test?.result.status === status}
-        {@const Icon = TEST_ICON[status]}
+        {const chosen = $derived(test?.result.status === status)}
+        {const Icon = $derived(TEST_ICON[status])}
         <button
           type="button"
-          class="chip"
-          class:active={chosen}
+          class={["chip", { active: chosen }]}
           aria-pressed={chosen}
           title={chosen ? m.details_testClear() : undefined}
           onclick={() => onTest(chosen ? null : status)}

@@ -24,7 +24,7 @@
     });
 </script>
 
-<div class="entry" class:row style:height={near || height === null ? undefined : `${height}px`} {@attach watch}>
+<div class={["entry", { row }]} style:height={near || height === null ? undefined : `${height}px`} {@attach watch}>
   {#if near}
     {@render children()}
   {:else if height === null && !row}

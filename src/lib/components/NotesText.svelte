@@ -32,8 +32,8 @@
     {:else if block.kind === "list"}
       <svelte:element this={block.numbers ? "ol" : "ul"} class="list">
         {#each block.items as item, j (j)}
-          {@const { done, text } = parseItem(item)}
-          <li value={block.numbers?.[j]} class:check={done !== null} class:done>
+          {const { done, text } = $derived(parseItem(item))}
+          <li value={block.numbers?.[j]} class={{ check: done !== null, done }}>
             {#if done !== null}
               <span class="box">
                 {#if done}
