@@ -104,13 +104,15 @@ impl AntiCheats {
     /// known to be.
     pub(super) fn of(&self, steam_app_id: Option<u32>, title: &str) -> Option<AntiCheat> {
         let app_id = steam_app_id.map(|id| id.to_string());
+        let title = plain(title);
+        // A game that was renamed is there under both names.
         let by_app = || {
             let app_id = app_id.as_ref()?;
-            self.0
-                .iter()
-                .find(|g| g.store_ids.steam.as_ref() == Some(app_id))
+            let of_app = |g: &&Listed| g.store_ids.steam.as_ref() == Some(app_id);
+            let mut games = self.0.iter().filter(of_app);
+            let named = games.clone().find(|game| plain(&game.name) == title);
+            named.or_else(|| games.next())
         };
-        let title = plain(title);
         let by_name = || {
             self.0.iter().find(|game| {
                 let other_app = app_id.is_some() && game.store_ids.steam.is_some();
@@ -178,6 +180,22 @@ mod tests {
         assert_eq!(status(None, "™"), None);
         let found = list().of(None, "RIFTLINE").unwrap();
         assert_eq!(found.url, "https://areweanticheatyet.com/game/riftline");
+    }
+
+    /// As with Squad 44, once Post Scriptum, which the list has both.
+    #[test]
+    fn of_two_with_the_same_steam_app_the_name_decides() {
+        let list = AntiCheats::parse(
+            br#"[
+            {"name": "Post Scriptum", "slug": "post-scriptum", "status": "Denied", "storeIds": {"steam": "736220"}},
+            {"name": "Squad 44", "slug": "squad-44", "status": "Running", "storeIds": {"steam": "736220"}}
+        ]"#,
+        )
+        .unwrap();
+        let status = |title| list.of(Some(736220), title).map(|found| found.status);
+        assert_eq!(status("Squad 44"), Some(AntiCheatStatus::Running));
+        assert_eq!(status("Post Scriptum"), Some(AntiCheatStatus::Denied));
+        assert!(status("My shooter").is_some());
     }
 
     #[test]
