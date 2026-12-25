@@ -149,7 +149,7 @@ fn lock_shared(held: &Mutex<Weak<fs::File>>, path: &Path) -> Result<Arc<fs::File
     Ok(lock)
 }
 
-fn lock_file(path: &Path) -> Result<fs::File, String> {
+pub(crate) fn lock_file(path: &Path) -> Result<fs::File, String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
             .map_err(|e| format!("Could not create config directory: {e}"))?;

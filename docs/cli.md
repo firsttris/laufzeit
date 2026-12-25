@@ -65,7 +65,7 @@ its name, or by a part of its name that only one game has: `laufzeit game launch
 | `game saves sync <game> [--keep local\|cloud]` | Syncs them now. When both sides changed, nothing happens until `--keep` says which one stays |
 | `game remove <game> [--keep-files]` | Removes the game from the library, like **Remove** in the window, and from Steam if Steam isn't running. Prefix and game files stay. A store game needs `--keep-files`; without it, use `store uninstall` |
 | `game launch <game>` | Starts the game and waits until it exits; prints the log's path |
-| `game stop <game>` | Ends the game's whole session, also one the window or Steam started |
+| `game stop <game>` | Ends the game, also one the window or Steam started. Other games in the same prefix go on |
 | `game log <game> [--print]` | Prints the path of the latest log, or with `--print` the log itself |
 | `game artwork <game> [--query] [--steamgriddb-id] [--kinds cover,icon,wide,hero,logo]` | Picks the best-rated SteamGridDB images (needs the API key) |
 | `game shortcut <game> [--place menu\|desktop]` | Creates a start menu or desktop shortcut |

@@ -14,7 +14,9 @@ pub fn maintain_args(app_name: &str, action: StoreMaintenance) -> Vec<&str> {
             app_name,
             "--update-only",
             "--skip-sdl",
-            "--with-dlcs",
+            // Legendary takes `--update-only` for the DLC too and fails on one
+            // that isn't installed. `Download::dlc` sees to them afterwards.
+            "--skip-dlcs",
         ],
         StoreMaintenance::Repair => vec!["-y", "repair", app_name, "--skip-sdl"],
     }

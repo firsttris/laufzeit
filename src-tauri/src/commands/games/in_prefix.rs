@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -77,12 +77,19 @@ pub async fn run_installer(
         None => exe_path,
     };
     let ran = run_in_prefix(&app, &state, &prefix_path, &runner_id, &program, &[]).await;
-    if let Some(disc) = disc {
-        // The disc's setup.exe often only starts the real installer and
-        // exits; the disc is needed until everything in the prefix ended.
-        if let Ok(ran) = &ran {
-            prefix_wineserver(&app, &runner_id, &ran.prefix, "-w").await;
+    // A setup.exe often only starts the real installer and exits: the
+    // prefix's wineserver runs until everything in it has ended.
+    if let Ok(ran) = &ran {
+        let ended = prefix_wineserver(&app, &runner_id, &ran.prefix, "-w");
+        if disc.is_some() {
+            // The disc is needed until then.
+            ended.await;
+        } else {
+            let found = shortcuts_settle(&ran.prefix, started_at);
+            futures_util::future::select(Box::pin(ended), Box::pin(found)).await;
         }
+    }
+    if let Some(disc) = disc {
         let _ = tokio::task::spawn_blocking(move || drop(disc)).await;
     }
     let ran = ran?;
@@ -90,6 +97,23 @@ pub async fn run_installer(
         shortcuts: find_recently_created_shortcuts(&ran.prefix, started_at),
         log_path: ran.log_path.display().to_string(),
     })
+}
+
+/// Waits until the installer has made shortcuts, and no more for a while. It
+/// may well run on then: many start the game or its launcher at the end.
+async fn shortcuts_settle(prefix: &Path, since: SystemTime) {
+    let mut before = 0;
+    let mut steady = 0;
+    while steady < 3 {
+        let found = find_recently_created_shortcuts(prefix, since).len();
+        steady = if found > 0 && found == before {
+            steady + 1
+        } else {
+            0
+        };
+        before = found;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
 }
 
 /// Runs what waits on other programs (udisks) off the async threads.

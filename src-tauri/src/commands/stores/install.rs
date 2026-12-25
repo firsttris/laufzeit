@@ -7,13 +7,13 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
 
+use super::amazon_steps::install_amazon;
+use super::epic_steps::{epic_installed, Download};
+use super::gog_steps::install_gog;
 use super::install_defaults::new_prefix_path;
-use super::install_steps::{epic_installed, install_amazon, install_gog};
 use super::library::{adopt_cover, installed_games, read_library};
 use super::partial::{log_install_path, subfolders, PartialInstall};
-use super::running::{
-    claim_store_install, run_install, StoreInstallProgressPayload, StoreInstalls,
-};
+use super::running::{claim_store_install, StoreInstallProgressPayload, StoreInstalls};
 use super::tools::legendary;
 use super::uninstall::forget_missing_epic;
 use super::{amazon, epic};
@@ -207,15 +207,19 @@ pub(super) async fn install(
         StoreKind::Epic => {
             let legendary = legendary(app).await?;
             forget_missing_epic(&legendary, &app_name).await;
-            run_install(
-                legendary.command(epic::install_args(&app_name, &install_dir)),
-                "Legendary",
-                &log_path,
+            let download = Download {
+                legendary: &legendary,
+                log_path: &log_path,
                 installs,
-                &key,
-                &emit,
-            )
-            .await?;
+                key: &key,
+            };
+            let command = legendary.command(epic::install_args(&app_name, &install_dir));
+            download.run(command, &emit).await?;
+            // The game is there. What a DLC lacks now, the next update brings.
+            let dlc = download.dlc(app, &app_name, &Default::default()).await;
+            if matches!(dlc, Err(AppError::StoreInstallCancelled)) {
+                return Err(AppError::StoreInstallCancelled);
+            }
             epic_installed(&legendary, &app_name, &log_path).await?
         }
         StoreKind::Gog => {

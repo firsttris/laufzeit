@@ -8,13 +8,17 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{json, Value};
 
-use super::{give_to_nobody, is_root, wait_until, Home};
+use super::{give_to_nobody, is_root, runs, wait_until, Home};
 
 /// Legendary 0.20.43's `sync-saves`, with its rules for which side is newer.
 /// The cloud's save is `cloud/save`, its date the file's.
 const LEGENDARY: &str = r#"#!/usr/bin/env python3
 import json, os, shutil, sys, time
 config = os.environ["LEGENDARY_CONFIG_PATH"]
+if "launch" in sys.argv:
+    game = os.path.dirname(config).split("/data/")[0] + "/games/quail"
+    print(json.dumps({"game_executable": "quail.exe", "game_directory": game}))
+    sys.exit()
 if "sync-saves" not in sys.argv:
     sys.exit("not part of the stand-in")
 app, option = sys.argv[3], sys.argv[4:]
@@ -27,9 +31,18 @@ local, cloud = game["save_path"] + "/save", f"{config}/cloud/save"
 date = lambda path: os.path.getmtime(path) if os.path.exists(path) else None
 here, there, synced = date(local), date(cloud), game["save_timestamp"]
 say = lambda text: print("[cli] INFO: " + text, file=sys.stderr)
+if len(option) == 2 and os.path.exists(f"{config}/hold"):
+    open(f"{config}/working.new", "w").write(str(os.getpid()))
+    os.rename(f"{config}/working.new", f"{config}/working")
+    while os.path.exists(f"{config}/hold"):
+        time.sleep(0.1)
 dates = lambda: [say(f"- {side} save date: {when or 'N/A'}") for side, when in (("Cloud", there), ("Local", here))]
 force = "--force-upload" in option or "--force-download" in option
 def finish(source, dest, text):
+    if source == cloud and os.path.exists(f"{config}/full"):
+        say("Downloading remote savegame...")
+        open(dest, "w").write("ha")
+        sys.exit("OSError: [Errno 28] No space left on device")
     shutil.copy2(source, dest)
     game["save_timestamp"] = time.time()
     say(text)
@@ -48,6 +61,33 @@ else:
     if "--skip-upload" not in option:
         finish(local, cloud, "Finished uploading savegame.")
 json.dump(installed, open(f"{config}/installed.json", "w"))
+"#;
+
+/// Legendary 0.20.43 with a game `Quail` and its DLC `QuailDlc`, whose
+/// version in the store is `2`. While `offline` is there, only the list of
+/// updates still arrives.
+const LEGENDARY_DLC: &str = r#"#!/usr/bin/env python3
+import json, os, sys
+config, args = os.environ["LEGENDARY_CONFIG_PATH"], sys.argv[1:]
+installed = json.load(open(f"{config}/installed.json"))
+def install(app):
+    if app not in installed and "--update-only" in args:
+        sys.exit(f'[cli] ERROR: Update requested for "{app}", but app not installed!')
+    installed[app] = {**installed["Quail"], "app_name": app, "version": "2"}
+    json.dump(installed, open(f"{config}/installed.json", "w"))
+if "--tsv" in args:
+    print("App name\tApp title\tInstalled version\tAvailable version\tUpdate available")
+    for app, game in installed.items():
+        print(f"{app}\t{app}\t{game['version']}\t2\t{game['version'] != '2'}")
+elif "list-installed" in args:
+    print(json.dumps(list(installed.values())))
+elif os.path.exists(f"{config}/offline"):
+    print("[Core] ERROR: HTTP request for login failed: ConnectionError(...)", file=sys.stderr)
+    sys.exit("[cli] ERROR: Login failed! Cannot continue with download process.")
+elif installed.get(args[2], {}).get("version") != "2":
+    install(args[2])
+    if args[2] == "Quail" and "--skip-dlcs" not in args:
+        install("QuailDlc")
 "#;
 
 /// An update or repair that goes on for as long as `hold` is there.
@@ -137,6 +177,25 @@ impl Home {
         home
     }
 
+    /// The same from Epic, at `version`, with a DLC that isn't installed.
+    fn with_new_dlc(version: &str) -> Self {
+        let home = Self::with_store_game("epic");
+        home.tool("legendary-0.20.43", LEGENDARY_DLC);
+        let config = home.data("stores/epic/legendary");
+        let installed = json!({ "Quail": { "app_name": "Quail", "version": version,
+            "install_path": home.path("games/quail"), "executable": "quail.exe" } });
+        write(&config.join("installed.json"), &installed.to_string());
+        let assets = json!({ "Windows": [{ "app_name": "QuailDlc", "catalog_item_id": "dlc" }] });
+        write(&config.join("assets.json"), &assets.to_string());
+        let metadata = json!({ "metadata": { "dlcItemList": [{ "id": "dlc" }] } });
+        write(&config.join("metadata/Quail.json"), &metadata.to_string());
+        let library = json!([{ "app_name": "Quail", "title": "Quail", "cover_url": null }]);
+        let library_file = home.data("stores/epic/library.json");
+        write(&library_file, &library.to_string());
+        home.hand_over();
+        home
+    }
+
     fn cloud_save(&self) -> PathBuf {
         self.data("stores/epic/legendary/cloud/save")
     }
@@ -219,6 +278,93 @@ fn saves_changed_on_both_sides_since_a_sync_that_found_none_are_a_conflict() {
     let result = home.sync();
     assert_eq!(read(&save), "played here", "the sync said {result}");
     assert_eq!(result, "conflict");
+}
+
+#[test]
+fn a_save_that_only_half_arrived_doesnt_replace_the_clouds() {
+    let home = Home::with_cloud_saves();
+    let save = save_in(home.path("a"));
+    home.save(&save, "one", -60);
+    assert_eq!(home.sync(), "uploaded");
+    home.save(&home.cloud_save(), "played elsewhere", -10);
+    let full = home.data("stores/epic/legendary/full");
+    write(&full, "");
+    let failed = home.run(&["game", "saves", "sync", "quail"]);
+    assert!(!failed.status.success());
+    assert_eq!(read(&save), "ha");
+
+    fs::remove_file(full).unwrap();
+    let result = home.sync();
+    let cloud = read(&home.cloud_save());
+    assert_eq!(cloud, "played elsewhere", "the sync said {result}");
+    assert_eq!(result, "conflict");
+}
+
+#[test]
+fn a_games_update_brings_its_new_dlc() {
+    let home = Home::with_new_dlc("1");
+    home.json(&["store", "update", "quail"]);
+    let installed = read(&home.data("stores/epic/legendary/installed.json"));
+    assert!(installed.contains("QuailDlc"), "{installed}");
+}
+
+#[test]
+fn dlc_that_lacked_a_connection_is_still_an_update() {
+    let home = Home::with_new_dlc("2");
+    let offline = home.data("stores/epic/legendary/offline");
+    write(&offline, "");
+    // Legendary finds nothing to do for the game before it needs a login.
+    let tool = LEGENDARY_DLC.replace(
+        "elif os.path.exists",
+        "elif args[2] != 'Quail' and os.path.exists",
+    );
+    home.tool("legendary-0.20.43", &tool);
+    home.hand_over();
+    home.run(&["store", "update", "quail"]);
+    fs::remove_file(offline).unwrap();
+
+    let updates = home.json(&["store", "update", "--check"]);
+    assert!(updates.to_string().contains("Quail"), "{updates}");
+    home.json(&["store", "update", "quail"]);
+    let updates = home.json(&["store", "update", "--check"]);
+    assert!(!updates.to_string().contains("Quail"), "{updates}");
+}
+
+/// A game whose saves are on their way to the cloud after it was stopped, and
+/// the process of the tool that brings them there.
+fn stopped_and_syncing(home: &Home) -> (super::Running, u32) {
+    let id = "6f2c1a3e-0000-4000-8000-000000000001";
+    home.json(&["game", "saves", "cloud", id, "on"]);
+    let (launch, _) = home.launch("quail", "a");
+    home.save(&save_in(home.path("a")), "one", 0);
+    let tool = home.data("stores/epic/legendary");
+    write(&tool.join("hold"), "");
+    home.hand_over();
+    home.json(&["game", "stop", "quail"]);
+    wait_until("the upload starts", || tool.join("working").exists());
+    let pid = read(&tool.join("working")).trim().parse().unwrap();
+    (launch, pid)
+}
+
+#[test]
+fn quitting_lets_the_saves_reach_the_cloud() {
+    let home = Home::with_cloud_saves();
+    let (launch, _) = stopped_and_syncing(&home);
+    home.signal("game launch quail", libc::SIGTERM);
+    std::thread::sleep(Duration::from_secs(1));
+    fs::remove_file(home.data("stores/epic/legendary/hold")).unwrap();
+    launch.finish();
+    assert_eq!(read(&home.cloud_save()), "one");
+    assert_eq!(home.sync(), "up_to_date");
+}
+
+#[test]
+fn a_sync_that_hangs_ends_with_laufzeit() {
+    let home = Home::with_cloud_saves();
+    let (launch, tool) = stopped_and_syncing(&home);
+    home.signal("game launch quail", libc::SIGTERM);
+    launch.finish();
+    assert!(!runs(tool), "the store's tool goes on");
 }
 
 #[test]

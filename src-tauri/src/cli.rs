@@ -18,8 +18,8 @@ use serde_json::Value;
 use tauri::{AppHandle, Listener, Manager, State};
 
 use crate::commands::games::{
-    add_game, create_desktop_shortcut, create_menu_shortcut, end_game_session,
-    end_games_on_sigterm, game_processes_visible, game_wine_session, launch_game, remove_game,
+    add_game, create_desktop_shortcut, create_menu_shortcut, end_game_session, end_games_on_signal,
+    game_processes_visible, game_wine_session, launch_game, launch_locked_elsewhere, remove_game,
     run_in_prefix, stop_game_gracefully, stop_game_in_other_instance, update_game, LaunchingGames,
     RunningGames,
 };
@@ -31,7 +31,7 @@ use crate::commands::runner_downloads::{
     download_runner, list_runner_releases, list_runner_sources, recommended_release,
 };
 use crate::commands::runners::{
-    delete_runner, family_of, newest_of, scan_runners, wineserver_binary,
+    delete_runner, family_of, host_exec_available, newest_of, scan_runners, wineserver_binary,
 };
 use crate::commands::steam::{export_to_steam, forget_in_steam, remove_from_steam, SteamChange};
 use crate::commands::steamgriddb::{
@@ -993,6 +993,10 @@ async fn game_command(app: &AppHandle, out: Out, command: GameCommand) -> Result
         GameCommand::Launch { game } => launch(app, out, &game).await,
         GameCommand::Stop { game } => {
             let game = lookup_game(app, &game)?;
+            let game_name = game.name.clone();
+            if !game_processes_visible(game.id) && !launch_locked_elsewhere(game.id) {
+                return Err(AppError::GameNotRunning { game_name });
+            }
             let runners = scan_runners(&config(app).runners_dir)?;
             let runner = runners
                 .iter()
@@ -1003,12 +1007,20 @@ async fn game_command(app: &AppHandle, out: Out, command: GameCommand) -> Result
                 stop_game_gracefully(game.id, &session, None).await;
             } else if is_flatpak() {
                 stop_game_in_other_instance(game.id, &game.name).await?;
+            } else if !host_exec_available() {
+                // No process yet: it's still being prepared.
+                return Err(AppError::GameRunsInOtherInstance { game_name });
             } else {
-                // Its processes run where this one can't read them (a
-                // distrobox), or it was started without the marker.
+                // Its processes run on the host, where this one, in a
+                // distrobox, can't read them.
                 let wineserver = wineserver_binary(&runner.path)?;
+                let alone = !config(app).games.iter().any(|other| {
+                    other.id != game.id
+                        && other.prefix_path == game.prefix_path
+                        && launch_locked_elsewhere(other.id)
+                });
                 end_game_session(
-                    &wineserver,
+                    alone.then_some(wineserver.as_path()),
                     &game.prefix_path.to_string_lossy(),
                     &game.exe_path,
                 )
@@ -1137,7 +1149,7 @@ async fn launch(app: &AppHandle, out: Out, query: &str) -> Result<(), AppError> 
             out.note(&format!("Running. Log: {log}"));
         }),
     ];
-    end_games_on_sigterm(app);
+    end_games_on_signal(app);
     let result = launch_game(
         app.clone(),
         app.state(),

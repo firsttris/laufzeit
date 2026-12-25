@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use tauri::AppHandle;
 
 use super::super::epic::Legendary;
+use super::super::tools::tool_output;
 use super::super::{command_failed, epic, epic_metadata_file, legendary, write_private};
 use super::{
     finished, synced, too_wide, write_synced, BackUp, CloudKeep, CloudSync, Found, Synced,
@@ -94,11 +95,10 @@ async fn run_epic(
     link: &StoreLink,
     options: &[&str],
 ) -> Result<String, AppError> {
-    let output = legendary
-        .command(epic_args(&link.app_name, options))
-        // Where Legendary looks for the folders it's told by name.
-        .env("WINEPREFIX", &game.prefix_path)
-        .output()
+    let mut command = legendary.command(epic_args(&link.app_name, options));
+    // Where Legendary looks for the folders it's told by name.
+    command.env("WINEPREFIX", &game.prefix_path);
+    let output = tool_output(&mut command)
         .await
         .map_err(|e| format!("Could not run Legendary: {e}"))?;
     finished(link.store, output)
@@ -169,13 +169,22 @@ pub(super) async fn sync_epic(
             back_up(&folder)?;
             result = CloudSync::Downloaded;
         }
-        let log = run_epic(&legendary, game, link, &[action]).await?;
-        if let Err(e) = epic_transferred(&log) {
-            // Legendary takes it for synced. Half of it may be missing, so
-            // the next sync asks rather than going by the time.
-            write_synced(&game.prefix_path, link, Synced::new())?;
-            return Err(command_failed(link.store, e));
-        }
+        // Cut off or failed, half of it may be missing: the next sync asks
+        // then rather than going by the time.
+        let before = synced(&game.prefix_path, link);
+        write_synced(&game.prefix_path, link, Synced::new())?;
+        let log = match run_epic(&legendary, game, link, &[action]).await {
+            Ok(log) => log,
+            Err(e) => {
+                // A download may have got to the saves here. The ones here
+                // are as they were otherwise, so the time still holds.
+                if result != CloudSync::Downloaded {
+                    write_synced(&game.prefix_path, link, before)?;
+                }
+                return Err(e);
+            }
+        };
+        epic_transferred(&log).map_err(|e| command_failed(link.store, e))?;
     }
     let now = BTreeMap::from([(String::new(), now_secs() as f64)]);
     write_synced(&game.prefix_path, link, now)?;

@@ -658,6 +658,7 @@
   "backendErrors_python_not_found": "Python 3 wasn't found. The store tools need it — install the python3 package of your distribution.",
   "backendErrors_store_command_failed": "{store} reported an error: {message}",
   "backendErrors_store_not_connected": "{store} isn't connected or the login has expired. Connect it again under Stores.",
+  "backendErrors_store_unreachable": "{store} can’t be reached. Check your connection and try again. A download continues where it stopped.",
   "backendErrors_store_invalid_auth_code": "That's not a sign-in code. Paste what the steps above describe — the page or the address your browser ended on.",
   "backendErrors_store_login_failed": "The sign-in didn't work. The code is only valid once and for a few minutes — open the login page again and use the new code.",
   "backendErrors_store_game_already_installed": "“{title}” is already installed.",

@@ -66,12 +66,23 @@ pub(super) fn sanitize_filename(name: &str) -> String {
 /// (`/tmp/.mount_XXXXXX/...`) that's torn down when the process exits and
 /// re-randomized on every launch — useless for a persistent shortcut.
 /// AppImages set `APPIMAGE` to the real `.AppImage` file's path exactly for
-/// cases like this, so that's preferred when present.
+/// cases like this, so that's preferred when present — unless it's of another
+/// program Laufzeit was started from, a terminal or launcher that is an
+/// AppImage and passes its variables on.
 pub(crate) fn own_executable_path(env: Env) -> Result<PathBuf, String> {
-    if let Some(appimage_path) = env("APPIMAGE") {
-        return Ok(PathBuf::from(appimage_path));
-    }
-    std::env::current_exe().map_err(|e| format!("Could not resolve own executable path: {e}"))
+    let exe = std::env::current_exe()
+        .map_err(|e| format!("Could not resolve own executable path: {e}"))?;
+    Ok(own_appimage(env, &exe).unwrap_or(exe))
+}
+
+/// The AppImage that `exe` runs from. `APPDIR` is where one is mounted.
+pub(super) fn own_appimage(env: Env, exe: &Path) -> Option<PathBuf> {
+    let appimage = env("APPIMAGE").map(PathBuf::from)?;
+    let foreign = env("APPDIR").map(PathBuf::from).is_some_and(|mounted| {
+        let mounted = mounted.canonicalize().unwrap_or(mounted);
+        !exe.starts_with(mounted)
+    });
+    (!foreign).then_some(appimage)
 }
 
 /// How a shortcut (desktop, start menu, "Open with", Steam) starts Laufzeit.

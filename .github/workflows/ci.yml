@@ -123,6 +123,15 @@ jobs:
       - name: Allow user namespaces
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
+      # The build puts Chromium next to the program only when it builds the crate for it; when that
+      # comes from the Rust cache, which drops such files, it's missing
+      - name: Chromium next to the program
+        run: |
+          test -e src-tauri/target/debug/libcef.so ||
+            cp -r .cef/${VERSION#*+}/cef_linux_x86_64/. src-tauri/target/debug/
+        env:
+          VERSION: ${{ steps.cef.outputs.version }}
+
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
 

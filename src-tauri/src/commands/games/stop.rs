@@ -12,8 +12,8 @@ use uuid::Uuid;
 
 use super::launching::{launch_locked_elsewhere, LaunchingGames};
 use super::processes::{
-    game_processes_visible, kill_process_tree, marked_processes, marked_processes_end,
-    pkill_pattern, signal_marked_processes, GAME_ID_VAR, KILL_GRACE_PERIOD,
+    game_processes_visible, kill_process_tree, marked_processes, others_in_prefix, own_processes,
+    pkill_pattern, processes_end, signal_processes, GAME_ID_VAR, KILL_GRACE_PERIOD,
 };
 use super::{env_pairs, log_stdio, RunningGames, WineSession};
 use crate::commands::github::read_token;
@@ -67,14 +67,21 @@ pub async fn kill_running_game(running: &RunningGames, id: Uuid) -> Result<(), S
         kill_process_tree(pid).await;
     }
     let session = &game.session;
-    end_game_session(&session.wineserver, &session.wineprefix, &game.exe_path).await
+    let alone = !running
+        .0
+        .locked()
+        .iter()
+        .any(|(other, game)| *other != id && game.session.wineprefix == session.wineprefix);
+    let wineserver = alone.then_some(session.wineserver.as_path());
+    end_game_session(wineserver, &session.wineprefix, &game.exe_path).await
 }
 
 /// Steps 2 and 3 of `kill_running_game`'s fallback, which need nothing from
 /// the process that started the game: also how `laufzeit game stop` ends a
-/// game whose processes it can't see.
+/// game whose processes it can't see. Without `wineserver`, only the game's
+/// own program ends: another one runs in the same prefix.
 pub async fn end_game_session(
-    wineserver: &Path,
+    wineserver: Option<&Path>,
     wineprefix: &str,
     exe_path: &Path,
 ) -> Result<(), String> {
@@ -90,10 +97,14 @@ pub async fn end_game_session(
         tokio::time::sleep(KILL_GRACE_PERIOD).await;
     }
 
-    let wineserver_result = runner_command(wineserver, [("WINEPREFIX", wineprefix)])
-        .arg("-k9")
-        .status()
-        .await;
+    let wineserver_result = match wineserver {
+        Some(wineserver) => runner_command(wineserver, [("WINEPREFIX", wineprefix)])
+            .arg("-k9")
+            .status()
+            .await
+            .map(|_| ()),
+        None => Ok(()),
+    };
 
     let pkill_result = runner_command(Path::new("pkill"), [])
         .args(["-9", "-f"])
@@ -141,6 +152,9 @@ pub(super) const HANDED_OVER_STOP_WAIT: Duration =
 /// before it can end them. A SIGTERM to umu-run alone (Bottles) isn't enough
 /// in a Flatpak either: the portal, not umu, owns the container there. Its
 /// steps go to `log_path`, if given.
+///
+/// With another game running in the same prefix, the session is that one's
+/// too: only this game's own processes are ended then.
 pub async fn stop_game_gracefully(id: Uuid, session: &WineSession, log_path: Option<&Path>) {
     let started = Instant::now();
     let note = |text: String| {
@@ -155,19 +169,32 @@ pub async fn stop_game_gracefully(id: Uuid, session: &WineSession, log_path: Opt
                 writeln!(f, "[laufzeit] Stop: {text}")
             });
     };
-    note(format!(
-        "ending the wine session, {} processes",
-        marked_processes(id).len()
-    ));
-    end_wine_session(session, log_path).await;
-    let mut ended = marked_processes_end(id, STOP_STEP).await;
+    let shared = others_in_prefix(id, &session.wineprefix);
+    let processes = || {
+        if shared {
+            own_processes(id)
+        } else {
+            marked_processes(id)
+        }
+    };
+    let mut ended = if shared {
+        note("another game runs in the prefix, so its wine session stays".to_string());
+        false
+    } else {
+        note(format!(
+            "ending the wine session, {} processes",
+            processes().len()
+        ));
+        end_wine_session(session, log_path).await;
+        processes_end(processes, STOP_STEP).await
+    };
     for (signal, name) in [(libc::SIGTERM, "SIGTERM"), (libc::SIGKILL, "SIGKILL")] {
         if ended {
             break;
         }
-        let left = marked_processes(id).len();
+        let left = processes().len();
         note(format!("{name} to {left} processes left"));
-        ended = signal_marked_processes(id, signal).await;
+        ended = signal_processes(processes, signal).await;
     }
     let outcome = if ended {
         "done"
@@ -321,18 +348,35 @@ pub(super) async fn end_games(running: &RunningGames, launching: &LaunchingGames
     }
 }
 
-/// Ends the games before this process does when it's asked to terminate:
-/// Steam's stop button for a game it runs through `--run`, or the end of the
-/// desktop session. They would otherwise go on with nothing left that knows
-/// them, and their play time would be lost.
-pub fn end_games_on_sigterm(app: &AppHandle) {
+/// Whether the process was started to outlive its terminal (`nohup`).
+fn ignores_hangup() -> bool {
+    // SAFETY: only reads the current handler into a zeroed struct of its type.
+    unsafe {
+        let mut current: libc::sigaction = std::mem::zeroed();
+        libc::sigaction(libc::SIGHUP, std::ptr::null(), &mut current) == 0
+            && current.sa_sigaction == libc::SIG_IGN
+    }
+}
+
+/// Ends the games before this process does when it's asked to end: Steam's
+/// stop button for a game it runs through `--run`, the end of the desktop
+/// session, Ctrl+C or the closed terminal of `laufzeit game launch`. They
+/// would otherwise go on with nothing left that knows them, and their play
+/// time would be lost.
+pub fn end_games_on_signal(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         use tokio::signal::unix::{signal, SignalKind};
-        let Ok(mut terminate) = signal(SignalKind::terminate()) else {
+        let mut kinds = vec![SignalKind::terminate(), SignalKind::interrupt()];
+        if !ignores_hangup() {
+            kinds.push(SignalKind::hangup());
+        }
+        let mut signals: Vec<_> = kinds.into_iter().filter_map(|k| signal(k).ok()).collect();
+        if signals.is_empty() {
             return;
-        };
-        terminate.recv().await;
+        }
+        let any = signals.iter_mut().map(|signal| Box::pin(signal.recv()));
+        futures_util::future::select_all(any).await;
         let installs = stores::end_all_installs(&app);
         futures_util::future::join(end_all_games(&app), installs).await;
         app.exit(0);

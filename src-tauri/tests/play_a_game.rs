@@ -5,7 +5,7 @@
 
 use std::fs;
 use std::io::Read;
-use std::os::unix::fs::{chown, PermissionsExt};
+use std::os::unix::fs::{lchown, PermissionsExt};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -35,6 +35,7 @@ case "$1" in
     shift
     printf '%s\n' "$PWD" "$TEST_VARIABLE" "$WINEDLLOVERRIDES" "$@" > "$WINEPREFIX/game.tmp"
     echo $$ > "$WINEPREFIX/pid"
+    echo $$ >> "$WINEPREFIX/pids"
     mv "$WINEPREFIX/game.tmp" "$WINEPREFIX/game"
     exec sleep 300 ;;
 esac
@@ -43,7 +44,7 @@ esac
 /// `-k` ends everything in the prefix.
 const WINESERVER: &str = r#"#!/bin/sh
 echo "wineserver $*" >> "$WINEPREFIX/calls"
-[ "$1" = -k ] && kill "$(cat "$WINEPREFIX/pid")"
+case "$1" in -k*) kill $(cat "$WINEPREFIX/pids") ;; esac
 "#;
 
 /// A home of its own, with a runner and what a first launch would download.
@@ -59,11 +60,14 @@ fn is_root() -> bool {
     unsafe { libc::geteuid() == 0 }
 }
 
+/// What a running Laufzeit deletes meanwhile is fine to miss.
 fn give_to_nobody(path: &Path) {
-    chown(path, Some(NOBODY), Some(NOBODY)).unwrap();
-    if path.is_dir() {
-        for entry in fs::read_dir(path).unwrap() {
-            give_to_nobody(&entry.unwrap().path());
+    if let Err(e) = lchown(path, Some(NOBODY), Some(NOBODY)) {
+        assert_eq!(e.kind(), std::io::ErrorKind::NotFound, "{path:?}: {e}");
+    }
+    if path.is_dir() && !path.is_symlink() {
+        for entry in fs::read_dir(path).into_iter().flatten().flatten() {
+            give_to_nobody(&entry.path());
         }
     }
 }
@@ -93,7 +97,7 @@ impl Home {
                 fs::write(layer.join(format!("{module}.dll")), "").unwrap();
             }
         }
-        for game in ["quake.exe", "crash.exe"] {
+        for game in ["quake.exe", "crash.exe", "doom.exe"] {
             fs::create_dir_all(home.path("games")).unwrap();
             fs::write(home.path("games").join(game), "").unwrap();
         }
@@ -152,6 +156,56 @@ impl Home {
             command.uid(NOBODY).gid(NOBODY);
         }
         command
+    }
+
+    /// Adds a game from `games` in a prefix of the same runner.
+    fn add_game(&self, name: &str, exe: &str, prefix: &str) {
+        let exe = self.path("games").join(exe);
+        let (exe, prefix) = (exe.to_str().unwrap(), self.path(prefix));
+        self.json(&[
+            "game",
+            "add",
+            "--name",
+            name,
+            "--exe",
+            exe,
+            "--prefix",
+            prefix.to_str().unwrap(),
+            "--runner",
+            "stand-in",
+        ]);
+    }
+
+    /// Starts a game and waits until it runs in `prefix`; its process.
+    fn launch(&self, name: &str, prefix: &str) -> (Running, u32) {
+        let game = self.path(prefix).join("game");
+        let _ = fs::remove_file(&game);
+        let launch = self.start(&["game", "launch", name]);
+        wait_until("the game starts", || game.is_file());
+        let pid = fs::read_to_string(self.path(prefix).join("pid")).unwrap();
+        (launch, pid.trim().parse().unwrap())
+    }
+
+    /// Signals this home's Laufzeit that runs `args`, not its display.
+    fn signal(&self, args: &str, signal: i32) {
+        let program = env!("CARGO_BIN_EXE_laufzeit");
+        let home = format!("XDG_RUNTIME_DIR={}\0", self.path("run").display());
+        let read = |pid: &Path, name: &str| {
+            let text = fs::read(pid.join(name)).unwrap_or_default();
+            String::from_utf8_lossy(&text).into_owned()
+        };
+        let pid = fs::read_dir("/proc")
+            .unwrap()
+            .flatten()
+            .find(|entry| {
+                let line = read(&entry.path(), "cmdline").replace('\0', " ");
+                line == format!("{program} {args} ")
+                    && read(&entry.path(), "environ").contains(&home)
+            })
+            .and_then(|entry| entry.file_name().to_str()?.parse().ok())
+            .expect("no such Laufzeit runs");
+        // SAFETY: signals only the process found above.
+        unsafe { libc::kill(pid, signal) };
     }
 
     /// Starts one that stays, until it's finished or the test fails.
@@ -288,6 +342,52 @@ fn a_game_is_added_started_and_stopped() {
     assert!(String::from_utf8_lossy(&log.stdout).contains("the stand-in crashes"));
     let calls = fs::read_to_string(prefix.join("calls")).unwrap();
     assert_eq!(calls.matches("wineboot").count(), 1);
+}
+
+fn runs(pid: u32) -> bool {
+    let state = fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+    state
+        .rsplit_once(')')
+        .is_some_and(|(_, rest)| !rest.starts_with(" Z"))
+}
+
+#[test]
+fn stopping_a_game_leaves_the_others_in_its_prefix_alone() {
+    let home = Home::new();
+    home.add_game("Quake", "quake.exe", "prefix");
+    home.add_game("Doom", "doom.exe", "prefix");
+    let (quake, quakes_pid) = home.launch("quake", "prefix");
+
+    let stop = home.run(&["game", "stop", "doom"]);
+    assert_eq!(stop.status.code(), Some(1), "Doom wasn't running");
+    assert!(
+        runs(quakes_pid),
+        "stopping Doom, which didn't run, ended Quake"
+    );
+
+    let (doom, dooms_pid) = home.launch("doom", "prefix");
+    home.json(&["game", "stop", "doom"]);
+    doom.finish();
+    assert!(!runs(dooms_pid));
+    assert!(runs(quakes_pid), "stopping Doom ended Quake");
+
+    home.json(&["game", "stop", "quake"]);
+    quake.finish();
+    assert!(!runs(quakes_pid));
+}
+
+#[test]
+fn ctrl_c_ends_the_game_too() {
+    let home = Home::new();
+    home.add_game("Quake", "quake.exe", "prefix");
+    let (launch, pid) = home.launch("quake", "prefix");
+    std::thread::sleep(Duration::from_millis(1500));
+    home.signal("game launch quake", libc::SIGINT);
+    launch.finish();
+    assert!(!runs(pid), "the game still runs");
+    let library = home.json(&["library", "list"]);
+    let playtime = library[0]["playtime_secs"].as_u64();
+    assert!(playtime.is_some_and(|secs| secs > 0), "{library}");
 }
 
 /// Chromium lets one process at a time into a profile, so with the window

@@ -2,7 +2,9 @@
 //! they leave on disk.
 
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
+use std::process::{Output, Stdio};
 
 use tauri::{AppHandle, Manager};
 
@@ -46,6 +48,32 @@ pub(super) fn make_private_dir(dir: &Path) {
                 .create(dir);
         }
     }
+}
+
+/// Runs a tool to its end, or ends it with everything it started when nobody
+/// waits for it any more: one that isn't would go on changing a game's saves
+/// while the game is played. The tools unpack themselves and run as a child
+/// of what was started, so that alone wouldn't be enough.
+pub(super) async fn tool_output(command: &mut tokio::process::Command) -> io::Result<Output> {
+    struct Group(Option<u32>);
+    impl Drop for Group {
+        fn drop(&mut self) {
+            if let Some(pid) = self.0 {
+                // SAFETY: signals only the group made for the tool, whose
+                // leader isn't reaped before this is disarmed.
+                unsafe { libc::killpg(pid as libc::pid_t, libc::SIGKILL) };
+            }
+        }
+    }
+    let child = command
+        .process_group(0)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let mut group = Group(child.id());
+    let output = child.wait_with_output().await;
+    group.0 = None;
+    output
 }
 
 /// The pinned tool a store runs on.
@@ -111,6 +139,24 @@ pub(super) async fn nile(app: &AppHandle) -> Result<Nile, AppError> {
     })
 }
 
+/// Whether what a tool (or `Could not reach …`, Laufzeit itself) says means
+/// that there's no connection to the store.
+pub(super) fn unreachable(message: &str) -> bool {
+    [
+        "Could not reach",
+        "HTTP request for login failed",
+        "ConnectionError",
+        "ConnectTimeout",
+        "Max retries exceeded",
+        "Failed to establish a new connection",
+        "Name or service not known",
+        "Temporary failure in name resolution",
+        "Network is unreachable",
+    ]
+    .iter()
+    .any(|text| message.contains(text))
+}
+
 pub(super) fn command_failed(store: StoreKind, message: String) -> AppError {
     let needs_login = match store {
         StoreKind::Epic => epic::needs_login(&message),
@@ -119,6 +165,11 @@ pub(super) fn command_failed(store: StoreKind, message: String) -> AppError {
     };
     if needs_login {
         return AppError::StoreNotConnected {
+            store: store.display_name().to_string(),
+        };
+    }
+    if unreachable(&message) {
+        return AppError::StoreUnreachable {
             store: store.display_name().to_string(),
         };
     }

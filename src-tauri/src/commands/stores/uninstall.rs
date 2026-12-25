@@ -10,7 +10,7 @@ use super::amazon::Nile;
 use super::epic::Legendary;
 use super::library::file_safe;
 use super::partial::resolved;
-use super::running::ensure_not_changing;
+use super::running::{claim_store_install, ensure_not_changing};
 use super::tools::{command_failed, legendary, nile, store_dir};
 use super::{amazon, epic, gog};
 use crate::commands::games::{remove_game, LaunchingGames};
@@ -83,6 +83,11 @@ pub async fn uninstall_store_game(
         };
         // Nor during its update or repair, which only briefly claim it.
         ensure_not_changing(&app, &link)?;
+        // Each tool has one list of its installed games, which two at once
+        // would write over each other. gogdl isn't needed here.
+        let _alone = (link.store != StoreKind::Gog)
+            .then(|| claim_store_install(&app, link.store, &link.app_name))
+            .transpose()?;
         match link.store {
             StoreKind::Epic => {
                 let legendary = legendary(&app).await?;

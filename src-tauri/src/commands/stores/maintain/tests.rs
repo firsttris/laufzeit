@@ -1,3 +1,6 @@
+use std::collections::BTreeSet;
+
+use super::updates::*;
 use super::*;
 use crate::models::Game;
 
@@ -65,6 +68,7 @@ fn what_has_an_update_is_kept() {
     let path = dir.path().join("stores/gog/updates.json");
     assert_eq!(read_updates(&path), Updates::default());
     let updates = Updates {
+        refused_dlc: BTreeSet::new(),
         checked: 5,
         outdated: ["42".to_string()].into(),
     };

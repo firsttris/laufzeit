@@ -1,43 +1,21 @@
-//! What installing takes at each store, and reading what it installed.
+//! What installing a GOG game takes, and reading what was installed.
 
 use std::fs;
 use std::path::Path;
 
 use tauri::AppHandle;
 
-use super::amazon::Nile;
-use super::epic::Legendary;
+use super::accounts::gog_credentials;
+use super::download::run_install;
 use super::gog::Gogdl;
 use super::install::install_failed;
 use super::library::file_safe;
 use super::partial::log_install_path;
-use super::running::{ensure_not_cancelled, run_install, StoreInstalls};
-use super::tools::{command_failed, gogdl, nile, store_dir};
-use super::uninstall::forget_missing_amazon;
-use super::{amazon, epic, gog};
+use super::running::{ensure_not_cancelled, StoreInstalls};
+use super::tools::{command_failed, gogdl, store_dir};
+use super::{epic, gog};
 use crate::error::AppError;
 use crate::models::StoreKind;
-
-/// The game Legendary just installed or updated.
-pub(super) async fn epic_installed(
-    legendary: &Legendary,
-    app_name: &str,
-    log_path: &Path,
-) -> Result<epic::InstalledGame, AppError> {
-    let json = legendary
-        .output(["list-installed", "--json"])
-        .await
-        .map_err(|e| command_failed(StoreKind::Epic, e))?;
-    // Legendary also exits with 0 when it gave up on an install (not enough
-    // disk space, say), having logged why.
-    epic::parse_installed(&json, app_name)?.ok_or_else(|| {
-        install_failed(
-            StoreKind::Epic,
-            log_path,
-            format!("{app_name} is not installed after the install finished"),
-        )
-    })
-}
 
 /// Installs a GOG game: what it needs is looked up first (its folder, its
 /// redistributables), then gogdl downloads the game and the
@@ -52,6 +30,8 @@ pub(super) async fn install_gog(
     emit: &(dyn Fn(f64) + Sync),
 ) -> Result<epic::InstalledGame, AppError> {
     let gogdl = gogdl(app).await?;
+    // Without one, gogdl keeps asking for minutes before it fails.
+    gog_credentials(&gogdl).await?;
     let plan = gog_plan(&gogdl, app_name).await?;
     if plan.folder_name.trim().is_empty() {
         return Err(command_failed(
@@ -150,16 +130,21 @@ async fn gog_finish(
         ids.extend(plan.dependencies.iter().cloned());
         ids.sort();
         ids.dedup();
-        let result = run_install(
-            gogdl.command(gog::redist_args(&ids, &redist_dir)),
-            "gogdl",
-            log_path,
-            installs,
-            key,
-            // A second run through 0 to 100 would look like starting over.
-            &|_| {},
-        )
-        .await;
+        let download = || {
+            run_install(
+                gogdl.command(gog::redist_args(&ids, &redist_dir)),
+                "gogdl",
+                log_path,
+                installs,
+                key,
+                // A second run through 0 to 100 would look like starting over.
+                &|_| {},
+            )
+        };
+        let mut result = download().await;
+        if result.is_err() && ensure_not_cancelled(installs, key).is_ok() {
+            result = download().await;
+        }
         if matches!(result, Err(AppError::StoreInstallCancelled)) {
             return Err(AppError::StoreInstallCancelled);
         }
@@ -167,22 +152,20 @@ async fn gog_finish(
             let _ = fs::create_dir_all(&redist_dir);
             let _ = fs::write(&ids_file, serde_json::to_vec(&ids).unwrap_or_default());
         }
-        let manifest = fs::read_to_string(redist_dir.join(gog::REDIST_MANIFEST));
-        match (result, manifest) {
-            (Ok(_), Ok(manifest)) => {
-                prerequisites = gog::redist_installers(&manifest, &plan.dependencies, &redist_dir)?;
-            }
-            // The game is installed; without them it often runs all the
-            // same, and the log says what's missing.
-            (result, _) => {
-                use std::io::Write;
-                let reason = result.err().map_or_else(
-                    || "no manifest".to_string(),
-                    |e| e.localized(crate::locale::Locale::En),
+        if let Ok(manifest) = fs::read_to_string(redist_dir.join(gog::REDIST_MANIFEST)) {
+            prerequisites = gog::redist_installers(&manifest, &plan.dependencies, &redist_dir)?;
+        }
+        // Without all of them the game is still installed and often runs all
+        // the same. Those there from before are as good.
+        if let Err(error) = result {
+            use std::io::Write;
+            prerequisites.retain(|prereq| Path::new(&prereq.path).is_file());
+            let reason = error.localized(crate::locale::Locale::En);
+            if let Ok(mut log) = fs::OpenOptions::new().append(true).open(log_path) {
+                let _ = writeln!(
+                    log,
+                    "[laufzeit] Redistributables not downloaded, a repair tries again: {reason}"
                 );
-                if let Ok(mut log) = fs::OpenOptions::new().append(true).open(log_path) {
-                    let _ = writeln!(log, "[laufzeit] Redistributables not downloaded: {reason}");
-                }
             }
         }
     }
@@ -193,61 +176,5 @@ async fn gog_finish(
         install_path: game_dir.to_path_buf(),
         exe_path: launch.exe_path,
         prerequisites,
-    })
-}
-
-/// Installs an Amazon game; what it starts and what to install first are in
-/// its `fuel.json`.
-pub(super) async fn install_amazon(
-    app: &AppHandle,
-    app_name: &str,
-    install_dir: &Path,
-    log_path: &Path,
-    installs: &StoreInstalls,
-    key: &(StoreKind, String),
-    emit: &(dyn Fn(f64) + Sync),
-) -> Result<epic::InstalledGame, AppError> {
-    let nile = nile(app).await?;
-    forget_missing_amazon(&nile, app_name).await;
-    run_install(
-        nile.command(amazon::install_args(app_name, install_dir)),
-        "Nile",
-        log_path,
-        installs,
-        key,
-        emit,
-    )
-    .await?;
-    amazon_installed(&nile, app_name, log_path)
-}
-
-/// The game Nile just installed or updated.
-pub(super) fn amazon_installed(
-    nile: &Nile,
-    app_name: &str,
-    log_path: &Path,
-) -> Result<epic::InstalledGame, AppError> {
-    // Nile also exits with 0 when it gave up (not enough disk space, say);
-    // a finished install is listed in its `installed.json`.
-    let installed = fs::read_to_string(nile.files_dir().join("installed.json"))
-        .ok()
-        .and_then(|json| amazon::parse_installed(&json, app_name).ok().flatten());
-    let Some(game_dir) = installed else {
-        return Err(install_failed(
-            StoreKind::Amazon,
-            log_path,
-            format!("{app_name} is not installed after the install finished"),
-        ));
-    };
-    let fuel_path = game_dir.join("fuel.json");
-    let fuel = fs::read_to_string(&fuel_path)
-        .map_err(|e| format!("Could not read {}: {e}", fuel_path.display()))
-        .and_then(|raw| amazon::parse_fuel(&raw))?;
-    let exe_path = amazon::fuel_exe(&fuel, &game_dir)
-        .ok_or_else(|| format!("{} names no executable", fuel_path.display()))?;
-    Ok(epic::InstalledGame {
-        install_path: game_dir,
-        exe_path,
-        prerequisites: amazon::post_install(&fuel),
     })
 }

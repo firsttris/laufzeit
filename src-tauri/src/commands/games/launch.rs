@@ -16,7 +16,7 @@ use super::launch_steps::{
 use super::launching::{run_unless_cancelled, LaunchingGames};
 use super::plan::{self, LaunchPlan, PlanInput};
 use super::prefix_setup::{prepare_prefix, PreparedPrefix};
-use super::stop::end_games_on_sigterm;
+use super::stop::end_games_on_signal;
 use super::{append_log_note, RunningGame, RunningGames, WineSession};
 use crate::commands::github::read_token;
 use crate::commands::graphics::ensure_vkbasalt_conf;
@@ -122,7 +122,7 @@ pub async fn launch_game(
 /// becomes a dialog. A game that ran and then exited with an error only
 /// sets the exit code; its log has the details.
 pub fn launch_game_headless(app: &AppHandle, id: String) {
-    end_games_on_sigterm(app);
+    end_games_on_signal(app);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let started = Arc::new(AtomicBool::new(false));
@@ -329,6 +329,7 @@ async fn run_game(
     if let Some(name) = game_name {
         let _ = tokio::task::spawn_blocking(move || drop(name)).await;
     }
+    app.state::<LaunchingGames>().finishing(game_id);
     running.0.locked().remove(&game_id);
     rebuild_tray_menu(app);
 

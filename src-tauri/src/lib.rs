@@ -36,7 +36,7 @@ use commands::flatpak_extensions::missing_flatpak_extensions;
 use commands::game_info::get_game_info;
 use commands::game_sources::{get_game_sources_config, save_game_sources_config};
 use commands::games::{
-    add_game, create_desktop_shortcut, create_menu_shortcut, end_games_on_sigterm,
+    add_game, create_desktop_shortcut, create_menu_shortcut, end_games_on_signal,
     ensure_install_desktop_entry, kill_game, launch_game, launch_game_headless, list_active_games,
     list_games, remove_game, run_installer, take_pending_install, take_pending_launch, update_game,
     LaunchingGames, PendingInstall, PendingLaunch, RunningGames,
@@ -362,7 +362,7 @@ pub fn run() {
                 WebviewWindowBuilder::from_config(app.handle(), &window)?.build()?;
             }
             watch_config_file(app.handle());
-            end_games_on_sigterm(app.handle());
+            end_games_on_signal(app.handle());
             // Best-effort and off the startup path: once a day, so a change
             // (the user's, an agent's) can always be undone.
             let backup_app = app.handle().clone();

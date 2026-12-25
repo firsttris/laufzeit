@@ -19,7 +19,9 @@ use super::{StoreInstallInfo, StoreLaunch, StoreLibraryEntry};
 use crate::host_env::host_command;
 use crate::models::StorePrerequisites;
 
+mod dlc;
 mod updates;
+pub use dlc::{dlc_args, installed_apps, owned_dlc, to_be_verified, without_unwritten};
 pub use updates::{maintain_args, parse_outdated, update_check_args};
 
 /// Where Legendary's own login page sends the user: Epic's login, which
@@ -77,7 +79,14 @@ impl Legendary {
 /// The last error Legendary logged (`[cli] ERROR: Login failed, …`), its
 /// logger name and level taken off — or, when it crashed instead, the
 /// exception's message (`ValueError: No saved credentials`).
+///
+/// Without a connection it says `HTTP request for login failed: …` before the
+/// `Login failed` it ends with, which alone would sound like a wrong login.
 pub fn error_message(stderr: &str) -> Option<String> {
+    let offline = "HTTP request for login failed";
+    if let Some(at) = stderr.find(offline) {
+        return stderr[at..].lines().next().map(str::to_string);
+    }
     let logged = stderr.lines().rev().find_map(|line| {
         ["ERROR:", "CRITICAL:", "FATAL:"]
             .iter()
