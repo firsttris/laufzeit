@@ -9,6 +9,12 @@ describe("a store game's language", () => {
     expect(pickLanguage([], "de")).toBe("");
   });
 
+  it("is GOG's own English where a game has the British one too", () => {
+    expect(pickLanguage(["de-DE", "en-GB", "en-US"], "en")).toBe("en-US");
+    expect(pickLanguage(["en-GB", "en-US"], "de")).toBe("en-US");
+    expect(pickLanguage(["en-GB", "fr-FR"], "de")).toBe("en-GB");
+  });
+
   it("is shown by name", () => {
     expect(languageName("de-DE", "de")).toMatch(/^Deutsch/);
     expect(languageName("not a code", "en")).toBe("not a code");
