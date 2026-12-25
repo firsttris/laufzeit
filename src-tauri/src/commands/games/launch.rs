@@ -266,7 +266,7 @@ async fn run_game(
         .map(|launch| launch.working_dir.as_path())
         .filter(|dir| dir.is_dir())
         .or_else(|| working_dir(&exe_path));
-    own_commands::run(&game.commands.before, &env, working_dir, log_path).await;
+    own_commands::run_before(&game.commands.before, &env, working_dir, log_path).await;
 
     // Before the game starts: Wine reads the primary output once, at start.
     let primary_switch = if settings.graphics.launch_monitor == LaunchMonitor::Laufzeit {
@@ -282,7 +282,7 @@ async fn run_game(
     let child = match child {
         Ok(child) => child,
         Err(e) => {
-            own_commands::run(&game.commands.after, &env, working_dir, log_path).await;
+            own_commands::run_after(&game.commands.after, &env, working_dir, log_path).await;
             return Err(e.into());
         }
     };
@@ -353,7 +353,7 @@ async fn run_game(
     running.0.locked().remove(&game_id);
     rebuild_tray_menu(app);
 
-    own_commands::run(&game.commands.after, &env_after, working_dir, log_path).await;
+    own_commands::run_after(&game.commands.after, &env_after, working_dir, log_path).await;
     // Before the window hears of the end, so the next start can't overtake it.
     if let Some(note) = stores::cloud::sync_around_launch(app, &game).await {
         append_log_note(log_path, &note);
