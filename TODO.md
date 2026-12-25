@@ -69,14 +69,14 @@ What the review of 0.4.0 found, bundled into pull requests in the order they're 
 
 ## 6. New
 
-- [ ] Anti-cheat status of a game, before it's installed
-- [ ] GOG: choose the language; choose DLC
-- [ ] Choose the graphics card
-- [ ] Gamescope: HDR, variable refresh rate, mouse capture, own arguments
-- [ ] The library refreshes by itself
+- [x] Anti-cheat status of a game, before it's installed
+- [x] GOG: choose the language; choose DLC
+- [x] Choose the graphics card
+- [x] Gamescope: HDR, variable refresh rate, mouse capture, own arguments
+- [x] The library refreshes by itself
 - [x] Proton's controller and DLSS options
-- [ ] NTSync status
-- [ ] A wrapper command and scripts before and after a game
+- [x] NTSync status
+- [x] A wrapper command and scripts before and after a game
 
 ## Needs somebody
 

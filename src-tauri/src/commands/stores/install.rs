@@ -24,7 +24,7 @@ use crate::commands::prefixes::{effective_prefix_path, known_prefix};
 use crate::config::{update_config, AppConfig, ConfigState};
 use crate::error::AppError;
 use crate::lock::LockExt;
-use crate::models::{Game, PrefixInfo, RunnerChoice, StoreKind, StoreLink};
+use crate::models::{Game, PrefixInfo, RunnerChoice, StoreContent, StoreKind, StoreLink};
 
 /// Sizes in bytes, as far as the store tells them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -46,6 +46,8 @@ pub struct StoreInstallOptions {
     pub runner_id: String,
     #[serde(default)]
     pub runner_choice: RunnerChoice,
+    #[serde(default)]
+    pub content: StoreContent,
 }
 
 #[derive(Clone, Serialize)]
@@ -227,6 +229,7 @@ pub(super) async fn install(
                 app,
                 &app_name,
                 &install_dir,
+                &options.content,
                 &log_path,
                 installs,
                 &key,
@@ -263,6 +266,7 @@ pub(super) async fn install(
         runner_choice: options.runner_choice,
         env_vars: Default::default(),
         launch_args: String::new(),
+        commands: Default::default(),
         notes: String::new(),
         icon,
         steamgriddb_id: None,
@@ -284,6 +288,7 @@ pub(super) async fn install(
                 .filter(|prereq| !prereq.installed)
                 .collect(),
             cloud_saves: false,
+            content: options.content,
         }),
     };
     adopt_cover(app, store, &entry, &mut game);

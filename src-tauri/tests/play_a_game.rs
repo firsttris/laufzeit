@@ -474,3 +474,65 @@ fn a_prefix_set_up_at_the_second_try_has_its_own_documents() {
     assert!(!user.join("Documents").is_symlink());
     assert!(mine.is_dir());
 }
+
+#[test]
+fn own_commands_run_around_the_game() {
+    let home = Home::new();
+    home.add_game("Quake", "quake.exe", "a");
+    let wrapper = home.path("games/wrapper");
+    fs::write(
+        &wrapper,
+        "#!/bin/sh\necho \"$1\" > wrapped; shift\nexec \"$@\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).unwrap();
+    if is_root() {
+        give_to_nobody(&home.path("games"));
+    }
+    let game = home.path("a/game");
+    home.json(&[
+        "game",
+        "edit",
+        "quake",
+        "--wrapper",
+        &format!("{} \"two words\"", wrapper.display()),
+        "--before",
+        &format!("test ! -e {} && echo first > before", game.display()),
+        "--after",
+        "echo \"$WINEPREFIX\" > after",
+    ]);
+    let made = |name: &str| fs::read_to_string(home.path("games").join(name)).unwrap_or_default();
+    let (launch, _) = home.launch("quake", "a");
+    assert_eq!(made("before"), "first\n");
+    assert_eq!(made("wrapped"), "two words\n");
+    assert_eq!(made("after"), "");
+    home.json(&["game", "stop", "quake"]);
+    launch.finish();
+    assert_eq!(Path::new(made("after").trim()), home.path("a"));
+}
+
+/// Stopping a game ends what is left of it after some seconds, here a helper
+/// started before it. The command after it already runs by then.
+#[test]
+fn stopping_a_game_lets_the_command_after_it_finish() {
+    let home = Home::new();
+    home.add_game("Quake", "quake.exe", "a");
+    if is_root() {
+        give_to_nobody(&home.path("games"));
+    }
+    let after = "echo begun > begun; sleep 8; echo done > after";
+    home.json(&[
+        "game",
+        "edit",
+        "quake",
+        "--before",
+        "sleep 300 &",
+        "--after",
+        after,
+    ]);
+    let (launch, _) = home.launch("quake", "a");
+    home.json(&["game", "stop", "quake"]);
+    launch.finish();
+    assert!(home.path("games/begun").is_file());
+    assert!(home.path("games/after").is_file(), "it was cut off");
+}

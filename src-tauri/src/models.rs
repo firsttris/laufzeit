@@ -104,6 +104,8 @@ pub struct Game {
     /// launch time by `split_launch_args`.
     #[serde(default)]
     pub launch_args: String,
+    #[serde(default)]
+    pub commands: GameCommands,
     /// Free text the user (or an agent setting the game up) keeps with the
     /// game: a crack's offline login, why an override is set, where a
     /// setting lives. Only shown, never used for a launch.
@@ -172,6 +174,20 @@ pub struct Game {
     pub store: Option<StoreLink>,
 }
 
+/// The user's own commands around a game's launch.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(default)]
+pub struct GameCommands {
+    /// A program with its arguments that gets the game's command line behind
+    /// them, as `%command%` does in Steam. Split like `Game::launch_args`.
+    pub wrapper: String,
+    /// Shell commands: the game starts once `before` is done, and `after`
+    /// runs when it has ended.
+    pub before: String,
+    pub after: String,
+}
+
 /// A store Laufzeit can install games from. Each one is driven by a command
 /// line tool from the Heroic Games Launcher project (see
 /// `commands::stores::helpers`); a new store is a new variant here plus a
@@ -232,6 +248,20 @@ pub struct StoreLink {
     /// launch (see `stores::cloud`).
     #[serde(default)]
     pub cloud_saves: bool,
+    /// What was chosen to install of it, which its updates keep to.
+    #[serde(default)]
+    pub content: StoreContent,
+}
+
+/// Which parts of a game are installed. Only GOG's downloader is told;
+/// the other stores' games bring all their languages and DLC.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(default)]
+pub struct StoreContent {
+    /// As GOG names it, e.g. `de-DE`; English when there's none.
+    pub language: Option<String>,
+    pub without_dlc: bool,
 }
 
 /// A list of prerequisites, as well as what a config written before GOG
@@ -393,6 +423,8 @@ pub struct GameInput {
     #[serde(default)]
     pub launch_args: String,
     #[serde(default)]
+    pub commands: GameCommands,
+    #[serde(default)]
     pub notes: String,
     #[serde(default)]
     pub umu_id: Option<String>,
@@ -519,6 +551,7 @@ impl GameOverrides {
                 .clone()
                 .unwrap_or_else(|| graphics.mako.clone()),
             launch_monitor: graphics.launch_monitor,
+            gpu: graphics.gpu.clone(),
         };
         let mangohud = MangoHudConfig {
             enabled: self.overlay.enabled.unwrap_or(mangohud.enabled),
@@ -594,6 +627,11 @@ pub struct GraphicsConfig {
     /// not the game.
     #[serde(default, deserialize_with = "known_or_default")]
     pub launch_monitor: LaunchMonitor,
+    /// The PCI address of the graphics card games run on (`0000:03:00.0`),
+    /// or `None` to leave it to the drivers. Global only, as it's about the
+    /// computer. See `commands::graphics_cards`.
+    #[serde(default)]
+    pub gpu: Option<String>,
 }
 
 /// The monitor a game starts on.
@@ -641,6 +679,17 @@ pub struct GamescopeSettings {
     pub fps_limit: Option<u32>,
     #[serde(default)]
     pub fullscreen: bool,
+    #[serde(default)]
+    pub hdr: bool,
+    /// Variable refresh rate (VRR, FreeSync, G-Sync).
+    #[serde(default)]
+    pub adaptive_sync: bool,
+    #[serde(default)]
+    pub grab_cursor: bool,
+    /// Further options, as gamescope takes them. Split like
+    /// `Game::launch_args`.
+    #[serde(default)]
+    pub extra_args: String,
 }
 
 /// How gamescope scales the game's picture up to the output size.

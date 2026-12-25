@@ -24,6 +24,7 @@ mod launch_env;
 mod launch_steps;
 mod launching;
 mod library_entries;
+mod own_commands;
 mod plan;
 mod prefix_setup;
 mod processes;

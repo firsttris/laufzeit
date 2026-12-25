@@ -12,4 +12,10 @@ export type GraphicsConfig = { gamescope: GamescopeSettings, vkbasalt: VkBasaltS
  * Which monitor games start on. Global only, as it's about the desk,
  * not the game.
  */
-launch_monitor: LaunchMonitor, };
+launch_monitor: LaunchMonitor, 
+/**
+ * The PCI address of the graphics card games run on (`0000:03:00.0`),
+ * or `None` to leave it to the drivers. Global only, as it's about the
+ * computer. See `commands::graphics_cards`.
+ */
+gpu: string | null, };

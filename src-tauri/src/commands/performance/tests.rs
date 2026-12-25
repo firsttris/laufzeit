@@ -3,7 +3,9 @@ use super::{
     parse_max_map_count, sysctl_fix_script, MaxMapCountStatus, RECOMMENDED_MAX_MAP_COUNT,
     SUFFICIENT_MAX_MAP_COUNT, SYSCTL_DROPIN_PATH,
 };
+use super::{ntsync_state, NtSync};
 use crate::error::AppError;
+use std::fs;
 
 fn assert_status(status: MaxMapCountStatus, current: u64, sufficient: bool, can_fix: bool) {
     assert_eq!(status.current, current);
@@ -104,4 +106,16 @@ fn reports_failed_or_unspawnable_pkexec_runs() {
 #[test]
 fn accepts_successful_pkexec_runs() {
     assert!(finalize_max_map_count_fix(true, Ok((true, "exit status: 0".to_string()))).is_ok());
+}
+
+#[test]
+fn tells_ntsync_from_a_module_that_isnt_loaded() {
+    let dir = crate::test_util::TestDir::new("ntsync");
+    let (device, modules) = (dir.join("ntsync"), dir.join("modules.dep"));
+    let state = || ntsync_state(&device, std::slice::from_ref(&modules));
+    assert_eq!(state(), NtSync::Missing);
+    fs::write(&modules, "kernel/drivers/misc/ntsync.ko.zst:\n").unwrap();
+    assert_eq!(state(), NtSync::NotLoaded);
+    fs::write(&device, "").unwrap();
+    assert_eq!(state(), NtSync::Ready);
 }

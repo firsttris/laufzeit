@@ -429,6 +429,8 @@ function settingsAnswers() {
       sufficient: true,
       can_fix: true,
     },
+    check_ntsync: "ready",
+    list_graphics_cards: [],
     get_graphics_config: {
       gamescope: {
         enabled: false,
@@ -440,10 +442,15 @@ function settingsAnswers() {
         sharpness: null,
         fps_limit: 120,
         fullscreen: true,
+        hdr: false,
+        adaptive_sync: false,
+        grab_cursor: false,
+        extra_args: "",
       },
       vkbasalt: { enabled: true, sharpen: true, sharpness: 0.4, smaa: false },
       mako: { enabled: false, multiplier: 2, mode: "balanced" },
       launch_monitor: "primary",
+      gpu: null,
     },
     get_mangohud_config: {
       enabled: true,
@@ -555,6 +562,8 @@ export function installDemo(data) {
           install_dir: `/home/player/Games/${args.appName}`,
           new_prefix_path: `/home/player/Games/Prefixes/${args.appName}`,
           sizes: { download_size: 18_400_000_000, disk_size: 31_200_000_000 },
+          languages: [],
+          dlc: [],
         };
     }
     if (cmd in data.answers) return structuredClone(data.answers[cmd]);

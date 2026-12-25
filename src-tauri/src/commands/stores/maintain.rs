@@ -165,7 +165,7 @@ async fn maintain(
                 StoreMaintenance::Repair if !manifest.is_file() => StoreMaintenance::Update,
                 action => action,
             };
-            let args = gog::maintain_args(&link.app_name, &dir, action);
+            let args = gog::maintain_args(&link.app_name, &dir, &link.content, action);
             run_install(
                 gogdl.command(args),
                 "gogdl",

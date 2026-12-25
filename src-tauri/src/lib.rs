@@ -43,6 +43,7 @@ use commands::games::{
 };
 use commands::github::{get_github_config, save_github_config};
 use commands::graphics::{get_graphics_config, mako_available, save_graphics_config};
+use commands::graphics_cards::list_graphics_cards;
 use commands::graphics_layers::{
     get_directx_layers_status, list_directx_layer_versions, set_directx_layer_version,
     update_directx_layers,
@@ -57,7 +58,8 @@ use commands::locale::set_ui_locale;
 use commands::logs::open_log;
 use commands::mangohud::{get_mangohud_config, save_mangohud_config};
 use commands::performance::{
-    check_max_map_count, fix_max_map_count, get_performance_config, save_performance_config,
+    check_max_map_count, check_ntsync, fix_max_map_count, get_performance_config,
+    save_performance_config,
 };
 use commands::prefixes::{add_prefix, create_prefix, delete_prefix, list_prefixes, prefix_states};
 use commands::proton_options::{get_proton_config, list_proton_options, save_proton_config};
@@ -80,7 +82,7 @@ use commands::stores::{
     cancel_store_install, connect_store, delete_partial_install, disconnect_store, free_disk_space,
     get_store_install_defaults, install_store_game, list_partial_installs, list_store_accounts,
     list_store_games, list_store_installs, login_store_in_app, open_store_login,
-    sync_store_library, uninstall_store_game, StoreInstalls,
+    sync_due_store_library, sync_store_library, uninstall_store_game, StoreInstalls,
 };
 use commands::trailer::get_trailer_sound;
 use commands::umu::{get_umu_status, install_umu, latest_umu_version};
@@ -465,6 +467,7 @@ pub fn run() {
             get_performance_config,
             save_performance_config,
             get_graphics_config,
+            list_graphics_cards,
             save_graphics_config,
             mako_available,
             get_directx_layers_status,
@@ -476,6 +479,7 @@ pub fn run() {
             get_proton_config,
             save_proton_config,
             check_max_map_count,
+            check_ntsync,
             fix_max_map_count,
             install_winetricks_verbs,
             list_all_winetricks_verbs,
@@ -517,6 +521,7 @@ pub fn run() {
             connect_store,
             disconnect_store,
             sync_store_library,
+            sync_due_store_library,
             list_store_games,
             get_store_install_defaults,
             install_store_game,

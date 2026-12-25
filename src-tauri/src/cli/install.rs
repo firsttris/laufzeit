@@ -152,6 +152,7 @@ pub(super) async fn install(app: &AppHandle, out: Out, args: InstallGame) -> Res
         runner_choice,
         env_vars: Default::default(),
         launch_args: String::new(),
+        commands: Default::default(),
         notes: String::new(),
         umu_id: None,
         umu_store: None,

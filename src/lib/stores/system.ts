@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { writable } from "svelte/store";
-import type { MaxMapCountStatus } from "#lib/types.ts";
+import type { MaxMapCountStatus, NtSync } from "#lib/types.ts";
 
 export const maxMapCountStatus = writable<MaxMapCountStatus | null>(null);
 
@@ -12,6 +12,12 @@ export async function refreshMaxMapCountStatus(): Promise<void> {
 export async function fixMaxMapCount(): Promise<void> {
   await invoke("fix_max_map_count");
   await refreshMaxMapCountStatus();
+}
+
+export const ntSync = writable<NtSync | null>(null);
+
+export async function refreshNtSync(): Promise<void> {
+  ntSync.set(await invoke<NtSync>("check_ntsync"));
 }
 
 // The running Laufzeit's version, shown at the bottom of the sidebar.

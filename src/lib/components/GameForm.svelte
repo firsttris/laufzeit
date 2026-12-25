@@ -90,6 +90,7 @@
     runner: existingGame ? runnerValue(existingGame) : initialRunner(),
     envVarsText: existingGame ? formatEnvVars(existingGame.env_vars) : "",
     launchArgs: existingGame?.launch_args ?? "",
+    commands: { wrapper: "", before: "", after: "", ...existingGame?.commands },
     notes: existingGame?.notes ?? "",
     umuId: existingGame?.umu_id ?? null,
     umuStore: existingGame?.umu_store ?? null,
@@ -109,6 +110,7 @@
   const runnerId = $derived(runnerIdOf(runner));
   let envVarsText = $state(defaults.envVarsText);
   let launchArgs = $state(defaults.launchArgs);
+  const commands = $state(defaults.commands);
   let notes = $state(defaults.notes);
   let umuId = $state<string | null>(defaults.umuId);
   let umuStore = $state<string | null>(defaults.umuStore);
@@ -189,10 +191,15 @@
         sharpness: null,
         fps_limit: null,
         fullscreen: false,
+        hdr: false,
+        adaptive_sync: false,
+        grab_cursor: false,
+        extra_args: "",
       },
       vkbasalt: { enabled: false, sharpen: true, sharpness: 0.4, smaa: false },
       mako: { enabled: false, multiplier: 2, mode: "balanced" },
       launch_monitor: "primary",
+      gpu: null,
     },
   );
   const gfxShown = $derived<GraphicsConfig>({
@@ -200,6 +207,7 @@
     vkbasalt: gfx.vkbasalt ?? globalGfx.vkbasalt,
     mako: gfx.mako ?? globalGfx.mako,
     launch_monitor: globalGfx.launch_monitor,
+    gpu: globalGfx.gpu,
   });
   const gfxCount = $derived([gfx.gamescope, gfx.vkbasalt, gfx.mako].filter((o) => o !== null).length);
 
@@ -383,6 +391,7 @@
       ...runnerFields(runner),
       env_vars: parseEnvVars(envVarsText),
       launch_args: launchArgs.trim(),
+      commands: { wrapper: commands.wrapper.trim(), before: commands.before.trim(), after: commands.after.trim() },
       notes: notes.trim(),
       umu_id: umuId,
       umu_store: umuStore,
@@ -484,6 +493,24 @@
           {m.gameForm_launchArgsLabel()}
           <input placeholder={m.gameForm_launchArgsPlaceholder()} bind:value={launchArgs}>
         </label>
+
+        <details open={Object.values(defaults.commands).some(Boolean)}>
+          <summary>{m.gameForm_commands()}</summary>
+          <label>
+            {m.gameForm_wrapperLabel()}
+            <input placeholder="obs-gamecapture" bind:value={commands.wrapper}>
+            <span class="hint">{m.gameForm_wrapperHint()}</span>
+          </label>
+          <label>
+            {m.gameForm_beforeLabel()}
+            <input bind:value={commands.before}>
+          </label>
+          <label>
+            {m.gameForm_afterLabel()}
+            <input bind:value={commands.after}>
+            <span class="hint">{m.gameForm_commandsHint()}</span>
+          </label>
+        </details>
       {:else}
         {#if $runnersLoaded && $runners.length === 0}
           <FirstRunner />
@@ -604,6 +631,21 @@
     color: var(--text-muted);
     font-size: 0.87rem;
     margin: 0;
+  }
+
+  summary {
+    cursor: pointer;
+    font-size: 0.93rem;
+  }
+
+  details[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 1em;
+  }
+
+  details label {
+    margin-top: 1em;
   }
 
   .setup-hint.import {

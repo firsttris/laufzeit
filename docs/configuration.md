@@ -69,8 +69,8 @@ remembered language and library view, caches; see
 time use a profile, so commands, and games Steam starts, use the ones in `cef-spare/` next to it.
 
 `~/.cache/com.tristan.laufzeit/umu-database.json` caches the umu database for the protonfixes search
-and the library's umu fix badges for a day, and `protondb.json` the games' ProtonDB ratings for a
-week.
+and the library's umu fix badges for a day. `anticheat.json` holds AreWeAntiCheatYet's list and `protondb.json` the games' ProtonDB
+ratings, both for a week.
 
 Your prefixes live wherever you created or found them; Laufzeit only remembers their paths.
 
@@ -116,12 +116,13 @@ For reference when reading a game's log or reproducing a launch by hand.
 
 **The command**, from the outside in, each part only when it's enabled and available:
 
-1. `gamescope [-w W] [-h H] [-W W] [-H H] [-S integer] [-F FILTER] [--sharpness N] [-r FPS] [-f] [--mangoapp] --`
-2. `systemd-inhibit --what=idle:sleep --`, for *Prevent sleep*
-3. `powerprofilesctl launch --profile performance`, for the performance power profile
-4. `mako-launch --`, for frame generation
-5. `umu-run` for a Proton runner, or the runner's `wine` for a Wine runner
-6. the game's `.exe` and its launch arguments
+1. `gamescope [-w W] [-h H] [-W W] [-H H] [-S integer] [-F FILTER] [--sharpness N] [-r FPS] [-f] [--hdr-enabled] [--adaptive-sync] [--force-grab-cursor] [--mangoapp] [your own options] --`
+2. the program the game is started through
+3. `systemd-inhibit --what=idle:sleep --`, for *Prevent sleep*
+4. `powerprofilesctl launch --profile performance`, for the performance power profile
+5. `mako-launch --`, for frame generation
+6. `umu-run` for a Proton runner, or the runner's `wine` for a Wine runner
+7. the game's `.exe` and its launch arguments
 
 **The environment:**
 
@@ -138,6 +139,9 @@ For reference when reading a game's log or reproducing a launch by hand.
 | `WINEDEBUG` | `-all` for a Wine runner, which keeps Wine's debug output from slowing games down |
 | `MANGOHUD`, `MANGOHUD_CONFIGFILE` | With the overlay enabled |
 | `ENABLE_VKBASALT`, `VKBASALT_CONFIG_FILE` | With vkBasalt enabled |
+| `DXVK_HDR` | `1` with Gamescope's HDR, so games offer it |
+| `DRI_PRIME`, `MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE` | With a graphics card chosen, unless NVIDIA's own driver runs it |
+| `__NV_PRIME_RENDER_OFFLOAD`, `__GLX_VENDOR_LIBRARY_NAME`, `__VK_LAYER_NV_optimus` | With such an NVIDIA card chosen |
 | `LD_PRELOAD` | `libgamemodeauto.so.0` with GameMode. An `LD_PRELOAD` Laufzeit itself was started with (such as Steam's overlay) is kept. |
 
 With Gamescope, the MangoHud and vkBasalt variables only go to the game inside it, so they don't

@@ -5,6 +5,11 @@
 //!
 //! ProtonDB ratings are cached for a week in `protondb.json` under the
 //! cache dir; a library opening costs no requests then.
+//!
+//! For a game with an anti-cheat, also whether that lets it run on Linux
+//! (see `anticheat`).
+
+mod anticheat;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -15,11 +20,15 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 
 use crate::commands::library::{game_key, now_secs};
+use crate::commands::stores::store_titles;
 use crate::commands::umu_database::umu_ids_for_store_games;
 use crate::config::ConfigState;
 use crate::error::AppError;
 use crate::lock::LockExt;
 use crate::models::StoreKind;
+
+pub use anticheat::AntiCheat;
+use anticheat::AntiCheats;
 
 const PROTONDB_URL: &str = "https://www.protondb.com/api/v1/reports/summaries";
 const CACHE_MAX_AGE_SECS: u64 = 7 * 24 * 60 * 60;
@@ -42,6 +51,8 @@ pub struct Compatibility {
     /// `platinum`, `gold`, `silver`, `bronze` or `borked`, as ProtonDB has it.
     pub protondb_tier: Option<String>,
     pub steam_app_id: Option<u32>,
+    /// Of a game known to have one.
+    pub anticheat: Option<AntiCheat>,
 }
 
 /// The Steam app id in a UMU id: `umu-1091500` → 1091500.
@@ -81,12 +92,12 @@ fn fresh(cached: &CachedTier, now: u64) -> bool {
     now.saturating_sub(cached.fetched_at) < max_age
 }
 
-fn cache_path(app: &AppHandle) -> Result<PathBuf, String> {
+fn cache_path(app: &AppHandle, file: &str) -> Result<PathBuf, String> {
     Ok(app
         .path()
         .app_cache_dir()
         .map_err(|e| format!("Could not resolve cache directory: {e}"))?
-        .join("protondb.json"))
+        .join(file))
 }
 
 fn read_cache(path: &PathBuf) -> BTreeMap<u32, CachedTier> {
@@ -115,7 +126,7 @@ async fn fetch_tier(app_id: u32) -> Option<Option<String>> {
 /// The ProtonDB ratings of these Steam apps, from the cache or ProtonDB.
 async fn protondb_tiers(app: &AppHandle, app_ids: Vec<u32>) -> HashMap<u32, String> {
     let _cache = PROTONDB_CACHE.lock().await;
-    let path = cache_path(app).ok();
+    let path = cache_path(app, "protondb.json").ok();
     let mut cache = path.as_ref().map(read_cache).unwrap_or_default();
     let now = now_secs();
     let missing: Vec<u32> = app_ids
@@ -175,6 +186,7 @@ fn known(
         umu_store: umu_store.flatten(),
         protondb_tier: None,
         steam_app_id,
+        anticheat: None,
     })
 }
 
@@ -222,6 +234,22 @@ pub async fn get_compatibility(
         });
         if let Some(compatibility) = known(umu, chosen.get(key).copied()) {
             result.insert(key.clone(), compatibility);
+        }
+    }
+
+    let anticheats = match cache_path(&app, "anticheat.json") {
+        Ok(path) if protondb == Some(true) => AntiCheats::current(&path).await,
+        Ok(path) => AntiCheats::cached(&path),
+        Err(_) => AntiCheats::default(),
+    };
+    let mut titles = store_titles(&app);
+    let games = state.locked().games.clone();
+    titles.extend(games.iter().map(|game| (game_key(game), game.name.clone())));
+    for key in &keys {
+        let app_id = result.get(key).and_then(|known| known.steam_app_id);
+        let title = titles.get(key).map_or("", String::as_str);
+        if let Some(anticheat) = anticheats.of(app_id, title) {
+            result.entry(key.clone()).or_default().anticheat = Some(anticheat);
         }
     }
 

@@ -10,6 +10,7 @@ pub mod game_sources;
 pub mod games;
 pub mod github;
 pub mod graphics;
+pub mod graphics_cards;
 pub mod graphics_layers;
 pub mod icons;
 pub mod igdb;

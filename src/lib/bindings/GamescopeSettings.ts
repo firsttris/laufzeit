@@ -22,4 +22,13 @@ filter: GamescopeFilter | null,
  * For FSR and NIS, from 0 (soft) to 20 (sharpest) — the other way round
  * than gamescope's own option. `None` leaves gamescope's default.
  */
-sharpness: number | null, fps_limit: number | null, fullscreen: boolean, };
+sharpness: number | null, fps_limit: number | null, fullscreen: boolean, hdr: boolean, 
+/**
+ * Variable refresh rate (VRR, FreeSync, G-Sync).
+ */
+adaptive_sync: boolean, grab_cursor: boolean, 
+/**
+ * Further options, as gamescope takes them. Split like
+ * `Game::launch_args`.
+ */
+extra_args: string, };

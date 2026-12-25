@@ -3,26 +3,19 @@
   import { onMount } from "svelte";
   import InfoIcon from "#lib/components/InfoIcon.svelte";
   import SettingToggle from "#lib/components/SettingToggle.svelte";
+  import GamescopeFields from "#lib/components/GamescopeFields.svelte";
   import ExtensionHint from "#lib/components/ExtensionHint.svelte";
   import { msgGroup } from "#lib/i18n/msg-groups.ts";
   import { pickMsg } from "#lib/i18n/index.svelte.ts";
-  import { makoAvailable, refreshMakoAvailable } from "#lib/stores/graphics.ts";
+  import { graphicsCards, makoAvailable, refreshGraphicsCards, refreshMakoAvailable } from "#lib/stores/graphics.ts";
   import type { OverrideHooks } from "#lib/settings.ts";
-  import type {
-    GamescopeFilter,
-    GamescopeSettings,
-    GraphicsConfig,
-    GraphicsOverrides,
-    LaunchMonitor,
-    MakoMode,
-    MakoSettings,
-    VkBasaltSettings,
-  } from "#lib/types.ts";
+  import type { GamescopeSettings, GraphicsConfig, GraphicsOverrides, LaunchMonitor, MakoMode, MakoSettings, VkBasaltSettings } from "#lib/types.ts";
 
   // Bild — see settings.ts for how the editors are shared between the global
   // page and the game dialog. gamescope, vkBasalt and MAKO are each overridden as
-  // a whole block (see `GraphicsOverrides` in models.rs). The monitor choice
-  // is global only, so the game dialog (with `overrides`) leaves it out.
+  // a whole block (see `GraphicsOverrides` in models.rs). The monitor
+  // and the graphics card are global only, so the game dialog (with
+  // `overrides`) leaves them out.
   let {
     value,
     onchange,
@@ -35,32 +28,26 @@
       vkbasalt?: Partial<VkBasaltSettings>;
       mako?: Partial<MakoSettings>;
       launch_monitor?: LaunchMonitor;
+      gpu?: string | null;
     }) => void;
     overrides?: OverrideHooks<keyof GraphicsOverrides>;
     // Leaves out the vkBasalt preview, for the narrower game dialog.
     compact?: boolean;
   } = $props();
 
+  const id = $props.id();
+
   const monitorChoices = $derived<{ value: LaunchMonitor; label: string }[]>([
     { value: "primary", label: m.graphicsEditor_monitorPrimary() },
     { value: "laufzeit", label: m.graphicsEditor_monitorLaufzeit() },
   ]);
 
-  const filters: GamescopeFilter[] = ["fsr", "nis", "linear", "nearest", "pixel", "integer"];
   const makoModes: MakoMode[] = ["quality", "balanced", "performance", "extra-performance"];
-  const sharpens = $derived(value.gamescope.filter === "fsr" || value.gamescope.filter === "nis");
-  // What gamescope uses on its own: 2 on its scale, where 0 is the sharpest.
-  const DEFAULT_SHARPNESS = 18;
 
   onMount(() => {
     refreshMakoAvailable().catch(() => {});
+    refreshGraphicsCards().catch(() => {});
   });
-
-  // Emptied number inputs read as NaN; 0 is no valid size or limit either.
-  function numberOrNull(input: HTMLInputElement): number | null {
-    const n = input.valueAsNumber;
-    return Number.isFinite(n) && n > 0 ? n : null;
-  }
 
   const previewFilter = $derived.by(() => {
     const vk = value.vkbasalt;
@@ -85,89 +72,7 @@
     onReset={overrides && (() => overrides.reset("gamescope"))}
   >
     {#if value.gamescope.enabled}
-      <ExtensionHint tool="gamescope" name="Gamescope" />
-      <div class="field-grid">
-        <label>
-          {m.graphicsEditor_widthLabel()}
-          <input
-            type="number"
-            min="0"
-            placeholder={m.graphicsEditor_widthPlaceholder()}
-            value={value.gamescope.width ?? ""}
-            oninput={(e) => onchange({ gamescope: { width: numberOrNull(e.currentTarget) } })}
-          >
-        </label>
-        <label>
-          {m.graphicsEditor_heightLabel()}
-          <input
-            type="number"
-            min="0"
-            placeholder={m.graphicsEditor_heightPlaceholder()}
-            value={value.gamescope.height ?? ""}
-            oninput={(e) => onchange({ gamescope: { height: numberOrNull(e.currentTarget) } })}
-          >
-        </label>
-        <label>
-          {m.graphicsEditor_outputWidthLabel()}
-          <input
-            type="number"
-            min="0"
-            placeholder={m.graphicsEditor_outputPlaceholder()}
-            value={value.gamescope.output_width ?? ""}
-            oninput={(e) => onchange({ gamescope: { output_width: numberOrNull(e.currentTarget) } })}
-          >
-        </label>
-        <label>
-          {m.graphicsEditor_outputHeightLabel()}
-          <input
-            type="number"
-            min="0"
-            placeholder={m.graphicsEditor_outputPlaceholder()}
-            value={value.gamescope.output_height ?? ""}
-            oninput={(e) => onchange({ gamescope: { output_height: numberOrNull(e.currentTarget) } })}
-          >
-        </label>
-        <label>
-          {m.graphicsEditor_filterLabel()}
-          <select
-            value={value.gamescope.filter ?? ""}
-            onchange={(e) => onchange({ gamescope: { filter: (e.currentTarget.value || null) as GamescopeFilter | null } })}
-          >
-            <option value="">{pickMsg(msgGroup.gamescopeFilters, "default")}</option>
-            {#each filters as filter (filter)}
-              <option value={filter}>{pickMsg(msgGroup.gamescopeFilters, filter)}</option>
-            {/each}
-          </select>
-        </label>
-        <label>
-          {m.graphicsEditor_fpsLimitLabel()}
-          <input
-            type="number"
-            min="0"
-            placeholder={m.graphicsEditor_fpsLimitPlaceholder()}
-            value={value.gamescope.fps_limit ?? ""}
-            oninput={(e) => onchange({ gamescope: { fps_limit: numberOrNull(e.currentTarget) } })}
-          >
-        </label>
-      </div>
-      {#if sharpens}
-        <label>
-          {m.graphicsEditor_filterSharpnessLabel({ value: value.gamescope.sharpness ?? DEFAULT_SHARPNESS })}
-          <input
-            type="range"
-            min="0"
-            max="20"
-            step="1"
-            value={value.gamescope.sharpness ?? DEFAULT_SHARPNESS}
-            oninput={(e) => onchange({ gamescope: { sharpness: e.currentTarget.valueAsNumber } })}
-          >
-        </label>
-      {/if}
-      <p class="desc">{m.graphicsEditor_scalingHint()}</p>
-      <label class="check">
-        <input type="checkbox" checked={value.gamescope.fullscreen} onchange={(e) => onchange({ gamescope: { fullscreen: e.currentTarget.checked } })}>
-        {m.graphicsEditor_forceFullscreen()}
-      </label>
+      <GamescopeFields value={value.gamescope} onchange={(gamescope) => onchange({ gamescope })} />
     {/if}
   </SettingToggle>
 
@@ -284,6 +189,21 @@
         {/each}
       </div>
     </div>
+    {#if $graphicsCards.length > 1 || value.gpu}
+      <div class="setting">
+        <label class="label" for="{id}-gpu">{m.graphicsEditor_gpuLabel()}</label>
+        <p class="desc">{m.graphicsEditor_gpuDescription()}</p>
+        <select id="{id}-gpu" class="choice" value={value.gpu ?? ""} onchange={(e) => onchange({ gpu: e.currentTarget.value || null })}>
+          <option value="">{m.graphicsEditor_gpuAutomatic()}</option>
+          {#each $graphicsCards as card (card.id)}
+            <option value={card.id}>{card.name}</option>
+          {/each}
+          {#if value.gpu && !$graphicsCards.some((card) => card.id === value.gpu)}
+            <option value={value.gpu}>{m.graphicsEditor_gpuGone({ id: value.gpu })}</option>
+          {/if}
+        </select>
+      </div>
+    {/if}
   {/if}
 </div>
 
@@ -296,6 +216,7 @@
   }
 
   .label {
+    font-size: 1rem;
     font-weight: 550;
     color: var(--text-strong);
     display: block;

@@ -15,15 +15,17 @@ use super::running::{ensure_not_cancelled, StoreInstalls};
 use super::tools::{command_failed, gogdl, store_dir};
 use super::{epic, gog};
 use crate::error::AppError;
-use crate::models::StoreKind;
+use crate::models::{StoreContent, StoreKind};
 
 /// Installs a GOG game: what it needs is looked up first (its folder, its
 /// redistributables), then gogdl downloads the game and the
 /// redistributables, whose installers run in the prefix on the first start.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn install_gog(
     app: &AppHandle,
     app_name: &str,
     install_dir: &Path,
+    content: &StoreContent,
     log_path: &Path,
     installs: &StoreInstalls,
     key: &(StoreKind, String),
@@ -39,6 +41,16 @@ pub(super) async fn install_gog(
             format!("gogdl named no install folder for {app_name}"),
         ));
     }
+    // gogdl would leave out the files of a language without a word.
+    if let Some(language) = &content.language {
+        let has = |code: &String| code.eq_ignore_ascii_case(language);
+        if !plan.languages.is_empty() && !plan.languages.iter().any(has) {
+            let languages = plan.languages.join(", ");
+            return Err(
+                format!("The game doesn't come in {language}, only in: {languages}").into(),
+            );
+        }
+    }
     // With the manifest of an earlier install that's gone from the disk,
     // gogdl only downloads what changed since then.
     if !gog::info_file(&install_dir.join(&plan.folder_name), app_name).is_file() {
@@ -47,7 +59,7 @@ pub(super) async fn install_gog(
     }
     log_install_path(log_path, &install_dir.join(&plan.folder_name));
     run_install(
-        gogdl.command(gog::download_args(app_name, install_dir)),
+        gogdl.command(gog::download_args(app_name, install_dir, content)),
         "gogdl",
         log_path,
         installs,

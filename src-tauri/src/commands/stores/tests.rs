@@ -7,6 +7,7 @@ use super::launch::*;
 use super::library::*;
 use super::partial::*;
 use super::running::*;
+use super::sync::{read_left_out, split_known};
 use super::tools::*;
 use super::uninstall::*;
 use crate::config::AppConfig;
@@ -42,6 +43,7 @@ fn game(id: &str, store: Option<(StoreKind, &str)>) -> Game {
         install_path: None,
         prerequisites: Vec::new(),
         cloud_saves: false,
+        content: Default::default(),
     });
     game
 }

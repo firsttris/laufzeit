@@ -259,7 +259,7 @@ doesn't move or convert anything.
 <summary><b>Does Laufzeit send any data anywhere?</b></summary>
 
 Only what its features need: release lookups and downloads from GitHub, wine-mono from WineHQ, the umu
-database, ProtonDB ratings, your stores when you connect them, and SteamGridDB, IGDB and
+database, ProtonDB ratings, AreWeAntiCheatYet's list, your stores when you connect them, and SteamGridDB, IGDB and
 RAWG when you set their API keys. There is no telemetry.
 </details>
 

@@ -375,6 +375,10 @@ fn entry_rows(entries: &[&LibraryEntry]) -> Vec<Vec<String>> {
                 if compat.umu_id.is_some() {
                     flags.push("umu-fix".to_string());
                 }
+                if let Some(anticheat) = &compat.anticheat {
+                    let status = format!("{:?}", anticheat.status).to_lowercase();
+                    flags.push(format!("anticheat:{status}"));
+                }
             }
             vec![
                 match &e.game_id {

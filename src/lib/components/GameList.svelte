@@ -223,7 +223,11 @@
     refreshLibraryMeta().catch(() => {});
     // The play time of a game that just ended is recorded by then.
     const unlisten = listen("game-exited", () => refreshLibraryMeta().catch(() => {}));
+    // Games may have been taken out of Steam in Steam itself.
+    const onFocus = () => refreshSteamGames().catch(() => {});
+    window.addEventListener("focus", onFocus);
     return () => {
+      window.removeEventListener("focus", onFocus);
       unlisten.then((stop) => stop());
     };
   });

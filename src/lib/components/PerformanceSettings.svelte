@@ -5,7 +5,7 @@
   import PerformanceEditor from "#lib/components/PerformanceEditor.svelte";
   import SettingsPanel from "#lib/components/SettingsPanel.svelte";
   import { performanceConfig, refreshPerformanceConfig, savePerformanceConfig } from "#lib/stores/performance.ts";
-  import { maxMapCountStatus, refreshMaxMapCountStatus, fixMaxMapCount } from "#lib/stores/system.ts";
+  import { fixMaxMapCount, maxMapCountStatus, ntSync, refreshMaxMapCountStatus, refreshNtSync } from "#lib/stores/system.ts";
   import { SettingsDraft } from "#lib/settingsDraft.svelte.ts";
   import { guardUnsaved } from "#lib/unsaved.ts";
   import { backendError, getLocale } from "#lib/i18n/index.svelte.ts";
@@ -19,7 +19,7 @@
   let mapCountFixError = $state<unknown>(null);
 
   onMount(() => {
-    loadAll(refreshPerformanceConfig(), refreshMaxMapCountStatus()).catch((e) => (error = e));
+    loadAll(refreshPerformanceConfig(), refreshMaxMapCountStatus(), refreshNtSync()).catch((e) => (error = e));
   });
 
   async function handleFixMapCount() {
@@ -101,9 +101,35 @@
       {/if}
     </div>
   {/if}
+  {#if $ntSync}
+    <div class="ntsync">
+      <strong>{$ntSync === "ready" ? m.performanceSettings_ntsyncReady() : m.performanceSettings_ntsyncOff()}</strong>
+      <p>{$ntSync === "ready" ? m.performanceSettings_ntsyncReadyBody() : m.performanceSettings_ntsyncWhat()}</p>
+      {#if $ntSync === "not_loaded"}
+        <p>{m.performanceSettings_ntsyncLoad()}</p>
+        <code>sudo modprobe ntsync && echo ntsync | sudo tee /etc/modules-load.d/ntsync.conf</code>
+      {:else if $ntSync === "missing"}
+        <p>{m.performanceSettings_ntsyncMissing()}</p>
+      {/if}
+    </div>
+  {/if}
 </SettingsPanel>
 
 <style>
+  .ntsync {
+    padding: 1rem 1.15rem;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  .ntsync p {
+    margin: 0.2rem 0 0;
+    max-width: 62ch;
+    color: var(--text-muted);
+    font-size: 0.87rem;
+  }
+
   .warning-banner {
     display: flex;
     justify-content: space-between;
@@ -131,7 +157,8 @@
     margin-top: 0.4em;
   }
 
-  .warning-banner code {
+  .warning-banner code,
+  .ntsync code {
     display: block;
     margin-top: 0.5em;
     padding: 0.5em 0.7em;

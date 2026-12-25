@@ -77,6 +77,8 @@ The settings `game add`, `game install` and `game edit` take:
 | --- | --- |
 | `--env KEY=VALUE` | An environment variable (repeatable). `--unset-env KEY` removes one |
 | `--args "…"` | The launch arguments, quoted as on a Windows command line |
+| `--wrapper "…"` | A program with its arguments to start the game through; `""` for none |
+| `--before "…"`, `--after "…"` | A shell command to run before or after the game; `""` for none |
 | `--notes "…"` | The game's notes, shown on its card; `""` removes them |
 | `--umu-id <id>` | The [protonfixes match](user-guide.md#proton). A Steam app ID such as `377160` becomes `umu-377160`; `""` removes it. `--umu-store gog` sets the store |
 | `--proton NAME=on\|off\|default` | A Proton switch for this game (repeatable), for example `--proton PROTON_USE_WINED3D=on` |
@@ -140,7 +142,7 @@ too.
 
 | Command | Does |
 | --- | --- |
-| `library list [--category <name>] [--favorites] [--hidden] [--tested works\|issues\|broken\|untested] [--compatibility]` | Lists every game with its key, source, whether it's installed, its categories, play time and test result. Hidden games only with `--hidden`; `--tested` lists only the games with that test result; `--compatibility` adds each game's ProtonDB rating and umu-protonfixes match |
+| `library list [--category <name>] [--favorites] [--hidden] [--tested works\|issues\|broken\|untested] [--compatibility]` | Lists every game with its key, source, whether it's installed, its categories, play time and test result. Hidden games only with `--hidden`; `--tested` lists only the games with that test result; `--compatibility` adds each game's ProtonDB rating, umu-protonfixes match and, for one with an anti-cheat, whether that lets it run on Linux |
 | `library favorite <game>… [--off]` | Marks games as favorites, or unmarks them |
 | `library hide <game>… [--off]` | Hides games from the library (they show up under **Hidden**), or shows them again |
 | `library test-status <game> works\|issues\|broken\|clear [--note "…"]` | Notes how an installed game ran when tested: it **works**, works with **issues** (black videos, no sound, needs a login), or is **broken**. The window shows it as a small ✓, ! or ✕ on the cover, the note as its tooltip. `clear` takes the result away |
@@ -167,7 +169,7 @@ per game, and calls `laufzeit category assign Kinder epic:Fortnite gog:120765892
 | `store connect <store> <code>` | Finishes the login with the code the page shows, then fetches the game list |
 | `store disconnect <store>` | Signs out; games installed from the store stay installed |
 | `store sync <store>` | Fetches the store's game list again, for example after buying a game |
-| `store install <game> [--dir <dir>] [--prefix <dir>] [--runner <id>]` | Installs a store game and adds it to the library. Without options: the store's last install folder, a new prefix of its own and the newest Proton |
+| `store install <game> [--dir <dir>] [--prefix <dir>] [--runner <id>] [--language <code>] [--without-dlc]` | Installs a store game and adds it to the library. Without options: the store's last install folder, a new prefix of its own and the newest Proton. For GOG games also the language (`de-DE`; English otherwise) and whether to leave out the DLC you own |
 | `store update [<game>…] [--check]` | Brings the named store games to the newest version, or all that have an update. `--check` only lists those |
 | `store repair <game>` | Checks a store game's files and downloads the broken and missing ones again |
 | `store uninstall <game>` | Deletes a store game's files and takes it out of the library; it stays in the store's list |
