@@ -25,6 +25,10 @@ pub struct StoreInstallDefaults {
     /// Where a new prefix of its own would go.
     pub new_prefix_path: String,
     pub sizes: StoreInstallInfo,
+    /// The languages to choose from, and the DLC that can be left out: only
+    /// for GOG (see `StoreContent`).
+    pub languages: Vec<String>,
+    pub dlc: Vec<String>,
 }
 
 /// `~/Games/Epic`, `~/Games/GOG` or `~/Games/Amazon`, for a store's first
@@ -76,6 +80,7 @@ pub async fn get_store_install_defaults(
     store: StoreKind,
     app_name: String,
 ) -> Result<StoreInstallDefaults, AppError> {
+    let (mut languages, mut dlc) = (Vec::new(), Vec::new());
     let sizes = match store {
         StoreKind::Epic => {
             let legendary = legendary(&app).await?;
@@ -89,13 +94,11 @@ pub async fn get_store_install_defaults(
         }
         StoreKind::Gog => {
             let gogdl = gogdl(&app).await?;
-            gogdl
-                .output(gog::info_args(&app_name))
-                .await
-                .ok()
-                .and_then(|json| gog::parse_info(&json).ok())
-                .map(|plan| plan.sizes)
-                .unwrap_or_default()
+            let info = gogdl.output(gog::info_args(&app_name)).await.ok();
+            let plan = info.and_then(|json| gog::parse_info(&json).ok());
+            let plan = plan.unwrap_or_default();
+            (languages, dlc) = (plan.languages, plan.dlc);
+            plan.sizes
         }
         StoreKind::Amazon => {
             let nile = nile(&app).await?;
@@ -116,6 +119,8 @@ pub async fn get_store_install_defaults(
             .to_string_lossy()
             .into_owned(),
         sizes,
+        languages,
+        dlc,
     })
 }
 

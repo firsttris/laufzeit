@@ -15,12 +15,14 @@ use super::launch_steps::{
     working_dir,
 };
 use super::launching::{run_unless_cancelled, LaunchingGames};
+use super::own_commands;
 use super::plan::{self, LaunchPlan, PlanInput};
 use super::prefix_setup::{prepare_prefix, PreparedPrefix};
 use super::stop::end_games_on_signal;
 use super::{append_log_note, RunningGame, RunningGames, WineSession};
 use crate::commands::github::read_token;
 use crate::commands::graphics::ensure_vkbasalt_conf;
+use crate::commands::graphics_cards::list_graphics_cards;
 use crate::commands::latest_runners::follow_latest;
 use crate::commands::launch_problem;
 use crate::commands::logs::{game_log_dir, new_log_file};
@@ -249,11 +251,22 @@ async fn run_game(
             .enabled
             .then(|| ensure_vkbasalt_conf(app, id, &settings.graphics.vkbasalt))
             .transpose()?,
+        gpu: settings.graphics.gpu.as_ref().and_then(|id| {
+            let cards = tokio::task::block_in_place(list_graphics_cards);
+            cards.into_iter().find(|card| card.id == *id)
+        }),
         inherited: &|name| std::env::var(name).ok(),
     })?;
     for note in notes {
         append_log_note(log_path, note);
     }
+
+    let working_dir = store_launch
+        .as_ref()
+        .map(|launch| launch.working_dir.as_path())
+        .filter(|dir| dir.is_dir())
+        .or_else(|| working_dir(&exe_path));
+    own_commands::run(&game.commands.before, &env, working_dir, log_path).await;
 
     // Before the game starts: Wine reads the primary output once, at start.
     let primary_switch = if settings.graphics.launch_monitor == LaunchMonitor::Laufzeit {
@@ -265,12 +278,15 @@ async fn run_game(
         set_wayland_monitor(&mut env, &switch.name, &|name| std::env::var(name).ok());
     }
 
-    let working_dir = store_launch
-        .as_ref()
-        .map(|launch| launch.working_dir.as_path())
-        .filter(|dir| dir.is_dir())
-        .or_else(|| working_dir(&exe_path));
-    let child = spawn_game(&command, &env, &exe_path, &game_args, working_dir, log_path)?;
+    let child = spawn_game(&command, &env, &exe_path, &game_args, working_dir, log_path);
+    let child = match child {
+        Ok(child) => child,
+        Err(e) => {
+            own_commands::run(&game.commands.after, &env, working_dir, log_path).await;
+            return Err(e.into());
+        }
+    };
+    let env_after = env.clone();
 
     let killed = Arc::new(AtomicBool::new(false));
     running.0.locked().insert(
@@ -337,6 +353,7 @@ async fn run_game(
     running.0.locked().remove(&game_id);
     rebuild_tray_menu(app);
 
+    own_commands::run(&game.commands.after, &env_after, working_dir, log_path).await;
     // Before the window hears of the end, so the next start can't overtake it.
     if let Some(note) = stores::cloud::sync_around_launch(app, &game).await {
         append_log_note(log_path, &note);

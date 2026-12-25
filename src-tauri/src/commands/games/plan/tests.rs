@@ -46,6 +46,7 @@ fn input<'a>(game: &'a Game, settings: &'a EffectiveSettings) -> PlanInput<'a> {
         },
         mangohud_conf: None,
         vkbasalt_conf: None,
+        gpu: None,
         inherited: &|_| None,
     }
 }
@@ -222,4 +223,37 @@ fn a_store_game_starts_as_its_store_says() {
     .unwrap();
     assert_eq!(plan.exe_path, Path::new("/g/store.exe"));
     assert_eq!(plan.game_args, ["-game", "-mine", "-token"]);
+}
+
+#[test]
+fn the_wrapper_runs_inside_gamescope_around_the_rest() {
+    let game = game(json!({ "commands": { "wrapper": "obs-gamecapture \"a b\"" } }));
+    let settings = settings(|s| {
+        s.graphics.gamescope.enabled = true;
+        s.performance.inhibit_sleep_enabled = true;
+    });
+    let command = plan(input(&game, &settings)).unwrap().command;
+    let at = |name: &str| command.iter().position(|part| part == name).unwrap();
+    assert_eq!(command[at("obs-gamecapture") + 1], "a b");
+    assert!(at("gamescope") < at("obs-gamecapture"));
+    assert!(at("obs-gamecapture") < at("systemd-inhibit"));
+}
+
+#[test]
+fn a_graphics_card_that_is_gone_is_noted() {
+    let game = game(json!({}));
+    let settings = settings(|s| s.graphics.gpu = Some("0000:03:00.0".into()));
+    assert_eq!(plan(input(&game, &settings)).unwrap().notes.len(), 1);
+    let card = GraphicsCard {
+        id: "0000:03:00.0".into(),
+        name: "AMD".into(),
+        nvidia: false,
+    };
+    let there = plan(PlanInput {
+        gpu: Some(card),
+        ..input(&game, &settings)
+    })
+    .unwrap();
+    assert!(there.notes.is_empty());
+    assert_eq!(value(&there.env, "DRI_PRIME"), Some("pci-0000_03_00_0"));
 }

@@ -21,6 +21,7 @@ mod launch;
 mod library;
 mod partial;
 mod running;
+mod sync;
 mod tools;
 mod uninstall;
 mod watch;
@@ -34,14 +35,16 @@ pub use install::{
 };
 pub use install_defaults::{free_disk_space, get_store_install_defaults};
 pub use launch::{launch_command, mark_prerequisites_installed, StoreLaunch};
+pub(crate) use library::store_titles;
 use library::title_of;
-pub use library::{file_safe, list_store_games, sync_store_library, StoreLibraryEntry};
+pub use library::{file_safe, list_store_games, StoreLibraryEntry};
 pub use partial::{delete_partial_install, list_partial_installs};
 use running::install_running;
 pub use running::{
     cancel_store_install, end_all_installs, ensure_not_changing, list_store_installs,
     StoreInstallProgressPayload, StoreInstalls,
 };
+pub use sync::{sync_due_store_library, sync_store_library};
 pub use tools::epic_metadata_file;
 use tools::{command_failed, gogdl, legendary, write_private};
 pub use uninstall::uninstall_store_game;

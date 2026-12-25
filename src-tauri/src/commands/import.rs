@@ -193,6 +193,7 @@ pub fn import_games(
             runner_choice,
             env_vars: game.env_vars,
             launch_args: game.launch_args,
+            commands: Default::default(),
             notes: String::new(),
             umu_id: game.umu_id,
             umu_store: None,

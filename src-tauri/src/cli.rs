@@ -258,6 +258,16 @@ struct GameSettings {
     /// Arguments for the game's exe, quoted as on a Windows command line
     #[arg(long, allow_hyphen_values = true)]
     args: Option<String>,
+    /// A program with its arguments to start the game through, e.g.
+    /// "obs-gamecapture" ("" for none)
+    #[arg(long, allow_hyphen_values = true)]
+    wrapper: Option<String>,
+    /// A shell command to run before the game ("" for none)
+    #[arg(long)]
+    before: Option<String>,
+    /// A shell command to run after the game ("" for none)
+    #[arg(long)]
+    after: Option<String>,
     /// Notes kept with the game, e.g. a crack's offline login or why a
     /// setting is needed ("" removes them)
     #[arg(long)]
@@ -716,6 +726,16 @@ fn apply_settings(settings: GameSettings, input: &mut GameInput) {
     if let Some(args) = settings.args {
         input.launch_args = args;
     }
+    let commands = &mut input.commands;
+    for (given, command) in [
+        (settings.wrapper, &mut commands.wrapper),
+        (settings.before, &mut commands.before),
+        (settings.after, &mut commands.after),
+    ] {
+        if let Some(given) = given {
+            *command = given.trim().to_string();
+        }
+    }
     if let Some(notes) = settings.notes {
         input.notes = notes.trim().to_string();
     }
@@ -761,6 +781,7 @@ fn game_input(game: &Game) -> GameInput {
         runner_choice: game.runner_choice,
         env_vars: game.env_vars.clone(),
         launch_args: game.launch_args.clone(),
+        commands: game.commands.clone(),
         notes: game.notes.clone(),
         umu_id: game.umu_id.clone(),
         umu_store: game.umu_store.clone(),
@@ -857,6 +878,15 @@ fn describe_game(game: &Game) -> String {
     if !game.launch_args.is_empty() {
         lines.push(format!("Arguments:   {}", game.launch_args));
     }
+    for (label, command) in [
+        ("Wrapper:     ", &game.commands.wrapper),
+        ("Before:      ", &game.commands.before),
+        ("After:       ", &game.commands.after),
+    ] {
+        if !command.is_empty() {
+            lines.push(format!("{label}{command}"));
+        }
+    }
     if let Some(umu_id) = &game.umu_id {
         let store = game
             .umu_store
@@ -951,6 +981,7 @@ async fn game_command(app: &AppHandle, out: Out, command: GameCommand) -> Result
                 runner_choice,
                 env_vars: Default::default(),
                 launch_args: String::new(),
+                commands: Default::default(),
                 notes: String::new(),
                 umu_id: None,
                 umu_store: None,

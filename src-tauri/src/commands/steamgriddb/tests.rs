@@ -22,6 +22,7 @@ fn sample_game(id: Uuid, name: &str) -> Game {
         runner_choice: Default::default(),
         env_vars: Default::default(),
         launch_args: String::new(),
+        commands: Default::default(),
         notes: String::new(),
         icon: None,
         steamgriddb_id: None,

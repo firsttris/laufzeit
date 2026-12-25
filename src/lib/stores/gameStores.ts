@@ -231,10 +231,20 @@ export async function checkStoreUpdates(force = false): Promise<void> {
 
 const HOUR = 60 * 60 * 1000;
 
+/** Fetches the game lists of the connected stores that weren't for a while, for games bought meanwhile. */
+export async function syncDueStoreLibraries(): Promise<void> {
+  const stores: StoreKind[] = ["epic", "gog", "amazon"];
+  const results = await Promise.allSettled(stores.map((store) => invoke<boolean>("sync_due_store_library", { store })));
+  if (results.some((result) => result.status === "fulfilled" && result.value)) {
+    await Promise.all([refreshStoreGames(), refreshStoreAccounts()]);
+  }
+}
+
 /** Asks now and every hour: Laufzeit runs on in the tray for days. The backend asks a store once in 20 hours at most. */
 export function watchStoreUpdates(): () => void {
   const look = () => {
     checkStoreUpdates().catch(() => {});
+    syncDueStoreLibraries().catch(() => {});
   };
   look();
   const timer = setInterval(look, HOUR);

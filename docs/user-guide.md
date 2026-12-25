@@ -109,6 +109,8 @@ How well it runs:
 - **ProtonDB**: the game's rating on [ProtonDB](https://www.protondb.com), from Platinum to Borked,
   for a game whose UMU ID is a Steam app ID, or that you picked under **Wrong game?**.
 - **umu fix**: umu-protonfixes has fixes for the game and applies them at launch.
+- **Anti-cheat**: for an online game that has one, whether it lets the game run on Linux, from
+  [AreWeAntiCheatYet](https://areweanticheatyet.com). Worth a look before you download it.
 
 The ProtonDB rating also shows on the cards, and both in the list view, so you can see before installing a store game whether
 it's likely to run. Play time is counted for every launch, also from Steam.
@@ -223,6 +225,7 @@ game needs:
 | **Runner** | Proton or Wine build to run it with. See [Runners](#runners). |
 | **Environment variables** | `KEY=VALUE`, one per line. These win over every switch in the other tabs. `WINEDLLOVERRIDES` and `LD_PRELOAD` are added to what Laufzeit sets, not replaced. |
 | **Launch arguments** | Passed to the game's `.exe`, for example `--launcher-skip -dx11`. Quote arguments with spaces: `-path "C:\My Game"`. |
+| **Own commands** | **Start the game through** takes a program that starts the game itself, such as `obs-gamecapture`. **Before the game** and **After the game** are shell commands Laufzeit runs with the game's environment variables and waits for; their output is in the game's log. If one fails, the game starts all the same. |
 | **Notes** (own tab) | Anything worth remembering about the game: an offline login, why a setting is needed, where its config file lives. They're on the game's page too, with buttons to format them; see [Notes](#notes). They're stored as plain text in `config.json`, so keep real passwords out. |
 
 The other tabs (**Performance**, **Graphics**, **Overlay**, and **Proton** for a Proton runner)
@@ -305,7 +308,7 @@ Open **Settings › Stores** in the sidebar. There are two ways to sign in:
 
 Either way, you sign in once: the store's tool renews the login by itself after that.
 
-Laufzeit then loads your game list and the covers. **Refresh library** loads it again, for example
+Laufzeit then loads your game list and the covers. It does so again once a day by itself; **Refresh library** loads it right away, for example
 after you bought a game. **Disconnect** signs you out; the games you installed stay installed.
 
 ### Installing a game
@@ -318,6 +321,8 @@ has everything filled in:
 | **Install folder** | `~/Games/Epic`, `~/Games/GOG` or `~/Games/Amazon` on a store's first install, after that the folder you used last for that store. The game gets a folder of its own in it. |
 | **Prefix** | A new prefix for this game alone (recommended), under Laufzeit's data folder. Any of your prefixes works too. |
 | **Runner** | Always your newest Proton (see [Always the newest version](#always-the-newest-version)). |
+| **Language** (GOG) | Laufzeit's own language if the game comes in it, otherwise English. Updates keep to it. |
+| **DLC** (GOG) | The DLC you own is installed too; untick it to leave it out. |
 
 The download runs in the background; the card shows its progress and has a **Cancel** button.
 What was downloaded is kept, so installing again into the same folder, which the dialog proposes,
@@ -371,7 +376,7 @@ installed), and a GOG game's folder (only once it's certain to be the game's: it
 
 Not supported yet: cloud saves of Amazon games, DLC picked one by
 one (the DLC you own is installed with the game), GOG's install scripts for a few older games and
-Galaxy features such as achievements, choosing a game's language, and importing games installed by
+Galaxy features such as achievements, choosing the language of an Epic or Amazon game, and importing games installed by
 another launcher.
 
 ## Prefixes
@@ -546,6 +551,11 @@ current Fedora, Arch, Ubuntu and SteamOS ship, count as enough. Below that, **In
 Steam's value permanently through a `/etc/sysctl.d` file (with a password prompt via `pkexec`). If
 `pkexec` isn't available, the page shows the command to run yourself.
 
+At the bottom it says whether **NTSync** is ready: the Linux kernel (6.14 and newer) then does what
+Windows games' threads need to wait for each other, which can make them run more smoothly. Newer
+Proton versions use it by themselves. If the kernel has it but it isn't loaded, the page shows the
+command for that.
+
 ### Graphics
 
 **Gamescope** runs the game in its own nested compositor. You can set the width and height it renders
@@ -554,6 +564,8 @@ height and the monitor's as the output, and choose how the picture is scaled: **
 (with adjustable sharpness), **linear**, **nearest neighbour**, **pixel**, or **integer** for pixel
 art. This works for any game that follows the resolution it's told. It's skipped when Gamescope isn't installed or when Laufzeit
 itself already runs inside a Gamescope session (as in Steam's Game Mode).
+It can also do **HDR**, a **variable refresh rate**, and **keep the mouse in the game**. Whatever
+else it can do goes into **More options for Gamescope**, as on its command line.
 
 **vkBasalt** adds post-processing: **Sharpen (CAS)**, with adjustable strength, and **Anti-aliasing
 (SMAA)**. Sharpening costs almost nothing and helps when rendering below native resolution.
@@ -587,6 +599,11 @@ while the game runs, and the previous one comes back when it exits; Proton's Way
 that. A Wayland desktop's panels don't move. On KDE Plasma, when Laufzeit's window is hidden, e.g.
 for a launch from the tray or the command line, the monitor with the active window counts. The
 choice applies to all games.
+
+**Graphics card for games** shows up when your computer has more than one, a laptop with an extra
+NVIDIA or AMD card, for example. Games mostly pick the faster one by themselves; choose it here if
+yours don't. It applies to all games. If the card isn't there at a launch, the game starts without
+the setting and its log says so.
 
 ### Overlay
 

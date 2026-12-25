@@ -1,5 +1,6 @@
 use crate::error::AppError;
 use std::fs;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use tauri::{AppHandle, State};
@@ -130,6 +131,42 @@ pub async fn fix_max_map_count() -> Result<(), AppError> {
         Ok((false, String::new()))
     };
     finalize_max_map_count_fix(pkexec_available, run_result)
+}
+
+/// NTSync: Windows' way of having threads wait for each other, done by the
+/// kernel (6.14 and newer), which Proton and Wine use by themselves.
+#[derive(Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum NtSync {
+    Ready,
+    /// The kernel has it as a module that isn't loaded.
+    NotLoaded,
+    Missing,
+}
+
+#[tauri::command]
+pub fn check_ntsync() -> NtSync {
+    let release = fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
+    let modules = ["/lib/modules", "/run/host/usr/lib/modules"];
+    ntsync_state(
+        Path::new("/dev/ntsync"),
+        &modules.map(|dir| Path::new(dir).join(release.trim()).join("modules.dep")),
+    )
+}
+
+fn ntsync_state(device: &Path, module_lists: &[PathBuf]) -> NtSync {
+    if device.exists() {
+        return NtSync::Ready;
+    }
+    let listed = |list: &PathBuf| {
+        fs::read_to_string(list).is_ok_and(|modules| modules.contains("/ntsync.ko"))
+    };
+    if module_lists.iter().any(listed) {
+        NtSync::NotLoaded
+    } else {
+        NtSync::Missing
+    }
 }
 
 #[cfg(test)]

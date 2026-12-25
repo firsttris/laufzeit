@@ -32,7 +32,7 @@ fn omits_disabled_vkbasalt_effects() {
 }
 
 fn gamescope_line(settings: GamescopeSettings) -> String {
-    gamescope_command(&settings, false).join(" ")
+    gamescope_command(&settings, false).unwrap().join(" ")
 }
 
 #[test]
@@ -52,7 +52,9 @@ fn gamescope_scales_the_games_size_to_the_output() {
         "gamescope -w 1280 -h 720 -W 2560 -H 1440 -F fsr --sharpness 2 -r 60 -f --"
     );
     assert_eq!(
-        gamescope_command(&GamescopeSettings::default(), true).join(" "),
+        gamescope_command(&GamescopeSettings::default(), true)
+            .unwrap()
+            .join(" "),
         "gamescope --mangoapp --"
     );
 }
@@ -99,4 +101,18 @@ fn mako_settings_become_its_environment() {
     // MAKO knows 2 to 5.
     assert_eq!(value("MAKO_MULTIPLIER"), Some("5"));
     assert_eq!(value("MAKO_FG_MODE"), Some("extra-performance"));
+}
+
+#[test]
+fn gamescope_gets_the_users_own_options_last() {
+    assert_eq!(
+        gamescope_line(GamescopeSettings {
+            hdr: true,
+            adaptive_sync: true,
+            grab_cursor: true,
+            extra_args: "--backend sdl -r 60".into(),
+            ..GamescopeSettings::default()
+        }),
+        "gamescope --hdr-enabled --adaptive-sync --force-grab-cursor --backend sdl -r 60 --"
+    );
 }

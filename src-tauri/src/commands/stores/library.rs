@@ -1,21 +1,17 @@
 //! The games of a store's account: the list kept from the last sync, its
 //! covers, and which of them are installed.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use futures_util::stream::{self, StreamExt};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
-use super::accounts::{gog_credentials, gog_get};
-use super::tools::{command_failed, gogdl, legendary, nile, nile_config_dir, store_dir};
-use super::{amazon, epic, gog, maintain};
-use crate::commands::library::now_secs;
+use super::maintain;
+use super::tools::store_dir;
 use crate::commands::steamgriddb::{
-    artwork_dir, asset_cache_path, download_image_unchecked, image_extension,
-    remove_stale_asset_files,
+    artwork_dir, asset_cache_path, image_extension, remove_stale_asset_files,
 };
 use crate::config::ConfigState;
 use crate::error::AppError;
@@ -89,6 +85,15 @@ pub(super) fn read_library(app: &AppHandle, store: StoreKind) -> Vec<StoreLibrar
         .unwrap_or_default()
 }
 
+/// The titles of all store games, by library key.
+pub(crate) fn store_titles(app: &AppHandle) -> HashMap<String, String> {
+    let of_store = |store: StoreKind| {
+        let entries = read_library(app, store).into_iter();
+        entries.map(move |entry| (format!("{}:{}", store.slug(), entry.app_name), entry.title))
+    };
+    StoreKind::ALL.into_iter().flat_map(of_store).collect()
+}
+
 /// A store game's title, or its id if the library doesn't know it.
 pub(super) fn title_of(app: &AppHandle, store: StoreKind, app_name: String) -> String {
     read_library(app, store)
@@ -97,7 +102,7 @@ pub(super) fn title_of(app: &AppHandle, store: StoreKind, app_name: String) -> S
         .map_or(app_name, |entry| entry.title)
 }
 
-fn write_library(
+pub(super) fn write_library(
     app: &AppHandle,
     store: StoreKind,
     entries: &[StoreLibraryEntry],
@@ -172,206 +177,6 @@ pub fn list_store_games(
             )
         })
         .collect())
-}
-
-/// How many covers download at once after a sync.
-const COVER_DOWNLOADS: usize = 6;
-
-/// Downloads the covers not cached yet. Best-effort: a game without one
-/// shows the placeholder.
-async fn cache_covers(app: &AppHandle, store: StoreKind, entries: &[StoreLibraryEntry]) {
-    let Ok(artwork) = artwork_dir(app) else {
-        return;
-    };
-    if fs::create_dir_all(&artwork).is_err() {
-        return;
-    }
-    let missing: Vec<(String, PathBuf)> = entries
-        .iter()
-        .filter_map(|entry| {
-            let path = cover_cache_path(&artwork, store, entry)?;
-            let url = entry.cover_url.clone()?;
-            (!path.is_file()).then_some((url, path))
-        })
-        .collect();
-    stream::iter(missing)
-        .for_each_concurrent(COVER_DOWNLOADS, |(url, path)| async move {
-            if !cover_url_allowed(store, &url) {
-                return;
-            }
-            if let Ok(bytes) = download_image_unchecked(&url).await {
-                let tmp = path.with_extension("part");
-                if fs::write(&tmp, bytes).is_ok() {
-                    let _ = fs::rename(&tmp, &path);
-                }
-            }
-        })
-        .await;
-}
-
-fn cover_url_allowed(store: StoreKind, url: &str) -> bool {
-    match store {
-        StoreKind::Epic => epic::is_epic_image_url(url),
-        StoreKind::Gog => gog::is_gog_image_url(url),
-        StoreKind::Amazon => amazon::is_amazon_image_url(url),
-    }
-}
-
-/// Fetches the account's game list from the store and caches it, with
-/// the covers.
-#[tauri::command]
-pub async fn sync_store_library(
-    app: AppHandle,
-    state: State<'_, ConfigState>,
-    store: StoreKind,
-) -> Result<Vec<StoreGame>, AppError> {
-    let entries = fetch_library(&app, store).await.inspect_err(|error| {
-        // Nile keeps a login Amazon no longer accepts, which would go on
-        // showing as connected.
-        if matches!(error, AppError::StoreNotConnected { .. }) && store == StoreKind::Amazon {
-            if let Ok(dir) = nile_config_dir(&app) {
-                for file in amazon::login_files(&amazon::files_dir(&dir)) {
-                    let _ = fs::remove_file(file);
-                }
-            }
-        }
-    })?;
-    write_library(&app, store, &entries)?;
-    cache_covers(&app, store, &entries).await;
-    let games = state.locked().games.clone();
-    Ok(store_games(
-        store,
-        &entries,
-        &games,
-        &maintain::outdated(&app, store),
-        artwork_dir(&app).ok().as_deref(),
-    ))
-}
-
-/// The account's games as the store has them now.
-async fn fetch_library(
-    app: &AppHandle,
-    store: StoreKind,
-) -> Result<Vec<StoreLibraryEntry>, AppError> {
-    Ok(match store {
-        StoreKind::Epic => {
-            let legendary = legendary(app).await?;
-            let json = legendary
-                .output(epic::library_args())
-                .await
-                .map_err(|e| command_failed(store, e))?;
-            epic::parse_library(&json)?
-        }
-        StoreKind::Gog => gog_library(app).await?,
-        StoreKind::Amazon => {
-            let nile = nile(app).await?;
-            let (_, stderr) = nile
-                .output(amazon::library_sync_args())
-                .await
-                .map_err(|e| command_failed(store, e))?;
-            // Nile logs a failed login but exits with 0, and leaves the list
-            // of the last sync in place.
-            if let Some(message) = amazon::error_message(&stderr) {
-                if amazon::needs_login(&message) {
-                    return Err(command_failed(store, message));
-                }
-            }
-            match fs::read_to_string(nile.files_dir().join("library.json")) {
-                Ok(json) => amazon::parse_library(&json)?,
-                // Nile logs a failed sync but exits with 0.
-                Err(_) => match amazon::error_message(&stderr) {
-                    Some(message) => return Err(command_failed(store, message)),
-                    None => Vec::new(),
-                },
-            }
-        }
-    })
-}
-
-/// How many games' details are fetched from GOG at once during a sync.
-const GOG_LOOKUPS: usize = 8;
-
-/// The GOG account's games: the ids from Galaxy's library, page by page,
-/// then each one's title and cover from GOG's game database. A game known
-/// from the last sync isn't looked up again; one whose details can't be had
-/// is left out until the next sync.
-async fn gog_library(app: &AppHandle) -> Result<Vec<StoreLibraryEntry>, AppError> {
-    let gogdl = gogdl(app).await?;
-    let credentials = gog_credentials(&gogdl).await?;
-    let mut ids = Vec::new();
-    let mut page_token: Option<String> = None;
-    loop {
-        let mut url = reqwest::Url::parse(&format!(
-            "https://galaxy-library.gog.com/users/{}/releases",
-            credentials.user_id
-        ))
-        .map_err(|e| e.to_string())?;
-        if let Some(token) = &page_token {
-            url.query_pairs_mut().append_pair("page_token", token);
-        }
-        let json = gog_get(url.as_str(), &credentials.access_token).await?;
-        let (page_ids, next) = gog::parse_library_page(&json)?;
-        ids.extend(page_ids);
-        match next {
-            // A token that comes back again would loop forever.
-            Some(next) if page_token.as_ref() != Some(&next) => page_token = Some(next),
-            _ => break,
-        }
-    }
-    ids.sort();
-    ids.dedup();
-    let token = credentials.access_token.as_str();
-    let (mut entries, mut unknown) = split_known(read_library(app, StoreKind::Gog), ids);
-    let left_out_file = store_dir(app, StoreKind::Gog)?.join("left-out.json");
-    let mut left_out = read_left_out(&left_out_file, now_secs());
-    unknown.retain(|id| !left_out.contains_key(id));
-    let found: Vec<(String, Option<StoreLibraryEntry>)> = stream::iter(unknown)
-        .map(|id| async move {
-            let url = format!("https://gamesdb.gog.com/platforms/gog/external_releases/{id}");
-            let json = gog_get(&url, token).await.ok()?;
-            Some((id, gog::parse_gamesdb(&json)))
-        })
-        .buffer_unordered(GOG_LOOKUPS)
-        .filter_map(|answer| async move { answer })
-        .collect()
-        .await;
-    for (id, entry) in found {
-        match entry {
-            Some(entry) => entries.push(entry),
-            None => drop(left_out.insert(id, now_secs())),
-        }
-    }
-    let _ = fs::write(
-        left_out_file,
-        serde_json::to_vec(&left_out).unwrap_or_default(),
-    );
-    entries.sort_by_key(|entry| entry.title.to_lowercase());
-    Ok(entries)
-}
-
-/// The ids that aren't for the library, with when GOG said so (Unix seconds),
-/// less the ones to ask about again.
-pub(super) fn read_left_out(path: &Path, now: u64) -> BTreeMap<String, u64> {
-    let mut left_out: BTreeMap<String, u64> = fs::read(path)
-        .ok()
-        .and_then(|raw| serde_json::from_slice(&raw).ok())
-        .unwrap_or_default();
-    left_out.retain(|_, at| now.saturating_sub(*at) < 30 * 24 * 60 * 60);
-    left_out
-}
-
-/// The cached entries the account still has, and the ids to look up: those
-/// not cached, or cached without a cover.
-pub(super) fn split_known(
-    cached: Vec<StoreLibraryEntry>,
-    mut ids: Vec<String>,
-) -> (Vec<StoreLibraryEntry>, Vec<String>) {
-    let known: Vec<StoreLibraryEntry> = cached
-        .into_iter()
-        .filter(|entry| entry.cover_url.is_some() && ids.contains(&entry.app_name))
-        .collect();
-    ids.retain(|id| !known.iter().any(|entry| &entry.app_name == id));
-    (known, ids)
 }
 
 /// Puts the store's cover in place as the game's own (see

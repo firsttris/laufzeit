@@ -28,7 +28,7 @@ use crate::commands::stores::{
 use crate::error::AppError;
 use crate::host_env::xdg_open;
 use crate::lock::LockExt;
-use crate::models::{Runner, RunnerChoice, StoreKind};
+use crate::models::{Runner, RunnerChoice, StoreContent, StoreKind};
 
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum StoreArg {
@@ -72,6 +72,12 @@ pub(super) enum StoreCommand {
         /// The runner's id; the newest Proton otherwise
         #[arg(long)]
         runner: Option<String>,
+        /// GOG only: the language as GOG names it, e.g. de-DE; English otherwise
+        #[arg(long)]
+        language: Option<String>,
+        /// GOG only: leave out the DLC you own
+        #[arg(long)]
+        without_dlc: bool,
     },
     /// Bring installed store games to the newest version: the ones named, or all with an update
     Update {
@@ -286,7 +292,15 @@ pub(super) async fn store_command(
             dir,
             prefix,
             runner,
-        } => install(app, out, &game, dir, prefix, runner).await,
+            language,
+            without_dlc,
+        } => {
+            let content = StoreContent {
+                language,
+                without_dlc,
+            };
+            install(app, out, &game, dir, prefix, runner, content).await
+        }
         StoreCommand::Update { games, check } => update(app, out, &games, check).await,
         StoreCommand::Repair { game } => {
             let entries = all_entries(app)?;
@@ -467,6 +481,7 @@ async fn install(
     dir: Option<String>,
     prefix: Option<String>,
     runner: Option<String>,
+    content: StoreContent,
 ) -> Result<(), AppError> {
     let entries = all_entries(app)?;
     let entry = find_store_game(&entries, query)?.clone();
@@ -475,6 +490,11 @@ async fn install(
     }
     let (store, app_name) =
         split_key(&entry.key).ok_or_else(|| format!("{} is not a store game", entry.name))?;
+    if store != StoreKind::Gog && content != StoreContent::default() {
+        return Err("--language and --without-dlc are only for GOG games"
+            .to_string()
+            .into());
+    }
 
     let (runner_id, runner_choice) =
         runner_or_default(&scan_runners(&config(app).runners_dir)?, runner)?;
@@ -506,6 +526,7 @@ async fn install(
             prefix_path: prefix,
             runner_id,
             runner_choice,
+            content,
         },
     ));
     let game = with_progress(app, out, &entry.name, store, &app_name, install).await?;

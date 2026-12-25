@@ -143,11 +143,17 @@ fn sizes_include_the_owned_dlcs() {
         plan.sizes.disk_size,
         Some(2_500_000_000 + 1_000_000_000 + 1_300_000_000)
     );
+    assert_eq!(plan.languages, ["de-DE", "en-US"]);
+    assert_eq!(plan.dlc, ["Hearts of Stone", "Blood and Wine"]);
 }
 
 #[test]
 fn download_installs_windows_build_with_dlc_into_the_folder() {
-    let args = download_args("1207658924", Path::new("/home/user/Games/GOG"));
+    let args = download_args(
+        "1207658924",
+        Path::new("/home/user/Games/GOG"),
+        &StoreContent::default(),
+    );
     let args: Vec<&str> = args.iter().map(|a| a.to_str().unwrap()).collect();
     assert_eq!(
         args,
@@ -164,6 +170,12 @@ fn download_installs_windows_build_with_dlc_into_the_folder() {
         ]
     );
     assert_eq!(info_args("1")[0], "info");
+    let german = StoreContent {
+        language: Some("de-DE".into()),
+        without_dlc: true,
+    };
+    let args = maintain_args("1", Path::new("/g"), &german, StoreMaintenance::Update);
+    assert_eq!(args[6..], ["--lang", "de-DE", "--skip-dlcs"]);
 }
 
 #[test]
@@ -240,12 +252,22 @@ fn reads_gogdls_progress_lines() {
 
 #[test]
 fn an_update_takes_the_games_own_folder() {
-    let args = maintain_args("42", Path::new("/g/Jotun"), StoreMaintenance::Repair);
+    let args = maintain_args(
+        "42",
+        Path::new("/g/Jotun"),
+        &StoreContent::default(),
+        StoreMaintenance::Repair,
+    );
     assert_eq!(args[0], "repair");
     assert!(args
         .windows(2)
         .any(|pair| pair[0] == "--path" && pair[1] == "/g/Jotun"));
-    let args = maintain_args("42", Path::new("/g/Jotun"), StoreMaintenance::Update);
+    let args = maintain_args(
+        "42",
+        Path::new("/g/Jotun"),
+        &StoreContent::default(),
+        StoreMaintenance::Update,
+    );
     assert_eq!(args[0], "update");
 }
 

@@ -15,15 +15,17 @@ use super::running::{ensure_not_cancelled, StoreInstalls};
 use super::tools::{command_failed, gogdl, store_dir};
 use super::{epic, gog};
 use crate::error::AppError;
-use crate::models::StoreKind;
+use crate::models::{StoreContent, StoreKind};
 
 /// Installs a GOG game: what it needs is looked up first (its folder, its
 /// redistributables), then gogdl downloads the game and the
 /// redistributables, whose installers run in the prefix on the first start.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn install_gog(
     app: &AppHandle,
     app_name: &str,
     install_dir: &Path,
+    content: &StoreContent,
     log_path: &Path,
     installs: &StoreInstalls,
     key: &(StoreKind, String),
@@ -47,7 +49,7 @@ pub(super) async fn install_gog(
     }
     log_install_path(log_path, &install_dir.join(&plan.folder_name));
     run_install(
-        gogdl.command(gog::download_args(app_name, install_dir)),
+        gogdl.command(gog::download_args(app_name, install_dir, content)),
         "gogdl",
         log_path,
         installs,

@@ -17,6 +17,7 @@
   import { runners, refreshRunners } from "#lib/stores/runners.ts";
   import { formatBytes, freeDiskSpace, getStoreInstallDefaults, installStoreGame, storeName } from "#lib/stores/gameStores.ts";
   import { backendError } from "#lib/i18n/index.svelte.ts";
+  import { languageName, pickLanguage } from "#lib/storeContent.ts";
   import type { StoreGame, StoreInstallDefaults } from "#lib/types.ts";
 
   let {
@@ -34,6 +35,8 @@
   let installDir = $state("");
   let prefixPath = $state(NEW_PREFIX);
   let runner = $state("");
+  let language = $state("");
+  let withDlc = $state(true);
   let loading = $state(true);
   let error = $state<unknown>(null);
 
@@ -42,6 +45,7 @@
       getStoreInstallDefaults(game.store, game.app_name).then((d) => {
         defaults = d;
         installDir = d.install_dir;
+        language = pickLanguage(d.languages, getLocale());
       }),
       refreshPrefixes(),
       refreshRunners(),
@@ -91,6 +95,7 @@
       install_dir: installDir.trim(),
       prefix_path: prefixPath === NEW_PREFIX ? null : prefixPath,
       ...runnerFields(runner),
+      content: { language: language || null, without_dlc: !withDlc },
     });
     onClose();
   }
@@ -138,6 +143,26 @@
     </label>
   </div>
 
+  {#if defaults && defaults.languages.length > 1}
+    <label>
+      {m.storeInstall_languageLabel()}
+      <select bind:value={language}>
+        {#each defaults.languages as code (code)}
+          <option value={code}>{languageName(code, getLocale())}</option>
+        {/each}
+      </select>
+    </label>
+  {/if}
+  {#if defaults && defaults.dlc.length > 0}
+    <label class="check">
+      <input type="checkbox" bind:checked={withDlc}>
+      <span>
+        {m.storeInstall_dlcLabel()}
+        <span class="hint">{defaults.dlc.join(", ")}</span>
+      </span>
+    </label>
+  {/if}
+
   <div class="note">
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
@@ -168,7 +193,7 @@
     gap: 1.1em;
   }
 
-  label {
+  label:not(.check) {
     display: flex;
     flex-direction: column;
     gap: 0.3em;

@@ -22,7 +22,7 @@ use serde_json::Value;
 use super::maintain::StoreMaintenance;
 use super::{StoreInstallInfo, StoreLaunch, StoreLibraryEntry};
 use crate::host_env::host_command;
-use crate::models::{split_launch_args, StorePrerequisites};
+use crate::models::{split_launch_args, StoreContent, StorePrerequisites};
 
 /// GOG Galaxy's own client id, which gogdl logs in with too (see its
 /// `auth.py`): its login ends on `embed.gog.com/on_login_success?code=…`.
@@ -31,8 +31,8 @@ pub const CLIENT_ID: &str = "46899977096215655";
 /// GOG's login page for that client.
 pub const LOGIN_URL: &str = "https://auth.gog.com/auth?client_id=46899977096215655&redirect_uri=https%3A%2F%2Fembed.gog.com%2Fon_login_success%3Forigin%3Dclient&response_type=code&layout=galaxy";
 
-/// The language games are installed in. GOG's own default; most games ship
-/// it, and a game's other languages can still be picked in-game for most.
+/// The language games are installed in unless another is chosen. GOG's own
+/// default, which most games ship.
 pub const LANGUAGE: &str = "en-US";
 
 /// Runs gogdl with Laufzeit's own login file and manifests folder, apart
@@ -272,6 +272,10 @@ pub struct InstallPlan {
     pub folder_name: String,
     /// The shared redistributables it needs (`MSVC2017`, `DXSETUP`, …).
     pub dependencies: Vec<String>,
+    /// The languages it comes in, e.g. `en-US`, sorted.
+    pub languages: Vec<String>,
+    /// The titles of the DLC the account owns.
+    pub dlc: Vec<String>,
 }
 
 /// `gogdl info <id> --platform windows --lang en-US`'s JSON: sizes per
@@ -281,12 +285,9 @@ pub struct InstallPlan {
 pub fn parse_info(json: &str) -> Result<InstallPlan, String> {
     let info: Value = serde_json::from_str(json.trim())
         .map_err(|e| format!("Could not read gogdl's game info: {e}"))?;
-    let dlc_sizes = info
-        .get("dlcs")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|dlc| dlc.get("size"));
+    let dlcs = info.get("dlcs").and_then(Value::as_array);
+    let dlcs = || dlcs.into_iter().flatten();
+    let dlc_sizes = dlcs().filter_map(|dlc| dlc.get("size"));
     let all_sizes: Vec<&Value> = info.get("size").into_iter().chain(dlc_sizes).collect();
     let size = |key: &str| {
         all_sizes
@@ -302,23 +303,25 @@ pub fn parse_info(json: &str) -> Result<InstallPlan, String> {
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
-    let dependencies = info
-        .get("dependencies")
-        .and_then(Value::as_array)
-        .map(|ids| {
-            ids.iter()
-                .filter_map(Value::as_str)
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default();
+    let texts = |key: &str| -> Vec<String> {
+        let list = info.get(key).and_then(Value::as_array);
+        let texts = list.into_iter().flatten().filter_map(Value::as_str);
+        texts.map(str::to_string).collect()
+    };
+    let mut languages = texts("languages");
+    languages.sort();
     Ok(InstallPlan {
         sizes: StoreInstallInfo {
             download_size: size("download_size"),
             disk_size: size("disk_size"),
         },
         folder_name,
-        dependencies,
+        dependencies: texts("dependencies"),
+        languages,
+        dlc: dlcs()
+            .filter_map(|dlc| dlc.get("title")?.as_str())
+            .map(str::to_string)
+            .collect(),
     })
 }
 
@@ -336,8 +339,8 @@ pub fn info_args(app_name: &str) -> Vec<String> {
 
 /// The command line that installs a game into its own folder inside
 /// `base_dir` (`download` appends the game's folder name itself), with the
-/// DLC the account owns.
-pub fn download_args(app_name: &str, base_dir: &Path) -> Vec<OsString> {
+/// DLC the account owns unless `content` leaves it out.
+pub fn download_args(app_name: &str, base_dir: &Path, content: &StoreContent) -> Vec<OsString> {
     vec![
         "download".into(),
         app_name.into(),
@@ -346,15 +349,23 @@ pub fn download_args(app_name: &str, base_dir: &Path) -> Vec<OsString> {
         "--path".into(),
         base_dir.into(),
         "--lang".into(),
-        LANGUAGE.into(),
-        "--with-dlcs".into(),
+        content.language.as_deref().unwrap_or(LANGUAGE).into(),
+        match content.without_dlc {
+            true => "--skip-dlcs".into(),
+            false => "--with-dlcs".into(),
+        },
     ]
 }
 
 /// The command line updating or repairing the game in `game_dir`. Other than
 /// `download`, these take the game's own folder.
-pub fn maintain_args(app_name: &str, game_dir: &Path, action: StoreMaintenance) -> Vec<OsString> {
-    let mut args = download_args(app_name, game_dir);
+pub fn maintain_args(
+    app_name: &str,
+    game_dir: &Path,
+    content: &StoreContent,
+    action: StoreMaintenance,
+) -> Vec<OsString> {
+    let mut args = download_args(app_name, game_dir, content);
     args[0] = match action {
         StoreMaintenance::Update => "update".into(),
         StoreMaintenance::Repair => "repair".into(),

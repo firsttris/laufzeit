@@ -9,7 +9,8 @@ use crate::env::{self, Env};
 use crate::host_env::is_flatpak;
 use crate::lock::LockExt;
 use crate::models::{
-    GamescopeFilter, GamescopeSettings, GraphicsConfig, MakoMode, MakoSettings, VkBasaltSettings,
+    split_launch_args, GamescopeFilter, GamescopeSettings, GraphicsConfig, MakoMode, MakoSettings,
+    VkBasaltSettings,
 };
 
 /// One file per game, since vkBasalt settings can be overridden per game
@@ -83,7 +84,12 @@ pub fn ensure_vkbasalt_conf(
 ///
 /// gamescope exits when it's given a width without a height, so a lone width
 /// is left out; from a lone height it works out a 16:9 width itself.
-pub(crate) fn gamescope_command(settings: &GamescopeSettings, mangoapp: bool) -> Vec<String> {
+///
+/// The user's own options come last and win: gamescope takes the last one.
+pub(crate) fn gamescope_command(
+    settings: &GamescopeSettings,
+    mangoapp: bool,
+) -> Result<Vec<String>, AppError> {
     let mut command = vec!["gamescope".to_string()];
     let mut size = |width_flag: &str, height_flag: &str, width: Option<u32>, height| {
         let Some(height): Option<u32> = height else {
@@ -122,11 +128,19 @@ pub(crate) fn gamescope_command(settings: &GamescopeSettings, mangoapp: bool) ->
     if settings.fullscreen {
         command.push("-f".to_string());
     }
-    if mangoapp {
-        command.push("--mangoapp".to_string());
+    for (on, option) in [
+        (settings.hdr, "--hdr-enabled"),
+        (settings.adaptive_sync, "--adaptive-sync"),
+        (settings.grab_cursor, "--force-grab-cursor"),
+        (mangoapp, "--mangoapp"),
+    ] {
+        if on {
+            command.push(option.to_string());
+        }
     }
+    command.extend(split_launch_args(&settings.extra_args)?);
     command.push("--".to_string());
-    command
+    Ok(command)
 }
 
 /// MAKO's launcher, which loads its Vulkan layer into the command it's given:

@@ -7,12 +7,14 @@
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import CircleX from "@lucide/svelte/icons/circle-x";
   import ExternalLink from "@lucide/svelte/icons/external-link";
+  import ShieldCheck from "@lucide/svelte/icons/shield-check";
+  import ShieldX from "@lucide/svelte/icons/shield-x";
   import Medal from "@lucide/svelte/icons/medal";
   import Wrench from "@lucide/svelte/icons/wrench";
   import * as m from "#lib/paraglide/messages.js";
   import { TEST_STATUSES, testLabel, testedOn } from "#lib/testStatus.ts";
   import type { GameTest } from "#lib/stores/libraryMeta.ts";
-  import type { Compatibility, TestStatus } from "#lib/types.ts";
+  import type { AntiCheatStatus, Compatibility, TestStatus } from "#lib/types.ts";
   import { tierName } from "./CompatBadges.svelte";
 
   let {
@@ -36,6 +38,17 @@
     bronze: m.compat_means_bronze,
     borked: m.compat_means_borked,
   };
+
+  const ANTICHEAT: Record<AntiCheatStatus, () => string> = {
+    supported: m.compat_anticheat_supported,
+    running: m.compat_anticheat_running,
+    planned: m.compat_anticheat_planned,
+    broken: m.compat_anticheat_broken,
+    denied: m.compat_anticheat_denied,
+  };
+
+  const anticheat = $derived(compat?.anticheat ?? null);
+  const anticheatRuns = $derived(anticheat?.status === "supported" || anticheat?.status === "running");
 
   let tier = $derived(compat?.protondb_tier ?? null);
 </script>
@@ -62,6 +75,20 @@
     </p>
   {:else if !compat?.steam_app_id}
     <p class="muted">{m.details_noUmuFix()}</p>
+  {/if}
+
+  {#if anticheat}
+    <a class={["anticheat", { runs: anticheatRuns }]} href={anticheat.url} target="_blank" rel="noreferrer" title={m.compat_anticheatLink()}>
+      {#if anticheatRuns}
+        <ShieldCheck size="1rem" aria-hidden="true" />
+      {:else}
+        <ShieldX size="1rem" aria-hidden="true" />
+      {/if}
+      <span>
+        <strong>{anticheat.names.join(", ") || m.compat_anticheat()}</strong>
+        {ANTICHEAT[anticheat.status]()}
+      </span>
+    </a>
   {/if}
 
   {#if onTest}
@@ -201,6 +228,34 @@
 
   .fixes :global(svg) {
     flex-shrink: 0;
+    color: var(--success);
+  }
+
+  .anticheat {
+    display: flex;
+    gap: 0.6rem;
+    margin-top: 0.8rem;
+    font-size: 0.9rem;
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .anticheat:hover {
+    text-decoration: underline;
+  }
+
+  .anticheat strong {
+    display: block;
+    color: var(--text-strong);
+  }
+
+  .anticheat :global(svg) {
+    flex-shrink: 0;
+    margin-top: 0.2em;
+    color: var(--danger);
+  }
+
+  .anticheat.runs :global(svg) {
     color: var(--success);
   }
 

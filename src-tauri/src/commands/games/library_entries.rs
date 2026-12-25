@@ -42,6 +42,7 @@ pub fn add_game(app: AppHandle, game: GameInput) -> Result<Game, AppError> {
     // Checked here too, so a typo shows up when saving rather than as a
     // failed launch.
     split_launch_args(&game.launch_args)?;
+    split_launch_args(&game.commands.wrapper)?;
     let icon = extract_icon_png(&game.exe_path);
     let (umu_id, umu_store) = umu_fields(game.umu_id, game.umu_store);
     let id = Uuid::new_v4();
@@ -55,6 +56,7 @@ pub fn add_game(app: AppHandle, game: GameInput) -> Result<Game, AppError> {
         runner_choice: game.runner_choice,
         env_vars: game.env_vars,
         launch_args: game.launch_args,
+        commands: game.commands,
         notes: game.notes,
         icon,
         steamgriddb_id: None,
@@ -87,6 +89,7 @@ pub fn update_game(
 ) -> Result<Game, AppError> {
     let game_id = Uuid::parse_str(&id).map_err(|e| format!("Invalid game id: {e}"))?;
     split_launch_args(&game.launch_args)?;
+    split_launch_args(&game.commands.wrapper)?;
     let find = |games: &[Game]| -> Result<usize, String> {
         games
             .iter()
@@ -118,6 +121,7 @@ pub fn update_game(
         existing.runner_choice = game.runner_choice;
         existing.env_vars = game.env_vars;
         existing.launch_args = game.launch_args;
+        existing.commands = game.commands;
         existing.notes = game.notes;
         let (umu_id, umu_store) = umu_fields(game.umu_id, game.umu_store);
         // Another id says anew which game it is.

@@ -88,7 +88,13 @@ describe("store helpers", () => {
 });
 
 describe("installing a store game", () => {
-  const options = { install_dir: "/games", prefix_path: null, runner_id: "GE-Proton10-4", runner_choice: "latest" as const };
+  const options = {
+    install_dir: "/games",
+    prefix_path: null,
+    runner_id: "GE-Proton10-4",
+    runner_choice: "latest" as const,
+    content: { language: null, without_dlc: false },
+  };
 
   it("shows progress while it runs and clears it after", async () => {
     let finish!: (value: unknown) => void;
@@ -128,7 +134,13 @@ describe("installing a store game", () => {
 });
 
 describe("installs of one store", () => {
-  const options = { install_dir: "/games", prefix_path: null, runner_id: "GE-Proton10-4", runner_choice: "latest" as const };
+  const options = {
+    install_dir: "/games",
+    prefix_path: null,
+    runner_id: "GE-Proton10-4",
+    runner_choice: "latest" as const,
+    content: { language: null, without_dlc: false },
+  };
   const started = () => invoke.mock.calls.filter(([cmd]) => cmd === "install_store_game").map(([, args]) => args.appName);
 
   function installsByHand() {
@@ -276,15 +288,33 @@ describe("updates", () => {
   it("asks again every hour while Laufzeit runs on", async () => {
     vi.useFakeTimers();
     invoke.mockReset().mockResolvedValue(false);
+    const asked = (command: string) => invoke.mock.calls.filter(([cmd]) => cmd === command);
     const stop = stores.watchStoreUpdates();
-    expect(invoke).toHaveBeenCalledTimes(3);
+    expect(asked("check_store_updates")).toHaveLength(3);
+    expect(asked("sync_due_store_library")).toHaveLength(3);
     await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
-    expect(invoke).toHaveBeenCalledTimes(9);
-    expect(invoke).toHaveBeenLastCalledWith("check_store_updates", { store: "amazon", force: false });
+    expect(asked("check_store_updates")).toHaveLength(9);
+    expect(asked("check_store_updates").at(-1)).toEqual(["check_store_updates", { store: "amazon", force: false }]);
+    expect(asked("sync_due_store_library")).toHaveLength(9);
+    // Nothing was due, so the lists shown stay.
+    expect(asked("list_store_games")).toHaveLength(0);
     stop();
     await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
-    expect(invoke).toHaveBeenCalledTimes(9);
+    expect(asked("check_store_updates")).toHaveLength(9);
     vi.useRealTimers();
+  });
+
+  it("shows games bought meanwhile, also when another store can't be reached", async () => {
+    invoke.mockReset().mockImplementation(async (command: string, args: { store: string }) => {
+      if (command === "sync_due_store_library") {
+        if (args.store === "epic") throw "offline";
+        return args.store === "gog";
+      }
+      return command === "list_store_games" ? [game("Bought")] : [];
+    });
+    storeGames.set([]);
+    await stores.syncDueStoreLibraries();
+    expect(get(storeGames).map(({ app_name }) => app_name)).toEqual(["Bought"]);
   });
 
   it("tries the same again after a failed repair", async () => {

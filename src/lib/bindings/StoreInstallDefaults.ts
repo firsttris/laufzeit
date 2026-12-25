@@ -8,4 +8,9 @@ export type StoreInstallDefaults = { install_dir: string,
 /**
  * Where a new prefix of its own would go.
  */
-new_prefix_path: string, sizes: StoreInstallInfo, };
+new_prefix_path: string, sizes: StoreInstallInfo, 
+/**
+ * The languages to choose from, and the DLC that can be left out: only
+ * for GOG (see `StoreContent`).
+ */
+languages: Array<string>, dlc: Array<string>, };

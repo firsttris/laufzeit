@@ -81,6 +81,7 @@ fn compatibility_is_only_in_the_json_when_looked_up() {
         umu_store: None,
         protondb_tier: Some("gold".to_string()),
         steam_app_id: Some(1091500),
+        anticheat: None,
     });
     let json = serde_json::to_value(&list[0]).unwrap();
     assert_eq!(json["compatibility"]["protondb_tier"], "gold");

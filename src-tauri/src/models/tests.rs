@@ -25,6 +25,7 @@ fn globals() -> (
             },
             mako: MakoSettings::default(),
             launch_monitor: LaunchMonitor::Laufzeit,
+            gpu: None,
         },
         MangoHudConfig {
             enabled: true,

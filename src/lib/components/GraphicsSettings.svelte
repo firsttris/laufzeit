@@ -57,6 +57,7 @@
           vkbasalt: { ...draft.value!.vkbasalt, ...patch.vkbasalt },
           mako: { ...draft.value!.mako, ...patch.mako },
           launch_monitor: patch.launch_monitor ?? draft.value!.launch_monitor,
+          gpu: patch.gpu === undefined ? draft.value!.gpu : patch.gpu,
         };
         saved = false;
       }}

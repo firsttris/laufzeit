@@ -8,6 +8,7 @@ use super::launch_env::{
 };
 use super::processes::GAME_ID_VAR;
 use crate::commands::graphics::{gamescope_command, mako_env};
+use crate::commands::graphics_cards::GraphicsCard;
 use crate::commands::launch_problem;
 use crate::commands::stores::StoreLaunch;
 use crate::error::AppError;
@@ -47,6 +48,8 @@ pub(super) struct PlanInput<'a> {
     /// The settings files of MangoHud and vkBasalt, when they're on.
     pub(super) mangohud_conf: Option<PathBuf>,
     pub(super) vkbasalt_conf: Option<PathBuf>,
+    /// The graphics card the settings name, if it's in the computer.
+    pub(super) gpu: Option<GraphicsCard>,
     /// Laufzeit's own environment.
     pub(super) inherited: &'a dyn Fn(&str) -> Option<String>,
 }
@@ -82,6 +85,7 @@ pub(super) fn plan(input: PlanInput) -> Result<LaunchPlan, AppError> {
         available,
         mangohud_conf,
         vkbasalt_conf,
+        gpu,
         inherited,
     } = input;
     let performance = &settings.performance;
@@ -137,6 +141,12 @@ pub(super) fn plan(input: PlanInput) -> Result<LaunchPlan, AppError> {
         env.extend(mako_env(&graphics.mako));
     } else if graphics.mako.enabled {
         notes.push("[laufzeit] Frame generation skipped: MAKO Renderer isn't installed\n");
+    }
+
+    if let Some(gpu) = gpu {
+        env.extend(gpu.env());
+    } else if graphics.gpu.is_some() {
+        notes.push("[laufzeit] The chosen graphics card isn't there; the drivers pick one\n");
     }
 
     // Before the game's own env vars, so a hand-written entry for the same
@@ -209,6 +219,7 @@ pub(super) fn plan(input: PlanInput) -> Result<LaunchPlan, AppError> {
             ],
         );
     }
+    wrap(&mut command, split_launch_args(&game.commands.wrapper)?);
     // Opens its own nested compositor session; everything else runs in it.
     if use_gamescope {
         if !game_only_env.is_empty() {
@@ -217,7 +228,7 @@ pub(super) fn plan(input: PlanInput) -> Result<LaunchPlan, AppError> {
         }
         wrap(
             &mut command,
-            gamescope_command(&graphics.gamescope, use_mangoapp),
+            gamescope_command(&graphics.gamescope, use_mangoapp)?,
         );
     }
 
