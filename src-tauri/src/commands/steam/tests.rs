@@ -158,3 +158,32 @@ fn relinks_only_entries_prefixr_made() {
         &native_launch()
     ));
 }
+
+/// Switching between the Flatpak and another build changes how Laufzeit is
+/// started; the user's own additions stay around that.
+#[test]
+fn an_export_from_another_build_starts_that_one() {
+    let g = game("x");
+    let flatpak = OwnLaunch {
+        program: PathBuf::from("flatpak"),
+        args: vec!["run".into(), "io.github.firsttris.Laufzeit".into()],
+        start_dir: PathBuf::from("/home/u"),
+    };
+    let run = format!("--run {}", g.id);
+    let in_flatpak = format!("run io.github.firsttris.Laufzeit {run}");
+    for own in ["", "gamemoderun %command% "] {
+        for (launch, before, after) in [
+            (&native_launch(), &in_flatpak, &run),
+            (&flatpak, &run, &in_flatpak),
+        ] {
+            let options = Value::String(format!("{own}{before}"));
+            let entry = vec![("LaunchOptions".into(), options)];
+            let mut shortcuts: Map = vec![("0".into(), Value::Map(entry))];
+            upsert_shortcut(&mut shortcuts, &g, 42, launch, None);
+            let Value::Map(fields) = &shortcuts[0].1 else {
+                panic!()
+            };
+            assert_eq!(string(fields, "LaunchOptions"), format!("{own}{after}"));
+        }
+    }
+}
