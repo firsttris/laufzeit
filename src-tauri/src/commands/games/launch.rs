@@ -262,7 +262,7 @@ async fn run_game(
         None
     };
     if let Some(switch) = &primary_switch {
-        set_wayland_monitor(&mut env, &switch.name);
+        set_wayland_monitor(&mut env, &switch.name, &|name| std::env::var(name).ok());
     }
 
     let working_dir = store_launch

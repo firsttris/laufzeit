@@ -1218,7 +1218,7 @@ fn a_launch_of_this_process_holds_the_games_lock_too() {
 fn protons_wayland_driver_gets_laufzeits_monitor() {
     let pair = |name: &str, value: &str| (name.to_string(), value.to_string());
     let monitor = |mut env: Vec<(String, String)>| {
-        set_wayland_monitor(&mut env, "DP-2");
+        set_wayland_monitor(&mut env, "DP-2", &|_| None);
         env.into_iter()
             .rfind(|(name, _)| name == "PROTON_WAYLAND_MONITOR")
             .map(|(_, value)| value)
@@ -1229,4 +1229,30 @@ fn protons_wayland_driver_gets_laufzeits_monitor() {
     assert_eq!(monitor(vec![]), None);
     let own = pair("PROTON_WAYLAND_MONITOR", "HDMI-A-1");
     assert_eq!(monitor(vec![wayland, own]).as_deref(), Some("HDMI-A-1"));
+}
+
+/// What Laufzeit was started with reaches the game too, unless the launch
+/// sets it itself.
+#[test]
+fn a_monitor_named_in_laufzeits_own_environment_stays() {
+    let named = |name: &str| (name == "PROTON_WAYLAND_MONITOR").then(|| "HDMI-A-1".to_string());
+    let wayland = [("PROTON_ENABLE_WAYLAND".to_string(), "1".to_string())];
+    let mut env = wayland.to_vec();
+    set_wayland_monitor(&mut env, "DP-2", &named);
+    assert_eq!(env, wayland);
+}
+
+/// The driver can be switched on there as well, for all games.
+#[test]
+fn the_wayland_driver_may_be_on_in_laufzeits_own_environment() {
+    let on = |name: &str| (name == "PROTON_ENABLE_WAYLAND").then(|| "1".to_string());
+    let mut env = Vec::new();
+    set_wayland_monitor(&mut env, "DP-2", &on);
+    let monitor = ("PROTON_WAYLAND_MONITOR".to_string(), "DP-2".to_string());
+    assert_eq!(env, [monitor]);
+    // Off for this game.
+    let off = [("PROTON_ENABLE_WAYLAND".to_string(), "0".to_string())];
+    let mut env = off.to_vec();
+    set_wayland_monitor(&mut env, "DP-2", &on);
+    assert_eq!(env, off);
 }
