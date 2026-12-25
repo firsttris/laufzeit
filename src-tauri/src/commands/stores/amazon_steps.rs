@@ -39,19 +39,28 @@ impl NileRun<'_> {
         let before = manifest::read_manifest(&files_dir, self.app_name);
         let watch = Watch::default();
         let ran = self.run(args, emit, &watch).await;
-        let missing = self.game_dir().map_or(0, |dir| {
-            manifest::read_manifest(&files_dir, self.app_name)
-                .map(|files| manifest::changed_files(files, before))
-                .unwrap_or_default()
-                .iter()
-                .filter(|file| !manifest::has_its_size(file, &dir))
-                .count()
+        let list = manifest::manifest_path(&files_dir, self.app_name);
+        let game_dir = self.game_dir();
+        // Nile exits with 0 when it gives up too (not enough space, say), but
+        // only writes its list at the end. After an incomplete download the
+        // game is listed as installed without one.
+        let gave_up = game_dir.is_some() && !list.exists();
+        let missing = game_dir.map_or(Ok(0), |dir| {
+            let files = manifest::read_manifest(&files_dir, self.app_name).unwrap_or_default();
+            let files = manifest::changed_files(files, before);
+            // By content: a file Nile couldn't replace may be as large.
+            self.files_that(|file| !manifest::is_complete(file, &dir), &files, &|_| {})
+                .map(|missing| missing.len())
         });
-        if missing > 0 || watch.broken() {
+        if watch.broken() || !matches!(missing, Ok(0)) {
             // Nile compares with this list, and would find nothing to do.
-            let _ = fs::remove_file(manifest::manifest_path(&files_dir, self.app_name));
+            let _ = fs::remove_file(&list);
         }
         ran?;
+        let missing = missing?;
+        if gave_up {
+            return Err(self.failed("Nile didn't finish the download".to_string()));
+        }
         if missing > 0 || watch.broken() {
             return Err(self.failed(format!(
                 "{} of the game's files didn't arrive in full. Try again to get them",
@@ -98,19 +107,29 @@ impl NileRun<'_> {
         dir: &Path,
         emit: &(dyn Fn(f64) + Sync),
     ) -> Result<Vec<manifest::ManifestFile>, AppError> {
+        self.files_that(|file| !manifest::is_intact(file, dir), files, emit)
+    }
+
+    /// The `files` that are `wanted`, which reads them.
+    fn files_that(
+        &self,
+        wanted: impl Fn(&manifest::ManifestFile) -> bool,
+        files: &[manifest::ManifestFile],
+        emit: &(dyn Fn(f64) + Sync),
+    ) -> Result<Vec<manifest::ManifestFile>, AppError> {
         tokio::task::block_in_place(|| {
             let total: u64 = files.iter().map(|file| file.size).sum();
             let mut done = 0;
-            let mut broken = Vec::new();
+            let mut found = Vec::new();
             for file in files {
                 ensure_not_cancelled(self.installs, self.key)?;
-                if !manifest::is_intact(file, dir) {
-                    broken.push(file.clone());
+                if wanted(file) {
+                    found.push(file.clone());
                 }
                 done += file.size;
                 emit(100.0 * done as f64 / total.max(1) as f64);
             }
-            Ok(broken)
+            Ok(found)
         })
     }
 
@@ -265,6 +284,23 @@ mod tests {
         assert!(result.is_ok() && listed);
         let wrong = format!("{LISTS_IT}; echo 'Checksum error for b.bin'");
         assert!(with_nile("xxxx", &wrong, install).0.is_err());
+    }
+
+    #[test]
+    fn an_old_file_as_large_as_the_new_one_isnt_the_update() {
+        let update = async |run: NileRun<'_>| run.download(vec!["update".into()], &|_| {}).await;
+        // The connection broke before Nile replaced it, which it doesn't say.
+        let (result, listed, _) = with_nile("old.", LISTS_IT, update);
+        assert!(result.is_err() && !listed);
+    }
+
+    #[test]
+    fn a_retry_that_nile_gives_up_on_isnt_an_install() {
+        let retry = async |run: NileRun<'_>| run.download(vec!["install".into()], &|_| {}).await;
+        // The try before left the game listed, but no list of its files.
+        let no_space = "echo 'ERROR [DOWNLOAD]:\tNot enough space available' >&2";
+        let (result, _, _) = with_nile("bb", no_space, retry);
+        assert!(matches!(result, Err(AppError::StoreDiskFull { .. })));
     }
 
     #[test]

@@ -155,9 +155,14 @@ pub fn changed_files(
 }
 
 /// Whether a file is there in full.
-pub fn has_its_size(file: &ManifestFile, game_dir: &Path) -> bool {
+fn has_its_size(file: &ManifestFile, game_dir: &Path) -> bool {
     fs::metadata(game_dir.join(&file.path))
         .is_ok_and(|metadata| metadata.is_file() && metadata.len() == file.size)
+}
+
+/// Whether a file is as Amazon has it, as far as that can be told.
+pub fn is_complete(file: &ManifestFile, game_dir: &Path) -> bool {
+    has_its_size(file, game_dir) && (file.sha256.is_none() || is_intact(file, game_dir))
 }
 
 /// Whether a file is as Amazon has it; one that can't be checked counts as
