@@ -21,7 +21,7 @@ use crate::host_env::{host_config_home, host_data_home};
 use crate::lock::LockExt;
 use crate::models::{Game, GameInput, PrefixInfo, Runner, RunnerChoice};
 
-mod heroic;
+pub(crate) mod heroic;
 mod lutris;
 
 /// The launcher a game was found in.

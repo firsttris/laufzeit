@@ -115,7 +115,7 @@
     </div>
     <span class="hint">{m.storeInstall_folderHint()}</span>
     {#if free !== null}
-      <span class="hint" class:warn={tooSmall}>
+      <span class={["hint", { warn: tooSmall }]}>
         {tooSmall
           ? m.storeInstall_tooSmall({ free: formatBytes(free, getLocale()) ?? "", needed: disk ?? "" })
           : m.storeInstall_free({ free: formatBytes(free, getLocale()) ?? "" })}

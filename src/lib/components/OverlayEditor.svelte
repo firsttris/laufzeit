@@ -45,7 +45,7 @@
     <ExtensionHint tool="mangohud" name="MangoHud" />
   {/if}
 
-  <div class="look" class:overridden={overrides?.isOverridden("layout")}>
+  <div class={["look", { overridden: overrides?.isOverridden("layout") }]}>
     <div class="look-header">
       <span class="look-title">
         {m.overlayEditor_lookTitle()}
@@ -63,8 +63,7 @@
       {#each PRESETS as preset (preset.key)}
         <button
           type="button"
-          class="preset-card"
-          class:active={value.preset === preset.key}
+          class={["preset-card", { active: value.preset === preset.key }]}
           aria-pressed={value.preset === preset.key}
           onclick={() => applyPreset(preset)}
         >
@@ -79,9 +78,7 @@
         <span class="tune-title">{m.overlayEditor_previewTitle()}</span>
         <div class="preview-screen">
           <div
-            class="overlay-box pos-{value.position}"
-            class:rounded={value.round_corners}
-            class:horizontal={value.horizontal}
+            class={[`overlay-box pos-${value.position}`, { rounded: value.round_corners, horizontal: value.horizontal }]}
             style={`--overlay-color:#${value.theme_color}; --overlay-alpha:${value.background_alpha};`}
           >
             {#if value.show_gpu_name}
@@ -146,8 +143,7 @@
               {#each POSITIONS as pos (pos.value)}
                 <button
                   type="button"
-                  class="position-btn pos-{pos.value}"
-                  class:active={value.position === pos.value}
+                  class={[`position-btn pos-${pos.value}`, { active: value.position === pos.value }]}
                   aria-pressed={value.position === pos.value}
                   aria-label={pickMsg(msgGroup.mangohud_positions, pos.value)}
                   title={pickMsg(msgGroup.mangohud_positions, pos.value)}
@@ -163,8 +159,7 @@
               {#each COLORS as color (color.hex)}
                 <button
                   type="button"
-                  class="color-swatch"
-                  class:active={value.theme_color === color.hex}
+                  class={["color-swatch", { active: value.theme_color === color.hex }]}
                   aria-pressed={value.theme_color === color.hex}
                   aria-label={pickMsg(msgGroup.mangohud_colors, color.hex)}
                   title={pickMsg(msgGroup.mangohud_colors, color.hex)}

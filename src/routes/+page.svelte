@@ -156,7 +156,7 @@
 
   // "Install with Laufzeit" while a dialog is open: after it, so nothing in
   // it is lost.
-  let waitingInstallers = $state<string[]>([]);
+  const waitingInstallers = $state<string[]>([]);
   const dialogOpen = $derived(editing !== null || importing || pickingArtworkFor !== null || installingStoreGame !== null || installingExePath !== null);
 
   function openInstaller(exePath: string) {

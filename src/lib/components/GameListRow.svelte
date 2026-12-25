@@ -52,8 +52,7 @@
 </script>
 
 <div
-  class="row"
-  class:running={runState?.running}
+  class={["row", { running: runState?.running }]}
   role="group"
   aria-label={game.name}
   oncontextmenu={(e) => {

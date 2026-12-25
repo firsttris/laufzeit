@@ -79,15 +79,15 @@
 </script>
 
 {#snippet tristate(option: ProtonOption)}
-  {@const value = lookup(values, option)}
+  {const value = $derived(lookup(values, option))}
   <div class="tristate segmented" role="group" aria-label={option.env}>
-    <button type="button" class:active={value === null} aria-pressed={value === null} onclick={() => set(option, null)}>
+    <button type="button" class={{ active: value === null }} aria-pressed={value === null} onclick={() => set(option, null)}>
       {neutralLabel(option)}
     </button>
-    <button type="button" class:active={value === true} aria-pressed={value === true} onclick={() => set(option, true)}>
+    <button type="button" class={{ active: value === true }} aria-pressed={value === true} onclick={() => set(option, true)}>
       {m.protonEditor_on()}
     </button>
-    <button type="button" class:active={value === false} aria-pressed={value === false} onclick={() => set(option, false)}>
+    <button type="button" class={{ active: value === false }} aria-pressed={value === false} onclick={() => set(option, false)}>
       {m.protonEditor_off()}
     </button>
   </div>
@@ -100,7 +100,7 @@
 
   <div class="list">
     {#each curated as option (option.config)}
-      <div class="row" class:overridden={lookup(values, option) !== null}>
+      <div class={["row", { overridden: lookup(values, option) !== null }]}>
         <div>
           <span class="label">{pickMsg(msgGroup.protonOptions_label, option.config)}</span>
           <p class="desc">{pickMsg(msgGroup.protonOptions_description, option.config)}</p>
@@ -110,7 +110,7 @@
       </div>
     {/each}
     {#if showFsr4Model}
-      <div class="row" class:overridden={inheritedFsr4Model ? fsr4Model !== null : fsr4Model !== "auto"}>
+      <div class={["row", { overridden: inheritedFsr4Model ? fsr4Model !== null : fsr4Model !== "auto" }]}>
         <div>
           <span class="label">{m.protonEditor_fsr4ModelLabel()}</span>
           <p class="desc">{m.protonEditor_fsr4ModelDescription()}</p>
@@ -139,7 +139,7 @@
       <p class="hint">{m.protonEditor_advancedHint()}</p>
       <div class="compact-list">
         {#each others as option (option.config)}
-          <div class="compact-row" class:overridden={lookup(values, option) !== null}>
+          <div class={["compact-row", { overridden: lookup(values, option) !== null }]}>
             <code title={option.aliases.length ? m.protonEditor_alsoAliases({ aliases: option.aliases.join(", ") }) : ""}>
               {option.env}
             </code>

@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter, Listener, Manager, State};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use uuid::Uuid;
 
+use super::launch_env::set_wayland_monitor;
 use super::launch_steps::{
     available_wrappers, prepare_store_game, spawn_game, stay_until_the_end, switch_primary_output,
     working_dir,
@@ -225,7 +226,7 @@ async fn run_game(
 
     let LaunchPlan {
         command,
-        env,
+        mut env,
         exe_path,
         game_args,
         notes,
@@ -260,6 +261,9 @@ async fn run_game(
     } else {
         None
     };
+    if let Some(switch) = &primary_switch {
+        set_wayland_monitor(&mut env, &switch.name);
+    }
 
     let working_dir = store_launch
         .as_ref()

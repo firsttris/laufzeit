@@ -231,8 +231,9 @@ fn runner_name(bin: &Path) -> Option<String> {
     Some(dir.file_name()?.to_string_lossy().into_owned())
 }
 
-/// `2026-10-18T09:30:00.000Z` in seconds since the Unix epoch.
-pub(super) fn seconds(iso: &str) -> Option<u64> {
+/// `2026-10-18T09:30:00.000Z`, or the like without the letters, in seconds
+/// since the Unix epoch.
+pub(crate) fn seconds(iso: &str) -> Option<u64> {
     let number = |range: std::ops::Range<usize>| iso.get(range)?.parse::<i64>().ok();
     let (year, month, day) = (number(0..4)?, number(5..7)?, number(8..10)?);
     let time = number(11..13)? * 3600 + number(14..16)? * 60 + number(17..19)?;

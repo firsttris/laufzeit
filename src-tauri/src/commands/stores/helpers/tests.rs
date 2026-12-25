@@ -22,7 +22,7 @@ fn every_pin_is_a_full_sha256_from_github_releases() {
         for asset in helper.assets {
             assert_eq!(asset.sha256.len(), 64, "{}", asset.url);
             assert!(asset.sha256.chars().all(|c| c.is_ascii_hexdigit()));
-            // Tagged `0.20.43` or `v1.3.1`, depending on the project.
+            // Tagged `0.21.1` or `v1.3.1`, depending on the project.
             let release = |tag: String| format!("{}/releases/download/{tag}/", helper.source_url);
             assert!(
                 asset.url.starts_with(&release(helper.version.to_string()))

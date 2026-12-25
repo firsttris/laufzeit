@@ -91,7 +91,7 @@
     <p class="hint">{m.umuPicker_intro()}</p>
   </div>
 
-  <div class="current" class:set={!!umuId}>
+  <div class={["current", { set: !!umuId }]}>
     {#if umuId}
       <span>
         <code>GAMEID={umuId}</code>
@@ -134,8 +134,7 @@
         <li>
           <button
             type="button"
-            class="match"
-            class:selected={isSelected(match)}
+            class={["match", { selected: isSelected(match) }]}
             aria-pressed={isSelected(match)}
             onclick={() => onchange(match.umu_id, match.store)}
           >

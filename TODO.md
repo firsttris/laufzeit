@@ -59,13 +59,13 @@ What the review of 0.4.0 found, bundled into pull requests in the order they're 
 
 ## 5. Out of date
 
-- [ ] Legendary 0.21.1 from the original project
-- [ ] HDR is automatic in GE-Proton; describe its new override
-- [ ] vkBasalt and MAKO in the Flatpak
-- [ ] Release candidates of Wine aren't recommended
-- [ ] Laufzeit's monitor with Proton's Wayland driver
-- [ ] FSR 4 also runs on RDNA 2 through OptiScaler
-- [ ] Dependencies, Chromium included
+- [x] Legendary 0.21.1 from the original project
+- [x] HDR is automatic in GE-Proton; describe its new override
+- [x] vkBasalt in the Flatpak
+- [x] Release candidates of Wine aren't recommended
+- [x] Laufzeit's monitor with Proton's Wayland driver
+- [x] FSR 4 also runs on RDNA 2 through OptiScaler
+- [x] Dependencies (Chromium moves with Tauri's CEF runtime, which names its version; TypeScript 7 once svelte-check's support isn't experimental)
 
 ## 6. New
 
@@ -74,7 +74,7 @@ What the review of 0.4.0 found, bundled into pull requests in the order they're 
 - [ ] Choose the graphics card
 - [ ] Gamescope: HDR, variable refresh rate, mouse capture, own arguments
 - [ ] The library refreshes by itself
-- [ ] Proton's controller and DLSS options
+- [x] Proton's controller and DLSS options
 - [ ] NTSync status
 - [ ] A wrapper command and scripts before and after a game
 
@@ -82,5 +82,6 @@ What the review of 0.4.0 found, bundled into pull requests in the order they're 
 
 - [-] GOG achievements (comet), itch.io, native Linux games: large, to be decided one by one
 - [-] Trying the stores with real accounts, and importing from real Heroic and Lutris installs
+- [-] Frame generation (MAKO) in the Flatpak: needs a graphics card to try the layers together
 - [-] Test on a Steam Deck, NVIDIA and GNOME: needs the hardware
 - [-] Submit to Flathub: needs the maintainer's account

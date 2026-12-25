@@ -48,11 +48,11 @@
 </script>
 
 <span class="info-wrap" bind:this={root}>
-  <button type="button" class="info-icon" class:active={open} onclick={toggle} aria-expanded={open} aria-label={m.common_moreInfo()}>
+  <button type="button" class={["info-icon", { active: open }]} onclick={toggle} aria-expanded={open} aria-label={m.common_moreInfo()}>
     <Info size="1rem" aria-hidden="true" />
   </button>
   {#if open}
-    <div class="info-popup" class:flip role="tooltip" bind:this={popup}>{text}</div>
+    <div class={["info-popup", { flip }]} role="tooltip" bind:this={popup}>{text}</div>
   {/if}
 </span>
 

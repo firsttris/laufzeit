@@ -81,7 +81,7 @@
   });
   let about = $derived(info?.key === key ? info.info : null);
 
-  let broken = $state<string[]>([]);
+  const broken = $state<string[]>([]);
   let hero = $derived.by(() => {
     const own = chosen?.kind === "game" ? chosen.game.artwork.hero : null;
     return [own, ...(about?.heroes ?? [])].find((url) => url && !broken.includes(url)) ?? null;

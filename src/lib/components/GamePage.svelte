@@ -130,13 +130,13 @@
 
   // The user's own choice first; then what the store has, skipping pictures
   // that don't load; the cover, blurred, when there's nothing wide.
-  let brokenHeroes = $state<string[]>([]);
+  const brokenHeroes = $state<string[]>([]);
   let heroSrc = $derived([game?.artwork.hero, ...(info?.heroes ?? [])].find((url) => url && !brokenHeroes.includes(url)) ?? null);
 
   let coverSrc = $derived(storeGame ? storeCoverUrl(storeGame) : game ? gameCoverUrl(game) : null);
 
   // Pictures that don't load (offline) are left out, the gallery with them.
-  let brokenShots = $state<string[]>([]);
+  const brokenShots = $state<string[]>([]);
   let screenshots = $derived((info?.screenshots ?? []).filter((shot) => !brokenShots.includes(shot.full)));
   let chosen = $state<string | null>(null);
   let shot = $derived(
@@ -209,7 +209,7 @@
   }
 </script>
 <article bind:this={page} class="page" aria-label={entry.name} tabindex="-1">
-  <div class="hero" class:blurred={!heroSrc}>
+  <div class={["hero", { blurred: !heroSrc }]}>
     {#if heroSrc}
       {#key heroSrc}
         <img class="sides" src={heroSrc} alt="">
@@ -236,7 +236,7 @@
       <h1>{entry.name}</h1>
       <div class="badges">
         <span class="badge">{source ?? m.details_ownGame()}</span>
-        <span class="badge" class:ok={!!game}>{game ? m.details_installed() : m.details_notInstalled()}</span>
+        <span class={["badge", { ok: !!game }]}>{game ? m.details_installed() : m.details_notInstalled()}</span>
         <CompatBadges {compat} />
       </div>
       <div class="bar">
@@ -324,7 +324,7 @@
     </div>
   </header>
 
-  <div class="columns-page" class:bare>
+  <div class={["columns-page", { bare }]}>
     <div class="story" data-column>
       {#if info?.summary}
         <p class="summary">{info.summary}</p>
@@ -350,8 +350,7 @@
                 {#each trailers as { name, thumb, manifest } (manifest)}
                   <button
                     type="button"
-                    class="video"
-                    class:active={manifest === playing}
+                    class={["video", { active: manifest === playing }]}
                     aria-pressed={manifest === playing}
                     aria-label={m.trailer_open({ name })}
                     title={name}
@@ -370,7 +369,7 @@
                 {#each screenshots as { thumb, full }, i (full)}
                   <button
                     type="button"
-                    class:active={!trailer && i === shot}
+                    class={{ active: !trailer && i === shot }}
                     aria-pressed={!trailer && i === shot}
                     aria-label={m.details_screenshotOf({ n: i + 1, count: screenshots.length })}
                     onclick={() => {
@@ -419,8 +418,8 @@
         {:else}
           <div class="chips">
             {#each $libraryMeta.categories as category (category.id)}
-              {@const member = inCategories.includes(category.id)}
-              <button type="button" class="chip" class:active={member} aria-pressed={member} onclick={() => toggleCategory(category.id)}>
+              {const member = $derived(inCategories.includes(category.id))}
+              <button type="button" class={["chip", { active: member }]} aria-pressed={member} onclick={() => toggleCategory(category.id)}>
                 {#if member}
                   <Check size="0.9rem" aria-hidden="true" />
                 {/if}

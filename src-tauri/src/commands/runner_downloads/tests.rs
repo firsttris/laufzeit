@@ -261,3 +261,11 @@ fn only_old_leftovers_of_downloads_are_removed() {
     assert!(!archive.exists() && !folder.exists());
     assert!(running.exists() && other.exists() && runner.exists());
 }
+
+#[test]
+fn a_release_candidate_isnt_recommended() {
+    assert!(is_candidate("12.0-rc3"));
+    assert!(is_candidate("12.0-rc1-proton"));
+    assert!(!is_candidate("12.0"));
+    assert!(!is_candidate("11.18-staging-rcfix"));
+}

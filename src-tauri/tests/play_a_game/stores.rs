@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 
 use super::{give_to_nobody, is_root, runs, wait_until, Home};
 
-/// Legendary 0.20.43's `sync-saves`, with its rules for which side is newer.
+/// Legendary 0.21.1's `sync-saves`, with its rules for which side is newer.
 /// The cloud's save is `cloud/save`, its date the file's.
 const LEGENDARY: &str = r#"#!/usr/bin/env python3
 import json, os, shutil, sys, time
@@ -29,14 +29,14 @@ if not game["save_path"]:
     os.makedirs(game["save_path"], exist_ok=True)
 local, cloud = game["save_path"] + "/save", f"{config}/cloud/save"
 date = lambda path: os.path.getmtime(path) if os.path.exists(path) else None
-here, there, synced = date(local), date(cloud), game["save_timestamp"]
+here, there = date(local), date(cloud)
 say = lambda text: print("[cli] INFO: " + text, file=sys.stderr)
 if len(option) == 2 and os.path.exists(f"{config}/hold"):
     open(f"{config}/working.new", "w").write(str(os.getpid()))
     os.rename(f"{config}/working.new", f"{config}/working")
     while os.path.exists(f"{config}/hold"):
         time.sleep(0.1)
-dates = lambda: [say(f"- {side} save date: {when or 'N/A'}") for side, when in (("Cloud", there), ("Local", here))]
+dates = lambda: [say(f"- {side} save date: {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(when)) if when else 'N/A'}") for side, when in (("Cloud", there), ("Local", here))]
 force = "--force-upload" in option or "--force-download" in option
 def finish(source, dest, text):
     if source == cloud and os.path.exists(f"{config}/full"):
@@ -44,12 +44,9 @@ def finish(source, dest, text):
         open(dest, "w").write("ha")
         sys.exit("OSError: [Errno 28] No space left on device")
     shutil.copy2(source, dest)
-    game["save_timestamp"] = time.time()
     say(text)
 if here is None and there is None:
     say("No cloud or local savegame found.")
-elif here and there and synced and here - synced > 60 and there - synced > 60 and not force:
-    say('Cloud save for "Quail" is in conflict:'); dates()
 elif here and there and abs(here - there) < 60 and not force:
     say('Save game for "Quail" is up to date, skipping...')
 elif "--force-download" in option or ("--force-upload" not in option and there and (not here or there > here)):
@@ -63,7 +60,7 @@ else:
 json.dump(installed, open(f"{config}/installed.json", "w"))
 "#;
 
-/// Legendary 0.20.43 with a game `Quail` and its DLC `QuailDlc`, whose
+/// Legendary 0.21.1 with a game `Quail` and its DLC `QuailDlc`, whose
 /// version in the store is `2`. While `offline` is there, only the list of
 /// updates still arrives.
 const LEGENDARY_DLC: &str = r#"#!/usr/bin/env python3
@@ -160,10 +157,9 @@ impl Home {
     /// The same from Epic, with cloud saves and two prefixes, `a` and `b`.
     fn with_cloud_saves() -> Self {
         let home = Self::with_store_game("epic");
-        home.tool("legendary-0.20.43", LEGENDARY);
+        home.tool("legendary-0.21.1", LEGENDARY);
         let config = home.data("stores/epic/legendary");
-        let installed =
-            json!({ "Quail": { "title": "Quail", "save_path": null, "save_timestamp": null } });
+        let installed = json!({ "Quail": { "title": "Quail", "save_path": null } });
         write(&config.join("installed.json"), &installed.to_string());
         let folder = json!({ "CloudSaveFolder": { "value": "{UserSavedGames}/Quail" } });
         let metadata = json!({ "metadata": { "customAttributes": folder } });
@@ -180,7 +176,7 @@ impl Home {
     /// The same from Epic, at `version`, with a DLC that isn't installed.
     fn with_new_dlc(version: &str) -> Self {
         let home = Self::with_store_game("epic");
-        home.tool("legendary-0.20.43", LEGENDARY_DLC);
+        home.tool("legendary-0.21.1", LEGENDARY_DLC);
         let config = home.data("stores/epic/legendary");
         let installed = json!({ "Quail": { "app_name": "Quail", "version": version,
             "install_path": home.path("games/quail"), "executable": "quail.exe" } });
@@ -318,7 +314,7 @@ fn dlc_that_lacked_a_connection_is_still_an_update() {
         "elif os.path.exists",
         "elif args[2] != 'Quail' and os.path.exists",
     );
-    home.tool("legendary-0.20.43", &tool);
+    home.tool("legendary-0.21.1", &tool);
     home.hand_over();
     home.run(&["store", "update", "quail"]);
     fs::remove_file(offline).unwrap();

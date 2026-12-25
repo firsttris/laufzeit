@@ -65,7 +65,7 @@
   /** Moves the menu to the page's body while it's open. */
   function onBody(node: HTMLElement) {
     document.body.appendChild(node);
-    return { destroy: () => node.remove() };
+    return () => node.remove();
   }
 
   function handleScroll(event: Event) {
@@ -124,7 +124,7 @@
     {@render trigger()}
   </button>
   {#if open}
-    <div bind:this={menuEl} use:onBody class="menu" style={place} role="menu" tabindex="-1" aria-label={label} onkeydown={handleMenuKeydown}>
+    <div bind:this={menuEl} {@attach onBody} class="menu" style={place} role="menu" tabindex="-1" aria-label={label} onkeydown={handleMenuKeydown}>
       {@render items(close)}
     </div>
   {/if}

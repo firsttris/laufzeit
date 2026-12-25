@@ -35,15 +35,14 @@ the language and the version. -->
 {#snippet entry(item: NavItem)}
   <button
     type="button"
-    class="nav-item"
-    class:active={view === item.view}
+    class={["nav-item", { active: view === item.view }]}
     aria-current={view === item.view ? "page" : undefined}
     onclick={() => onShow(item.view)}
   >
     <item.icon size="1.15rem" aria-hidden="true" />
     {item.label()}
     {#if item.view === "downloads" && downloadCount > 0}
-      <span class="nav-badge" class:failed={Object.keys($storeInstalls).length === 0}>{downloadCount}</span>
+      <span class={["nav-badge", { failed: Object.keys($storeInstalls).length === 0 }]}>{downloadCount}</span>
     {/if}
   </button>
 {/snippet}
@@ -74,7 +73,7 @@ the language and the version. -->
   </button>
   <div class="lang-switch segmented" role="group" aria-label={m.nav_languageSwitcher()}>
     {#each ["de", "en"] as const as lng (lng)}
-      <button type="button" class:active={getLocale() === lng} aria-pressed={getLocale() === lng} onclick={() => setLocale(lng as Locale)}>
+      <button type="button" class={{ active: getLocale() === lng }} aria-pressed={getLocale() === lng} onclick={() => setLocale(lng as Locale)}>
         {lng.toUpperCase()}
       </button>
     {/each}

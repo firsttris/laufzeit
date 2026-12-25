@@ -36,7 +36,7 @@
     {/if}
   </header>
   {#if game.notes}
-    <div class="clip" class:all class:long bind:clientHeight={shown}>
+    <div class={["clip", { all, long }]} bind:clientHeight={shown}>
       <div bind:clientHeight={height}>
         <NotesText notes={game.notes} />
       </div>

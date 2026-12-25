@@ -362,6 +362,120 @@ function recentDays({ added_at, playtime_secs }, today) {
   return days;
 }
 
+/** What the commands about games, stores and runners answer. */
+function libraryAnswers() {
+  return {
+    list_games: games,
+    list_importable_games: [],
+    list_save_backups: { backups: [], shared_with: [] },
+    list_store_games: storeGames,
+    list_store_installs: [
+      { store: "epic", app_name: "Juniper", percent: 63 },
+      { store: "gog", app_name: "2093", percent: 18 },
+    ],
+    list_partial_installs: [],
+    check_store_updates: [],
+    list_store_accounts: [
+      account("epic", true, "player", 3, "legendary", "0.20.39"),
+      account("gog", true, "player", 2, "gogdl", "1.1.2"),
+      account("amazon", false, null, 0, "nile", "1.1.2"),
+    ],
+    list_steam_games: [games[0].id],
+    list_active_games: [],
+    // Flatpak-only answers; natively the app gets these.
+    missing_flatpak_extensions: [],
+    native_library: null,
+    take_pending_launch: null,
+    take_pending_install: null,
+    get_library: library,
+    list_runners: runners,
+    list_runner_sources: [
+      { id: "proton-ge", label: "Proton-GE", kind: "proton" },
+      { id: "wine-kron4ek", label: "Wine (Kron4ek)", kind: "wine" },
+      { id: "proton-cachyos", label: "Proton-CachyOS", kind: "proton" },
+    ],
+    list_prefixes: [...new Set(games.map((g) => g.prefix_path))].map((path) => ({ path })),
+    prefix_states: [...new Set(games.map((g) => g.prefix_path))].map((path) => ({
+      path,
+      state: "ready",
+    })),
+  };
+}
+
+/** What the commands about the settings answer. */
+function settingsAnswers() {
+  return {
+    list_proton_options: PROTON_OPTIONS,
+    get_github_config: { token: null },
+    check_for_update: null,
+    get_game_sources_config: { igdb_client_id: null, igdb_client_secret: null, rawg_api_key: null },
+    get_steamgriddb_config: { api_key: "demo-key" },
+    get_umu_status: { installed: true, version: "1.2.9" },
+    latest_umu_version: "1.2.9",
+    get_directx_layers_status: [
+      { id: "dxvk", label: "DXVK", installed: true, version: "v2.7.1", picked: null },
+      { id: "vkd3d-proton", label: "VKD3D-Proton", installed: true, version: "v2.15", picked: null },
+    ],
+    list_directx_layer_versions: ["v3.2.1", "v3.2", "v3.0", "v2.7.1"],
+    mako_available: false,
+    get_performance_config: {
+      gamemode_enabled: true,
+      power_profile_enabled: true,
+      inhibit_sleep_enabled: true,
+    },
+    check_max_map_count: {
+      current: 1048576,
+      recommended: 1048576,
+      sufficient: true,
+      can_fix: true,
+    },
+    get_graphics_config: {
+      gamescope: {
+        enabled: false,
+        width: 1280,
+        height: 720,
+        output_width: 2560,
+        output_height: 1440,
+        filter: "fsr",
+        sharpness: null,
+        fps_limit: 120,
+        fullscreen: true,
+      },
+      vkbasalt: { enabled: true, sharpen: true, sharpness: 0.4, smaa: false },
+      mako: { enabled: false, multiplier: 2, mode: "balanced" },
+      launch_monitor: "primary",
+    },
+    get_mangohud_config: {
+      enabled: true,
+      preset: "standard",
+      position: "top-left",
+      theme_color: "ffffff",
+      background_alpha: 0.4,
+      round_corners: true,
+      show_fps: true,
+      show_frametime: true,
+      show_cpu: true,
+      show_gpu: true,
+      show_ram: false,
+      show_vram: false,
+      show_temps: true,
+      show_gamemode: false,
+      show_vkbasalt: false,
+      show_hdr: false,
+      show_driver: false,
+      show_engine_version: false,
+      show_wine: false,
+      show_gpu_name: false,
+      show_resolution: false,
+      horizontal: false,
+    },
+    get_proton_config: { options: { PROTON_ENABLE_WAYLAND: true }, fsr4_model: "auto" },
+    get_backup_config: { automatic: true, interval_days: 1, keep: 7, dir: null },
+    list_backups: [],
+    set_ui_locale: null,
+  };
+}
+
 /**
  * Everything the stand-in answers with, keyed by command. Plain data, so it can be handed to the
  * page; commands that depend on their arguments are handled in `installDemo`.
@@ -377,109 +491,7 @@ export function demoData(version, today = new Date()) {
     gameInfo,
     runners,
     releases,
-    answers: {
-      list_games: games,
-      list_importable_games: [],
-      list_save_backups: { backups: [], shared_with: [] },
-      list_store_games: storeGames,
-      list_store_installs: [
-        { store: "epic", app_name: "Juniper", percent: 63 },
-        { store: "gog", app_name: "2093", percent: 18 },
-      ],
-      list_partial_installs: [],
-      list_store_accounts: [
-        account("epic", true, "player", 3, "legendary", "0.20.39"),
-        account("gog", true, "player", 2, "gogdl", "1.1.2"),
-        account("amazon", false, null, 0, "nile", "1.1.2"),
-      ],
-      list_steam_games: [games[0].id],
-      list_active_games: [],
-      // Flatpak-only answers; natively the app gets these.
-      missing_flatpak_extensions: [],
-      native_library: null,
-      take_pending_launch: null,
-      take_pending_install: null,
-      get_library: library,
-      list_runners: runners,
-      list_runner_sources: [
-        { id: "proton-ge", label: "Proton-GE", kind: "proton" },
-        { id: "wine-kron4ek", label: "Wine (Kron4ek)", kind: "wine" },
-        { id: "proton-cachyos", label: "Proton-CachyOS", kind: "proton" },
-      ],
-      list_prefixes: [...new Set(games.map((g) => g.prefix_path))].map((path) => ({ path })),
-      prefix_states: [...new Set(games.map((g) => g.prefix_path))].map((path) => ({
-        path,
-        state: "ready",
-      })),
-      list_proton_options: PROTON_OPTIONS,
-      get_github_config: { token: null },
-      check_for_update: null,
-      get_game_sources_config: { igdb_client_id: null, igdb_client_secret: null, rawg_api_key: null },
-      get_steamgriddb_config: { api_key: "demo-key" },
-      get_umu_status: { installed: true, version: "1.2.9" },
-      latest_umu_version: "1.2.9",
-      get_directx_layers_status: [
-        { id: "dxvk", label: "DXVK", installed: true, version: "v2.7.1", picked: null },
-        { id: "vkd3d-proton", label: "VKD3D-Proton", installed: true, version: "v2.15", picked: null },
-      ],
-      list_directx_layer_versions: ["v3.2.1", "v3.2", "v3.0", "v2.7.1"],
-      mako_available: false,
-      get_performance_config: {
-        gamemode_enabled: true,
-        power_profile_enabled: true,
-        inhibit_sleep_enabled: true,
-      },
-      check_max_map_count: {
-        current: 1048576,
-        recommended: 1048576,
-        sufficient: true,
-        can_fix: true,
-      },
-      get_graphics_config: {
-        gamescope: {
-          enabled: false,
-          width: 1280,
-          height: 720,
-          output_width: 2560,
-          output_height: 1440,
-          filter: "fsr",
-          sharpness: null,
-          fps_limit: 120,
-          fullscreen: true,
-        },
-        vkbasalt: { enabled: true, sharpen: true, sharpness: 0.4, smaa: false },
-        mako: { enabled: false, multiplier: 2, mode: "balanced" },
-        launch_monitor: "primary",
-      },
-      get_mangohud_config: {
-        enabled: true,
-        preset: "standard",
-        position: "top-left",
-        theme_color: "ffffff",
-        background_alpha: 0.4,
-        round_corners: true,
-        show_fps: true,
-        show_frametime: true,
-        show_cpu: true,
-        show_gpu: true,
-        show_ram: false,
-        show_vram: false,
-        show_temps: true,
-        show_gamemode: false,
-        show_vkbasalt: false,
-        show_hdr: false,
-        show_driver: false,
-        show_engine_version: false,
-        show_wine: false,
-        show_gpu_name: false,
-        show_resolution: false,
-        horizontal: false,
-      },
-      get_proton_config: { options: { PROTON_ENABLE_WAYLAND: true }, fsr4_model: "auto" },
-      get_backup_config: { automatic: true, interval_days: 1, keep: 7, dir: null },
-      list_backups: [],
-      set_ui_locale: null,
-    },
+    answers: { ...libraryAnswers(), ...settingsAnswers() },
   };
 }
 

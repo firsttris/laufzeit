@@ -12,7 +12,7 @@
   let summary = $derived(testSummary(test));
 </script>
 
-<span class="test-dot {test.result.status}" class:outdated={!test.current} class:on-image={onImage} role="img" aria-label={summary} title={summary}
+<span class={[`test-dot ${test.result.status}`, { outdated: !test.current, "on-image": onImage }]} role="img" aria-label={summary} title={summary}
   >{TEST_SYMBOL[test.result.status]}</span
 >
 

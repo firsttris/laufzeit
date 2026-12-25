@@ -61,7 +61,7 @@
    */
   function onBody(node: HTMLElement) {
     document.body.appendChild(node);
-    return { destroy: () => node.remove() };
+    return () => node.remove();
   }
 
   function handleKeydown(event: KeyboardEvent) {
@@ -84,13 +84,13 @@
   <!-- Only a click on the backdrop itself closes: neither one inside the panel, nor one that began
        there (selecting text and letting go outside counts as a click on the backdrop). -->
   <div
-    use:onBody
+    {@attach onBody}
     class="backdrop"
     onpointerdown={(e) => (pressedBackdrop = e.target === e.currentTarget)}
     onclick={(e) => e.target === e.currentTarget && pressedBackdrop && close()}
     role="presentation"
   >
-    <div bind:this={panel} class="panel" class:wide role="dialog" aria-modal="true" aria-labelledby={titleId} tabindex="-1">
+    <div bind:this={panel} class={["panel", { wide }]} role="dialog" aria-modal="true" aria-labelledby={titleId} tabindex="-1">
       <header>
         <h2 id={titleId}>{title}</h2>
         <button type="button" class="icon-btn ghost-icon" onclick={close} disabled={!closable} aria-label={m.common_close()}>

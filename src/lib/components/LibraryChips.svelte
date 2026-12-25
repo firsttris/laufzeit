@@ -64,7 +64,7 @@
 </script>
 
 {#snippet chip(value: Collection, label: string, Icon?: typeof Star, iconClass = "")}
-  <button type="button" class="chip" class:active={collection === value} aria-pressed={collection === value} onclick={() => (collection = value)}>
+  <button type="button" class={["chip", { active: collection === value }]} aria-pressed={collection === value} onclick={() => (collection = value)}>
     {#if Icon}
       <span class="icon {iconClass}"><Icon size="0.95rem" aria-hidden="true" /></span>
     {/if}
@@ -92,7 +92,7 @@
   {#if adding}
     <form class="new" onsubmit={add}>
       <input
-        use:focus
+        {@attach focus}
         bind:value={newName}
         placeholder={m.gameList_chips_newCategoryPlaceholder()}
         aria-label={m.gameList_chips_newCategoryPlaceholder()}

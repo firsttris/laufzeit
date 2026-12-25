@@ -107,10 +107,10 @@
 <section class="page">
   <div class="list-toolbar">
     <div class="segmented" role="group" aria-label={m.library_runnersHeading()}>
-      <button type="button" class:active={tab === "installed"} aria-pressed={tab === "installed"} onclick={() => (tab = "installed")}>
+      <button type="button" class={{ active: tab === "installed" }} aria-pressed={tab === "installed"} onclick={() => (tab = "installed")}>
         {m.runnerDownloads_installed()}
       </button>
-      <button type="button" class:active={tab === "download"} aria-pressed={tab === "download"} onclick={() => (tab = "download")}>
+      <button type="button" class={{ active: tab === "download" }} aria-pressed={tab === "download"} onclick={() => (tab = "download")}>
         <Download size="1rem" aria-hidden="true" />
         {m.runnerDownloads_download()}
       </button>
@@ -132,7 +132,7 @@
   {:else}
     <div class="chips" role="group" aria-label={m.runnerList_filterLabel()}>
       {#each filters as [value, label] (value)}
-        <button type="button" class="chip" class:active={filter === value} aria-pressed={filter === value} onclick={() => (filter = value)}>
+        <button type="button" class={["chip", { active: filter === value }]} aria-pressed={filter === value} onclick={() => (filter = value)}>
           {label}
           <span class="count">{entries.filter((e) => matchesRunnerFilter(e, value)).length}</span>
         </button>

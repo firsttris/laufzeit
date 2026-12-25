@@ -12,6 +12,7 @@ use super::super::{command_failed, epic, epic_metadata_file, legendary, write_pr
 use super::{
     finished, synced, too_wide, write_synced, BackUp, CloudKeep, CloudSync, Found, Synced,
 };
+use crate::commands::import::heroic::seconds;
 use crate::commands::library::now_secs;
 use crate::error::AppError;
 use crate::models::{Game, StoreLink};
@@ -25,16 +26,20 @@ fn epic_args(app_name: &str, options: &[&str]) -> Vec<String> {
 }
 
 /// What Legendary says it found, and whether saves are on both sides. It
-/// only logs that; there's no other answer.
-pub(super) fn epic_found(log: &str) -> Result<(Found, bool), String> {
+/// only logs that; there's no other answer. It goes by which is newer; that
+/// both changed after `last_sync` is told here.
+pub(super) fn epic_found(log: &str, last_sync: Option<f64>) -> Result<(Found, bool), String> {
     if log.contains("Path contains unprocessed variables") {
         return Err("Legendary doesn't know where the game keeps its saves".to_string());
     }
-    let dates = log
+    let dates: Vec<u64> = log
         .lines()
-        .filter(|line| line.contains(" save date: ") && !line.trim_end().ends_with("N/A"))
-        .count();
-    let found = if log.contains("is in conflict:") {
+        .filter_map(|line| seconds(line.split_once(" save date: ")?.1))
+        .collect();
+    let both = dates.len() == 2;
+    // Less than a minute counts as the same, as in Legendary.
+    let changed = |sync: f64| dates.iter().all(|date| *date as f64 - sync > 60.0);
+    let found = if both && last_sync.is_some_and(changed) {
         Found::Both
     } else if log.contains("Cloud save for ") && log.contains(" is newer") {
         Found::CloudNewer
@@ -45,23 +50,15 @@ pub(super) fn epic_found(log: &str) -> Result<(Found, bool), String> {
     } else {
         return Err("Legendary didn't say how the saves are".to_string());
     };
-    Ok((found, dates == 2))
+    Ok((found, both))
 }
 
 /// Makes Legendary go by this prefix: it keeps the save folder from the first
-/// time, and when it last transferred something, whichever prefix that was
-/// in. The folder is worked out again. `last_sync` is the prefix's own, which
-/// also counts a sync that had nothing to transfer; without it Legendary sees
-/// no conflicts.
-pub(super) fn reset_epic_saves(
-    installed_json: &str,
-    app_name: &str,
-    last_sync: Option<f64>,
-) -> Option<String> {
+/// time, whichever prefix that was in. The folder is worked out again.
+pub(super) fn reset_epic_saves(installed_json: &str, app_name: &str) -> Option<String> {
     let mut installed: serde_json::Value = serde_json::from_str(installed_json).ok()?;
     let game = installed.get_mut(app_name)?.as_object_mut()?;
     game.insert("save_path".to_string(), serde_json::Value::Null);
-    game.insert("save_timestamp".to_string(), last_sync.into());
     serde_json::to_string_pretty(&installed).ok()
 }
 
@@ -98,6 +95,9 @@ async fn run_epic(
     let mut command = legendary.command(epic_args(&link.app_name, options));
     // Where Legendary looks for the folders it's told by name.
     command.env("WINEPREFIX", &game.prefix_path);
+    // It takes today's offset for every save: one from before the clocks
+    // changed would seem an hour newer or older.
+    command.env("TZ", "UTC");
     let output = tool_output(&mut command)
         .await
         .map_err(|e| format!("Could not run Legendary: {e}"))?;
@@ -133,7 +133,7 @@ pub(super) async fn sync_epic(
     let first = last_sync.is_none();
     let installed = legendary.config_dir.join("installed.json");
     let json = fs::read_to_string(&installed).unwrap_or_default();
-    let json = reset_epic_saves(&json, &link.app_name, last_sync)
+    let json = reset_epic_saves(&json, &link.app_name)
         .ok_or_else(|| format!("Legendary doesn't list {} as installed", link.app_name))?;
     // Renamed into place: cut off halfway, Legendary would know of no game.
     let new = installed.with_extension("json.new");
@@ -143,7 +143,7 @@ pub(super) async fn sync_epic(
     // Changes nothing, only says how things are, and works out the folder.
     let look = ["--skip-upload", "--skip-download"];
     let log = run_epic(&legendary, game, link, &look).await?;
-    let (found, both) = epic_found(&log).map_err(|e| command_failed(link.store, e))?;
+    let (found, both) = epic_found(&log, last_sync).map_err(|e| command_failed(link.store, e))?;
     let action = match (keep, found) {
         (Some(CloudKeep::Local), _) => Some("--force-upload"),
         (Some(CloudKeep::Cloud), _) => Some("--force-download"),

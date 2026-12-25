@@ -1213,3 +1213,20 @@ fn a_launch_of_this_process_holds_the_games_lock_too() {
     drop(guard);
     assert!(!launch_locked_elsewhere(id));
 }
+
+#[test]
+fn protons_wayland_driver_gets_laufzeits_monitor() {
+    let pair = |name: &str, value: &str| (name.to_string(), value.to_string());
+    let monitor = |mut env: Vec<(String, String)>| {
+        set_wayland_monitor(&mut env, "DP-2");
+        env.into_iter()
+            .rfind(|(name, _)| name == "PROTON_WAYLAND_MONITOR")
+            .map(|(_, value)| value)
+    };
+    let wayland = pair("PROTON_ENABLE_WAYLAND", "1");
+    assert_eq!(monitor(vec![wayland.clone()]).as_deref(), Some("DP-2"));
+    assert_eq!(monitor(vec![pair("PROTON_ENABLE_WAYLAND", "0")]), None);
+    assert_eq!(monitor(vec![]), None);
+    let own = pair("PROTON_WAYLAND_MONITOR", "HDMI-A-1");
+    assert_eq!(monitor(vec![wayland, own]).as_deref(), Some("HDMI-A-1"));
+}

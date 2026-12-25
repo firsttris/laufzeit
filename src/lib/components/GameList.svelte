@@ -335,11 +335,11 @@
 />
 
 {#snippet entryView(entry: Entry, asRow: boolean)}
-  {@const favorite = $libraryMeta.favorites.includes(entry.key)}
-  {@const compat = $compatibility[entry.key]}
+  {const favorite = $derived($libraryMeta.favorites.includes(entry.key))}
+  {const compat = $derived($compatibility[entry.key])}
   {#if entry.kind === "game"}
-    {@const game = entry.game}
-    {@const props = {
+    {const game = $derived(entry.game)}
+    {const props = $derived({
       game,
       runState: $gameRunState[game.id],
       inSteam: $steamGameIds.has(game.id),
@@ -354,15 +354,15 @@
       onToggleFavorite: () => attempt(() => setFavorite(entry.key, !favorite)),
       onOpenDetails: () => openGame(entry.key),
       test: testOf($libraryMeta, entry.key, game),
-    }}
+    })}
     {#if asRow}
       <GameListRow {...props} />
     {:else}
       <GameCard {...props} />
     {/if}
   {:else}
-    {@const game = entry.storeGame}
-    {@const props = {
+    {const game = $derived(entry.storeGame)}
+    {const props = $derived({
       game,
       progress: $storeInstalls[entry.key],
       error: $storeInstallErrors[entry.key],
@@ -373,7 +373,7 @@
       compat,
       onToggleFavorite: () => attempt(() => setFavorite(entry.key, !favorite)),
       onOpenDetails: () => openGame(entry.key),
-    }}
+    })}
     {#if asRow}
       <StoreGameRow {...props} />
     {:else}
@@ -383,7 +383,7 @@
 {/snippet}
 
 {#snippet entryList(list: Entry[])}
-  {@const grid = viewMode === "grid"}
+  {const grid = $derived(viewMode === "grid")}
   <div class={grid ? "grid" : "list"} style:--card-min="{cardSize}px">
     {#each list as entry, index (entry.key)}
       <LazyEntry row={!grid} near={index < 24}> {@render entryView(entry, !grid)} </LazyEntry>
@@ -392,11 +392,11 @@
 {/snippet}
 
 {#snippet section(id: string, title: string, list: Entry[])}
-  {@const isCollapsed = collapsed.includes(id)}
+  {const isCollapsed = $derived(collapsed.includes(id))}
   <section class="section">
     <h2 class="section-title">
       <button type="button" class="section-toggle" aria-expanded={!isCollapsed} title={m.gameList_section_toggle()} onclick={() => toggleSection(id)}>
-        <span class="chevron" class:collapsed={isCollapsed} aria-hidden="true"><ChevronDown size="1.05rem" /></span>
+        <span class={["chevron", { collapsed: isCollapsed }]} aria-hidden="true"><ChevronDown size="1.05rem" /></span>
         {title}
         <span class="count">{list.length}</span>
       </button>
@@ -482,7 +482,7 @@
         <div class="segmented" role="group" aria-label={m.gameList_toolbar_viewToggleLabel()}>
           <button
             type="button"
-            class:active={viewMode === "grid"}
+            class={{ active: viewMode === "grid" }}
             aria-pressed={viewMode === "grid"}
             onclick={() => (viewMode = "grid")}
             aria-label={m.gameList_toolbar_gridView()}
@@ -492,7 +492,7 @@
           </button>
           <button
             type="button"
-            class:active={viewMode === "list"}
+            class={{ active: viewMode === "list" }}
             aria-pressed={viewMode === "list"}
             onclick={() => (viewMode = "list")}
             aria-label={m.gameList_toolbar_listView()}

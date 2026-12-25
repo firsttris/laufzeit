@@ -18,7 +18,9 @@ its DLL (`amd_fidelityfx_dx12.dll`) could say so, next to the switch.
 **What:** [MAKO](https://github.com/eugeniosegala/MAKO) loads through its own launcher, which Laufzeit's
 Flatpak can't use. MAKO has runtime extensions for Flatpak apps instead.
 
-**Watch out:** the extension has to exist for the runtime branch Laufzeit uses.
+**Watch out:** there is an extension for Laufzeit's runtime (26.08), from MAKO's own downloads. It wants
+the Vulkan layers' path set to its own folder, which would leave out MangoHud; that has to be tried
+with a graphics card, together with umu's container inside the Flatpak.
 
 ## Spatial and temporal upscaling
 

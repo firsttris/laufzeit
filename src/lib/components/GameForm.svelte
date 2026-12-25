@@ -120,17 +120,17 @@
   // the effective values; a change is stored as an override, which is
   // dropped again as soon as it matches the global setting.
   const saved = defaults.overrides;
-  let perf = $state<PerformanceOverrides>({
+  const perf = $state<PerformanceOverrides>({
     gamemode_enabled: saved?.performance.gamemode_enabled ?? null,
     power_profile_enabled: saved?.performance.power_profile_enabled ?? null,
     inhibit_sleep_enabled: saved?.performance.inhibit_sleep_enabled ?? null,
   });
-  let gfx = $state<GraphicsOverrides>({
+  const gfx = $state<GraphicsOverrides>({
     gamescope: saved?.graphics.gamescope ? { ...saved.graphics.gamescope } : null,
     vkbasalt: saved?.graphics.vkbasalt ? { ...saved.graphics.vkbasalt } : null,
     mako: saved?.graphics.mako ? { ...saved.graphics.mako } : null,
   });
-  let overlay = $state<OverlayOverrides>({
+  const overlay = $state<OverlayOverrides>({
     enabled: saved?.overlay.enabled ?? null,
     layout: saved?.overlay.layout ? { ...saved.overlay.layout } : null,
   });

@@ -366,7 +366,7 @@ Running it: `flatpak run io.github.firsttris.Laufzeit`, and the CLI as
 - **Portals and D-Bus instead of tools:** keeping the system awake goes through the Inhibit portal,
   mounting a disc image through UDisks2. MangoHud and Gamescope are Flathub extensions
   (`org.freedesktop.Platform.VulkanLayer.<Name>//26.08`); the settings show the install command
-  when one is missing. vkBasalt has no 26.08 build on Flathub yet.
+  when one is missing.
 - **Desktop:** shortcuts and the Steam entry run `flatpak run io.github.firsttris.Laufzeit`. The tray
   icon goes to `$XDG_RUNTIME_DIR/app/<id>`, the one folder with the same path on the host, and the
   program name is the app ID, so the window matches the desktop file.

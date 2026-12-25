@@ -12,9 +12,11 @@ import type { Fsr4Model } from "#lib/types.ts";
 // that means turning something off).
 export const PROTON_OPTION_ORDER: string[] = [
   "hdr",
+  "forcehdr",
   "wayland",
   "wined3d",
   "dlss",
+  "ngxupdater",
   "fsr4",
   "fsr4rdna3",
   "mlfg",
@@ -28,6 +30,9 @@ export const PROTON_OPTION_ORDER: string[] = [
   "localshadercache",
   "forcelgadd",
   "sdlinput",
+  "steaminputfallback",
+  "sonyxinput",
+  "dualsenseasdualshock4",
   "pipewire",
 ];
 

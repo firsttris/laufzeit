@@ -79,11 +79,11 @@
       enabled: false,
     },
     {
-      matchPackageNames: ["Heroic-Games-Launcher/legendary"],
+      matchPackageNames: ["legendary-gl/legendary"],
       groupName: "Legendary",
       commitMessageTopic: "Legendary",
       prBodyNotes: [
-        "`renovate-pins.yml` sets the sha256 of both downloads on this branch. Before merging: read the release notes (Epic login, `launch --json`, install and uninstall); connect Epic in Settings → Stores with the build of this PR, install a small game, start it and uninstall it. The new version is downloaded on the next connect (one file per version in `helpers/`).",
+        "`renovate-pins.yml` sets the sha256 of both downloads on this branch. Before merging: read the release notes (Epic login, `launch --json`, install and uninstall); connect Epic in Settings → Stores with the build of this PR, install a small game, start it, sync its cloud saves (`cloud/legendary_saves.rs` reads what Legendary logs) and uninstall it. The new version is downloaded on the next connect (one file per version in `helpers/`).",
       ],
       schedule: ["at any time"],
       automerge: false,
@@ -182,9 +182,9 @@
       enabled: false,
     },
     {
-      // SvelteKit 3 (3.1.1) wants typescript ^6.0.0 as a peer, svelte-check ^5 || ^6:
-      // TypeScript 7 cannot be installed beside them. Drop this rule
-      // once they accept TypeScript 7.
+      // SvelteKit 3.7 and svelte-check 4.8 take TypeScript 7.1, but svelte-check calls that
+      // support experimental and needs a further package for it (@sveltejs/ts-content-mapper).
+      // Drop this rule once it's the normal way.
       matchPackageNames: ["typescript"],
       allowedVersions: "<7",
     },

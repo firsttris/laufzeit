@@ -179,6 +179,14 @@ fn is_withdrawn(title: &str) -> bool {
     title.contains("do not use") || title.contains("don't use") || title.contains("bugged")
 }
 
+/// Whether a tag is of a release candidate (`11.0-rc2`): Kron4ek's builds of
+/// Wine's aren't marked as pre-releases.
+fn is_candidate(tag: &str) -> bool {
+    tag.to_lowercase()
+        .split_once("-rc")
+        .is_some_and(|(_, number)| number.starts_with(|c: char| c.is_ascii_digit()))
+}
+
 /// The release to install when none is named: the newest that's neither
 /// withdrawn nor a pre-release, or else simply the newest.
 pub fn recommended_release(releases: &[RunnerRelease]) -> Option<&RunnerRelease> {
@@ -224,9 +232,9 @@ pub async fn list_runner_releases(
             let name = release.name.unwrap_or_else(|| release.tag_name.clone());
             Some(RunnerRelease {
                 source: runner_source.id.to_string(),
-                tag: release.tag_name,
                 withdrawn: is_withdrawn(&name),
-                prerelease: release.prerelease,
+                prerelease: release.prerelease || is_candidate(&release.tag_name),
+                tag: release.tag_name,
                 name,
                 published_at: release.published_at.unwrap_or_default(),
                 download_url: asset.browser_download_url,

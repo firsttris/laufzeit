@@ -131,7 +131,7 @@
 
   <div class="catalogue">
     <button type="button" class="ghost disclosure" aria-expanded={catalogueOpen} onclick={toggleCatalogue}>
-      <span class="chevron" class:open={catalogueOpen}><ChevronRight size="1rem" aria-hidden="true" /></span>
+      <span class={["chevron", { open: catalogueOpen }]}><ChevronRight size="1rem" aria-hidden="true" /></span>
       {m.winetricksInstaller_browseMore()}
     </button>
 

@@ -191,13 +191,12 @@
       <div class="group" role="tablist" aria-label={label}>
         <span class="group-label" aria-hidden="true">{label}</span>
         {#each kinds as k (k)}
-          {@const url = urlOf(k)}
+          {const url = $derived(urlOf(k))}
           <button
             type="button"
             role="tab"
-            class="kind"
+            class={["kind", { active: kind === k }]}
             aria-selected={kind === k}
-            class:active={kind === k}
             disabled={picking !== null || removing}
             onclick={() => switchKind(k)}
           >
@@ -282,11 +281,10 @@
       {:else if assetOptions.length > 0}
         <div class="options shape-{kind}">
           {#each assetOptions as asset, i (asset.id)}
-            {@const chosen = asset.url === currentUrl}
+            {const chosen = $derived(asset.url === currentUrl)}
             <button
               type="button"
-              class="option"
-              class:chosen
+              class={["option", { chosen }]}
               aria-pressed={chosen}
               aria-label={m.artworkPicker_option({ kind: kindLabels[kind], n: i + 1, count: assetOptions.length })}
               disabled={picking !== null || removing}

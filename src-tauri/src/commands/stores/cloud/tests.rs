@@ -20,23 +20,31 @@ fn reads_what_legendary_found() {
         [cli] INFO: - Cloud save date: 2026-10-18 08:30:00\n\
         [cli] INFO: - Local save date: N/A\n\
         [cli] INFO: Save game downloading is disabled, skipping...\n";
-    assert_eq!(epic_found(cloud_newer), Ok((Found::CloudNewer, false)));
+    assert_eq!(
+        epic_found(cloud_newer, None),
+        Ok((Found::CloudNewer, false))
+    );
     let local_newer = "[cli] INFO: Local save for \"Quail\" is newer\n\
         [cli] INFO: - Cloud save date: 2026-10-18 08:30:00\n\
         [cli] INFO: - Local save date: 2026-10-19 08:30:00\n\
         [cli] INFO: Save game uploading is disabled, skipping...\n";
-    assert_eq!(epic_found(local_newer), Ok((Found::LocalNewer, true)));
-    let conflict = "[cli] INFO: Cloud save for \"Quail\" is in conflict:\n\
-        [cli] INFO: - Cloud save date: 2026-10-18 08:30:00\n\
-        [cli] INFO: - Local save date: 2026-10-19 08:30:00\n";
-    assert_eq!(epic_found(conflict), Ok((Found::Both, true)));
+    assert_eq!(epic_found(local_newer, None), Ok((Found::LocalNewer, true)));
+    let synced = |iso| crate::commands::import::heroic::seconds(iso).map(|at| at as f64);
+    let after = |iso| epic_found(local_newer, synced(iso)).unwrap().0;
+    assert_eq!(after("2026-10-18 08:20:00"), Found::Both);
+    assert_eq!(after("2026-10-18 08:29:30"), Found::LocalNewer);
+    assert_eq!(after("2026-10-18 09:00:00"), Found::LocalNewer);
     let same = "[cli] INFO: Save game for \"Quail\" is up to date, skipping...\n";
-    assert_eq!(epic_found(same), Ok((Found::Nothing, false)));
+    assert_eq!(epic_found(same, None), Ok((Found::Nothing, false)));
     let none = "[cli] INFO: No cloud or local savegame found.\n";
-    assert_eq!(epic_found(none), Ok((Found::Nothing, false)));
+    assert_eq!(epic_found(none, None), Ok((Found::Nothing, false)));
     // Anything it doesn't say isn't taken for fine.
-    assert!(epic_found("[cli] INFO: Got 0 remote save game(s)\n").is_err());
-    assert!(epic_found("[cli] WARNING: Path contains unprocessed variables, …\n").is_err());
+    assert!(epic_found("[cli] INFO: Got 0 remote save game(s)\n", None).is_err());
+    assert!(epic_found(
+        "[cli] WARNING: Path contains unprocessed variables, …\n",
+        None
+    )
+    .is_err());
 }
 
 #[test]
@@ -83,17 +91,17 @@ fn a_new_prefix_knows_of_no_sync() {
 #[test]
 fn makes_legendary_look_for_the_folder_again() {
     let installed = json!({
-        "Quail": { "title": "Quail", "save_path": "/old/prefix/x", "save_timestamp": 5.0 },
+        "Quail": { "title": "Quail", "save_path": "/old/prefix/x" },
         "Other": { "title": "Other", "save_path": "/keep" },
     });
-    let changed = reset_epic_saves(&installed.to_string(), "Quail", None).unwrap();
+    let changed = reset_epic_saves(&installed.to_string(), "Quail").unwrap();
     let changed: serde_json::Value = serde_json::from_str(&changed).unwrap();
     assert_eq!(
         changed["Quail"],
-        json!({ "title": "Quail", "save_path": null, "save_timestamp": null })
+        json!({ "title": "Quail", "save_path": null })
     );
     assert_eq!(changed["Other"], installed["Other"]);
-    assert!(reset_epic_saves("{}", "Quail", None).is_none());
+    assert!(reset_epic_saves("{}", "Quail").is_none());
 }
 
 #[test]

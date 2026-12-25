@@ -108,13 +108,13 @@
         {/each}
         <div class="bars" role="presentation" onpointerleave={() => (pointed = null)}>
           {#each days as { day, secs }, i (day)}
-            <div class="slot" role="presentation" class:pointed={pointed === i} onpointerenter={() => (pointed = i)}>
+            <div class={["slot", { pointed: pointed === i }]} role="presentation" onpointerenter={() => (pointed = i)}>
               <div class="bar" style:height="{(secs / top) * 100}%"></div>
               {#if (DAYS - 1 - i) % 7 === 0}
                 <span class="tick">{date(day, { day: "numeric", month: "short" })}</span>
               {/if}
               {#if pointed === i}
-                <div class="tip" class:left={i > DAYS / 2}>
+                <div class={["tip", { left: i > DAYS / 2 }]}>
                   <strong>{time(secs)}</strong>
                   {longDate(day)}
                 </div>
