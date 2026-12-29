@@ -31,6 +31,7 @@ use commands::backup::{
     create_backup, get_backup_config, inspect_backup, list_backups, native_library, restore_backup,
     save_backup_config,
 };
+use commands::big_picture::fills_screen;
 use commands::compatibility::get_compatibility;
 use commands::flatpak_extensions::missing_flatpak_extensions;
 use commands::game_info::get_game_info;
@@ -290,11 +291,15 @@ pub fn run() {
             None => single_instance,
         };
         builder = builder.plugin(single_instance.build());
-        builder = builder.plugin(
-            tauri_plugin_window_state::Builder::default()
-                .with_state_flags(remembered_window_state())
-                .build(),
-        );
+        // Not where the window always fills the screen: the size of the screen
+        // would be remembered as the window's on the desktop.
+        if !fills_screen(false, &env::process) {
+            builder = builder.plugin(
+                tauri_plugin_window_state::Builder::default()
+                    .with_state_flags(remembered_window_state())
+                    .build(),
+            );
+        }
     }
     builder
         .plugin(tauri_plugin_opener::init())
@@ -361,7 +366,9 @@ pub fn run() {
             // `"create": false` in tauri.conf.json), so a `--run` launch
             // never shows one.
             for window in app.config().app.windows.clone() {
-                WebviewWindowBuilder::from_config(app.handle(), &window)?.build()?;
+                WebviewWindowBuilder::from_config(app.handle(), &window)?
+                    .fullscreen(fills_screen(window.fullscreen, &env::process))
+                    .build()?;
             }
             watch_config_file(app.handle());
             end_games_on_signal(app.handle());
