@@ -146,6 +146,20 @@ fn a_signed_download_is_accepted_with_its_progress() {
 }
 
 #[test]
+fn the_progress_names_the_version_being_downloaded() {
+    let dir = TestDir::new("update-progress-version");
+    let mut seen = Vec::new();
+    tauri::async_runtime::block_on(download(
+        &serve("200 OK", NEW),
+        &version("9.9.9"),
+        &dir.join("new"),
+        |progress| seen.push(progress.version),
+    ))
+    .unwrap();
+    assert_eq!(seen.last().map(String::as_str), Some("9.9.9"));
+}
+
+#[test]
 fn a_changed_download_is_refused() {
     let dir = TestDir::new("update-changed");
     let result = fetch(serve("200 OK", b"bad laufzeit"), "9.9.9", &dir.join("new"));
