@@ -67,12 +67,11 @@ export function watchForUpdates(): () => void {
 export async function installUpdate(): Promise<void> {
   const before = get(update);
   if (before.kind !== "available") return;
-  const { version } = before;
   updateError.set(null);
-  update.set({ kind: "installing", version, percent: null });
+  update.set({ kind: "installing", version: before.version, percent: null });
   const stop = await listen<UpdateProgress>("update-progress", ({ payload }) => {
     const percent = payload.total ? Math.floor((payload.downloaded / payload.total) * 100) : null;
-    update.set({ kind: "installing", version, percent });
+    update.set({ kind: "installing", version: payload.version, percent });
   });
   try {
     // The newest one at that moment, which may be newer than the one that was found.

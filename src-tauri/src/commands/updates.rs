@@ -126,6 +126,8 @@ pub struct AvailableUpdate {
 #[derive(Serialize, Clone)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct UpdateProgress {
+    /// The one being installed, which may be newer than the one that was found.
+    version: String,
     #[cfg_attr(test, ts(type = "number"))]
     downloaded: u64,
     #[cfg_attr(test, ts(type = "number | null"))]
@@ -251,6 +253,7 @@ impl Drop for Leftover {
 
 async fn download(
     url: &str,
+    version: &Version,
     target: &Path,
     mut on_progress: impl FnMut(UpdateProgress),
 ) -> Result<(), String> {
@@ -273,7 +276,11 @@ async fn download(
         downloaded += chunk.len() as u64;
         if total == Some(downloaded) || last.is_none_or(|at| at.elapsed() >= PROGRESS_INTERVAL) {
             last = Some(Instant::now());
-            on_progress(UpdateProgress { downloaded, total });
+            on_progress(UpdateProgress {
+                version: version.to_string(),
+                downloaded,
+                total,
+            });
         }
     }
     // On the disk before it takes the old one's place.
@@ -289,7 +296,7 @@ async fn fetch_package(
     target: &Path,
     on_progress: impl FnMut(UpdateProgress),
 ) -> Result<(), AppError> {
-    download(&package.url, target, on_progress).await?;
+    download(&package.url, version, target, on_progress).await?;
     let (file, signature, version) = (
         target.to_path_buf(),
         package.signature.clone(),

@@ -21,11 +21,12 @@
           <p>{m.updates_manual()}</p>
         {/if}
       {:else if $update.kind === "installing"}
+        {const { version, percent } = $derived($update)}
         <strong>
-          {$update.percent === 100 ? m.updates_installing() : m.updates_downloading({ percent: $update.percent ?? 0 })}
+          {percent === 100 ? m.updates_installing({ version }) : m.updates_downloading({ version, percent: percent ?? 0 })}
         </strong>
-        <div class="progress" role="progressbar" aria-label={m.updates_title()} aria-valuenow={$update.percent ?? undefined}>
-          <div class="fill" style:width="{$update.percent ?? 0}%"></div>
+        <div class="progress" role="progressbar" aria-label={m.updates_title()} aria-valuenow={percent ?? undefined}>
+          <div class="fill" style:width="{percent ?? 0}%"></div>
         </div>
       {:else if $update.kind === "ready"}
         <strong>{m.updates_ready({ version: $update.version })}</strong>
@@ -35,8 +36,17 @@
         <strong>{m.updates_checking()}</strong>
       {/if}
       <p>
-        {m.updates_installed({ version: $appVersion ?? "" })}
-        <button type="button" class="link" onclick={run(openReleaseNotes)}>{m.updates_notes()}</button>
+        {#if $update.kind === "installing" || $update.kind === "ready"}
+          <!-- The new version's notes: the old one's would be mistaken for them. -->
+          {const { version } = $derived($update)}
+          <button type="button" class="link" onclick={run(() => openUpdatePage(version))}>{m.updates_notesOf({ version })}</button>
+        {:else}
+          {m.updates_installed({ version: $appVersion ?? "" })}
+          <!-- An available update has its own button for what's new. -->
+          {#if $update.kind !== "available"}
+            <button type="button" class="link" onclick={run(openReleaseNotes)}>{m.updates_notes()}</button>
+          {/if}
+        {/if}
       </p>
       {#if $updateError}
         <p class="error" role="alert">{backendError($updateError)}</p>
