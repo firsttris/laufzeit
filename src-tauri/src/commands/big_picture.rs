@@ -24,10 +24,17 @@ pub fn starts_in_big_picture() -> bool {
     in_game_mode(&env::process)
 }
 
+/// Whether the window fills the screen: when it's asked for, and always in
+/// Gamescope. That gives only a fullscreen window the size of the screen; any
+/// other keeps its shape between black bars, wide ones on an ultrawide screen.
+pub(crate) fn fills_screen(asked: bool, env: Env) -> bool {
+    asked || in_game_mode(env)
+}
+
 /// Fills the screen for the controller's view, and gives it back after.
 #[tauri::command]
 pub fn set_fullscreen(window: WebviewWindow, fullscreen: bool) -> Result<(), AppError> {
     window
-        .set_fullscreen(fullscreen)
+        .set_fullscreen(fills_screen(fullscreen, &env::process))
         .map_err(|err| err.to_string().into())
 }

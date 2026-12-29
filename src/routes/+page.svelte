@@ -206,7 +206,7 @@
   });
 
   onMount(() => {
-    // Gamescope fills the screen with it already.
+    // The window fills the screen there from the start (big_picture.rs).
     startsInBigPicture()
       .then((starts) => {
         if (!starts || restoredBackup) return;
