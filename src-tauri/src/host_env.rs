@@ -93,8 +93,10 @@ pub fn host_config_home(env: Env) -> Option<PathBuf> {
 pub type EnvFix = (OsString, Option<OsString>);
 
 /// The AppImage runtime's own variables, which describe the AppImage rather
-/// than point into it, and mean nothing to another program.
-const APPIMAGE_VARS: &[&str] = &["APPDIR", "APPIMAGE", "ARGV0", "OWD"];
+/// than point into it, and are not meant for another program.
+/// `REUSE_CHECK_DELAY` is built into Laufzeit's own AppImage
+/// (`scripts/tauri.ts`); another AppImage would take it over.
+const APPIMAGE_VARS: &[&str] = &["APPDIR", "APPIMAGE", "ARGV0", "OWD", "REUSE_CHECK_DELAY"];
 
 /// Variables a Windows program acts on that some Linux tools set in their own
 /// environment. `NoDefaultCurrentDirectoryInExePath` (set by e.g. Claude

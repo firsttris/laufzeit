@@ -28,6 +28,7 @@ fn appimage_env() -> Vec<(OsString, OsString)> {
         ),
         ("GDK_PIXBUF_MODULE_FILE", "/tmp/.mount_prefixAbc//usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"),
         ("PYTHONDONTWRITEBYTECODE", "1"),
+        ("REUSE_CHECK_DELAY", "0s"),
         ("HOME", "/home/u"),
         ("PATH", "/usr/bin:/bin"),
         ("XDG_DATA_DIRS", "/usr/local/share:/usr/share"),
@@ -43,6 +44,7 @@ fn takes_the_appimage_out_of_the_environment() {
     assert_eq!(fix(&fixes, "GDK_PIXBUF_MODULE_FILE"), Some(None));
     assert_eq!(fix(&fixes, "APPDIR"), Some(None));
     assert_eq!(fix(&fixes, "APPIMAGE"), Some(None));
+    assert_eq!(fix(&fixes, "REUSE_CHECK_DELAY"), Some(None));
 }
 
 #[test]
