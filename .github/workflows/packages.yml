@@ -169,6 +169,8 @@ jobs:
           xvfb-run -a bash -c 'set -o pipefail; "$appimage" --json game list | jq -e "type == \"array\""'
           "$appimage" --appimage-extract > /dev/null
           ! grep -rqa __TAURI_BUNDLE_TYPE_VAR_UNK .
+          # Without it a command read through a pipe ends seconds late (patches/README.md)
+          "$appimage" --appimage-envs | grep -qx REUSE_CHECK_DELAY=0
           # For the trailers' sound; Chromium opens it itself, so nothing else would miss it
           test -e squashfs-root/lib/libpulse.so.0
           # What the application menu shows

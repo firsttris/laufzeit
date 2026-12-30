@@ -98,11 +98,16 @@ const npmCli = (): string[] => ["bunx", "tauri"];
  * - DEPLOY_PULSE: Chromium only opens libpulse once it plays something, so nothing tells the bundler
  *   it is needed. Without it the window is silent wherever the system's own doesn't fit the
  *   AppImage's C library.
+ * - ADD_PERMA_ENV_VARS: written into the AppImage's runtime (uruntime). By default it keeps the
+ *   mount for 5 s after the last use, and the processes waiting for that hold the caller's stdout
+ *   and stderr, so whoever reads `laufzeit game list` through a pipe waits about 6 s longer. With
+ *   REUSE_CHECK_DELAY=0 it unmounts as soon as the program ends.
  */
 const appImageEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
   STRACE_BINARY: "laufzeit",
   ANYLINUX_LIB: "0",
   DEPLOY_PULSE: "1",
+  ADD_PERMA_ENV_VARS: "REUSE_CHECK_DELAY=0",
   ...env,
 });
 
