@@ -1,3 +1,8 @@
+---
+description: >-
+  What to do when a game doesn't start or Laufzeit misbehaves: common messages, logs, answers to questions and how to report a bug.
+---
+
 # Troubleshooting & FAQ
 
 - [A game doesn't start](#a-game-doesnt-start)

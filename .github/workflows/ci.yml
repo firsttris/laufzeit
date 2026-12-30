@@ -9,8 +9,7 @@ on:
       - "**.md"
       - "docs/**"
       - "LICENSE"
-      - "mkdocs.yml"
-      - "requirements-docs.txt"
+      - "website/**"
       - ".github/workflows/docs.yml"
   pull_request:
     branches:
@@ -20,8 +19,7 @@ on:
       - "**.md"
       - "docs/**"
       - "LICENSE"
-      - "mkdocs.yml"
-      - "requirements-docs.txt"
+      - "website/**"
       - ".github/workflows/docs.yml"
   # On a Renovate branch after renovate-pins.yml committed (its push starts no workflow)
   workflow_dispatch:

@@ -1,3 +1,8 @@
+---
+description: >-
+  Install Laufzeit on Linux, add your first Windows game and start it with Proton. Also from a setup file, with what you need for the optional extras.
+---
+
 # Getting started
 
 This guide takes you from a fresh install to a running game in a few minutes.

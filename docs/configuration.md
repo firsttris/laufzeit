@@ -1,3 +1,8 @@
+---
+description: >-
+  Where Laufzeit keeps its configuration and data, its command-line options and API keys, and what a game launch sets up.
+---
+
 # Configuration & files
 
 Everything Laufzeit stores, the command-line options it understands, and what a game launch sets up.

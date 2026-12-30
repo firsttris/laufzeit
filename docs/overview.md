@@ -1,3 +1,8 @@
+---
+description: >-
+  All pages of the Laufzeit documentation: for players from the first launch to troubleshooting, and for contributors who work on the code.
+---
+
 # Laufzeit documentation
 
 **Your Windows games on Linux: one library, one click.** Laufzeit is a native Linux app for running

@@ -1,3 +1,8 @@
+---
+description: >-
+  Build Laufzeit from source, find your way around the code, and learn what CI checks, how releases work and how the Flatpak is built.
+---
+
 # Development
 
 How to build Laufzeit, how the code is organized, and what CI checks before a change is merged.
@@ -427,22 +432,17 @@ from this file, so edit `flatpak/io.github.firsttris.Laufzeit.metainfo.xml` for 
 ## Documentation website
 
 These pages are published at [firsttris.github.io/laufzeit](https://firsttris.github.io/laufzeit/),
-built from `docs/` with [Zensical](https://zensical.org/), the successor of MkDocs Material, which
-reads `mkdocs.yml` as it is. The navigation and theme are in `mkdocs.yml`; the home page
-(`docs/index.md`) is a tour in pictures with its own styles (`docs/assets/stylesheets/home.css`), and
-`overrides/main.html` adds what search engines and link previews read (Open Graph, structured data).
+built from `docs/` with [Astro Starlight](https://starlight.astro.build/) and
+[`@speicherstadt/docs`](https://github.com/Speicherstadt/bausteine/tree/main/packages/docs).
 
-`.github/workflows/docs.yml` builds the site with `zensical build --strict` for every pull request that
-changes the docs, which fails on broken links and anchors, and publishes it to GitHub Pages on every
-push to `main`. Changes to the docs alone don't run the main CI.
-
-To preview the site locally:
+- A new page needs a `description:` in its front matter and an entry in `website/src/nav.ts`.
+- The start page and the overview exist in German too (`docs/de/`): change both in the same pull request.
+- `.github/workflows/docs.yml` builds and checks every pull request that changes the docs, and
+  publishes from `main`.
 
 ```bash
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements-docs.txt
-zensical serve   # http://127.0.0.1:8000, reloads on every change
+cd website
+bun install
+bun run dev                              # preview, reloads on every change
+bun run build && bun run check:dist      # as CI does, with: bun run typecheck
 ```
-
-Links between pages stay plain relative Markdown links (`user-guide.md#artwork`), so the docs read the
-same on GitHub and on the website.

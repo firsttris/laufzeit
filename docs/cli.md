@@ -1,3 +1,8 @@
+---
+description: >-
+  Manage your Laufzeit library from a terminal or a script, and let an AI agent such as Claude Code add, fix and test your games.
+---
+
 # Command line & AI agents
 
 Most of what you do in Laufzeit's window can also be done from a terminal: add and edit games,

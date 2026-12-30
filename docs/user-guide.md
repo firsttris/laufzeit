@@ -1,3 +1,8 @@
+---
+description: >-
+  How to use Laufzeit: library, stores, prefixes, runners, game settings, artwork, Steam, backups and save games.
+---
+
 # User guide
 
 A tour of everything Laufzeit does. New to Laufzeit? Start with [Getting started](getting-started.md).

@@ -1,3 +1,8 @@
+---
+description: >-
+  Upscaling features Laufzeit could get next: hints for FSR 3.1 games, frame generation in the Flatpak and more.
+---
+
 # Ideas: upscaling
 
 Features Laufzeit doesn't have yet but could, collected so they aren't forgotten. Each one says what

@@ -2,8 +2,8 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    // Generated (Paraglide, ts-rs bindings), Rust, the Flatpak manifest and its sources, and the docs theme's Jinja templates
-    "includes": ["**", "!src/lib/paraglide", "!src/lib/bindings", "!src-tauri", "!flatpak", "!project.inlang", "!overrides"]
+    // Generated (Paraglide, ts-rs bindings), Rust, the Flatpak manifest and its sources, and the documentation website (docs.yml checks it)
+    "includes": ["**", "!src/lib/paraglide", "!src/lib/bindings", "!src-tauri", "!flatpak", "!project.inlang", "!website"]
   },
   "formatter": {
     "enabled": true,
