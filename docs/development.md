@@ -32,7 +32,7 @@ whose renderer crashed on some colour emoji.
 
 - The first build downloads Chromium (CEF, about 1 GB unpacked) into the build folder; set `CEF_PATH` to
   share one copy between checkouts.
-- `bun run tauri` also builds a patched Tauri CLI once ([`patches/README.md`](../patches/README.md)).
+- `bun run tauri` also builds a patched Tauri CLI once (`patches/README.md`).
 
 **Then:**
 
