@@ -5,90 +5,87 @@ description: >-
 
 # Configuration & files
 
-Everything Laufzeit stores, the command-line options it understands, and what a game launch sets up.
-Laufzeit's app ID is `com.tristan.laufzeit`, so its folders follow the XDG base directories under that
-name.
-
-- [Configuration file](#configuration-file)
-- [Data](#data)
-- [Elsewhere on your system](#elsewhere-on-your-system)
-- [Command-line options](#command-line-options)
-- [API keys](#api-keys)
-- [What a launch sets up](#what-a-launch-sets-up)
-- [Backing up and resetting](#backing-up-and-resetting)
+Where Laufzeit keeps things, its command-line options and API keys, and what a launch sets up. The app
+ID is `com.tristan.laufzeit`; its folders follow the XDG base directories under that name.
 
 ## Configuration file
 
-`~/.config/com.tristan.laufzeit/config.json` holds the library and all settings: the games, the prefix
-list, the global Performance, Graphics, Overlay and Proton settings, the API keys, the
-GitHub token, under `library` your categories, favorites, hidden games and play times, and under
-`backup` the automatic backups' settings.
+`~/.config/com.tristan.laufzeit/config.json` holds:
 
-Laufzeit saves it atomically (written to a temporary file, then renamed), so a crash or a full disk
-never leaves half a file. Only you can read it, as it can hold your API keys. If the file can't be read when Laufzeit starts, Laufzeit shows the error and
-quits **without touching it**, rather than starting empty and overwriting your library on the next
-save. Fix the JSON or move the file away to start fresh.
+- games and the prefix list
+- the global Performance, Graphics, Overlay and Proton settings
+- API keys and the GitHub token (so only you can read the file)
+- under `library`: categories, favorites, hidden games and play times
+- under `backup`: the automatic backups' settings
 
-Several Laufzeit processes can use the file at once: the window, the command line, and the one Steam
-starts for a game. Every change is made to the file as it is on disk at that moment, while holding
-`config.json.lock`, so changes made meanwhile in the window or by another command stay.
+The window, the command line and Steam's Laufzeit can use it at once; a `config.json.lock` keeps their
+changes from overwriting each other. It's written atomically, so a crash or full disk leaves no half file.
 
-Before a new version of Laufzeit first changes the file, it keeps a copy as
-`config.json.before-<version>` (the last three). An older version drops settings it doesn't know when
-it saves, so if you go back to one, quit Laufzeit and put the copy back in place of `config.json`.
+> [!NOTE]
+> If it can't be read at start, Laufzeit shows the error and quits **without touching it**. Fix the JSON or
+> move the file away to start fresh.
 
-The runners folder is the one setting without a UI: `runners_dir` in `config.json`. Quit Laufzeit
-before editing the file.
+Before a new version first changes the file, it keeps a copy `config.json.before-<version>` (the last
+three). An older version drops settings it doesn't know: to go back, quit and put the copy back.
+
+The runners folder has no setting in the app: `runners_dir` in `config.json`. Quit Laufzeit before editing.
 
 ## Data
 
-`~/.local/share/com.tristan.laufzeit/` holds everything Laufzeit downloads or generates:
+Downloads and generated files are in `~/.local/share/com.tristan.laufzeit/`:
 
 | Path | Contents |
 | --- | --- |
-| `runners/` | Downloaded runners, one folder each. Any Proton or Wine build you put or symlink here is listed too. |
-| `umu-launcher/` | Laufzeit's own copy of umu-launcher, with its version. |
-| `directx-layers/` | DXVK and VKD3D-Proton for Wine runners, with their versions, and the cached wine-mono installers. |
-| `winetricks/` | The winetricks script, refreshed weekly. |
-| `artwork/` | Images chosen from SteamGridDB, named after the game's ID, and the covers of store games (`store-epic-<app>.jpg`, `store-gog-<id>.jpg`, `store-amazon-<id>.jpg`). |
-| `helpers/` | The store tools (Legendary, gogdl, Nile), one file per pinned version. Removed when you disconnect the store. |
-| `stores/<store>/install.lock` | Held while one of the store's games installs, so the window and the command line never install from the same store at once. |
-| `stores/<store>/updates.json` | Which installed games had an update at the last look. |
-| `stores/epic/` | Legendary's own config (`legendary/`, including your Epic login) and the cached game list (`library.json`). |
-| `stores/gog/` | gogdl's login and manifests (`gogdl/`), your account name (`account.json`), the cached game list (`library.json`) and GOG's shared redistributables (`redist/`). |
-| `stores/amazon/` | Nile's config (`nile-config/nile/`: your Amazon login, the game list, the installed games and their manifests, the Amazon Games SDK) and the cached game list (`library.json`). |
-| `prefixes/` | The prefixes created for store games, one per game (`epic-<app>`, `gog-<id>`, `amazon-<id>`), and those of games added without choosing one, named after the game. |
-| `exe-icons/` | Icons extracted from the games' `.exe` files. |
-| `backups/` | The automatic backups, unless turned off under **Backup**, and the one made before every restore. Another folder can be picked there. |
-| `saves/<game-id>/` | The backups of each game's saves. They stay when the game is removed. |
-| `mangohud/`, `vkbasalt/` | The MangoHud and vkBasalt config of each game, written on every launch. |
-| `logs/<game-id>/` | The last 10 launch logs of each game. |
-| `logs/prefixes/<prefix>/` | The last 10 logs of setup programs, winetricks and Wine tools run in a prefix. |
-| `logs/stores/<store>/<app>/` | The last 10 install logs of each store game. |
-| `shortcut-icons/` | The icon of the *Install Laufzeit* file-manager entry. |
-| `WebKitCache/`, `storage/`, `localstorage/` | Browser data of versions up to 0.2.5, which used WebKitGTK; no longer read. |
+| `runners/` | Downloaded runners; any Proton or Wine build put or symlinked here is listed too |
+| `prefixes/` | Prefixes of store games (`epic-<app>`, `gog-<id>`, `amazon-<id>`) and of games added without one |
+| `artwork/` | SteamGridDB images (by game ID) and store covers (`store-epic-<app>.jpg`, `store-gog-<id>.jpg`, `store-amazon-<id>.jpg`) |
+| `backups/` | Automatic backups and the one before every restore; another folder can be picked under **Backup** |
+| `saves/<game-id>/` | Save game backups; they stay when the game is removed |
+| `logs/<game-id>/` | The last 10 launch logs of each game |
+| `logs/prefixes/<prefix>/` | The last 10 logs of setup programs, winetricks and Wine tools |
+| `logs/stores/<store>/<app>/` | The last 10 install logs of each store game |
 
-`~/.cache/com.tristan.laufzeit/cef/` holds the window's own browser data (Chromium's profile: the
-remembered language and library view, caches; see
-[Troubleshooting](troubleshooting.md#clearing-the-browser-data)). Chromium lets only one process at a
-time use a profile, so commands, and games Steam starts, use the ones in `cef-spare/` next to it.
+<details>
+<summary>Tools, store data and the rest</summary>
 
-`~/.cache/com.tristan.laufzeit/umu-database.json` caches the umu database for the protonfixes search
-and the library's umu fix badges for a day. `anticheat.json` holds AreWeAntiCheatYet's list and `protondb.json` the games' ProtonDB
-ratings, both for a week.
+| Path | Contents |
+| --- | --- |
+| `umu-launcher/` | Laufzeit's own umu-launcher, with its version |
+| `directx-layers/` | DXVK and VKD3D-Proton for Wine runners, their versions, cached wine-mono installers |
+| `winetricks/` | The winetricks script, refreshed weekly |
+| `helpers/` | Legendary, gogdl and Nile, one file per pinned version; removed when you disconnect |
+| `stores/<store>/install.lock` | Held while a game of the store installs |
+| `stores/<store>/updates.json` | Which installed games had an update |
+| `stores/epic/` | Legendary's config (`legendary/`, with your Epic login), game list (`library.json`) |
+| `stores/gog/` | gogdl's login and manifests (`gogdl/`), account name (`account.json`), `library.json`, shared redistributables (`redist/`) |
+| `stores/amazon/` | Nile's config (`nile-config/nile/`: login, game list, installed games, manifests, Amazon Games SDK), `library.json` |
+| `exe-icons/` | Icons from the games' `.exe` files |
+| `mangohud/`, `vkbasalt/` | Each game's config, written at every launch |
+| `shortcut-icons/` | The icon of the *Install Laufzeit* file-manager entry |
+| `WebKitCache/`, `storage/`, `localstorage/` | From versions up to 0.2.5; no longer read |
 
-Your prefixes live wherever you created or found them; Laufzeit only remembers their paths.
+</details>
+
+Caches are in `~/.cache/com.tristan.laufzeit/`:
+
+- `cef/`: the window's Chromium profile (language, library view, caches; see
+  [clearing it](troubleshooting.md#clearing-the-browser-data)). Commands and Steam-started games use
+  `cef-spare/`.
+- `umu-database.json`: the umu database, for a day
+- `anticheat.json` (AreWeAntiCheatYet) and `protondb.json` (ProtonDB ratings), for a week
+
+Your own prefixes stay where they are; Laufzeit only remembers their paths.
 
 ## Elsewhere on your system
 
 | Path | Written when |
 | --- | --- |
-| `~/.local/share/umu/` | umu-launcher downloads the Steam Linux Runtime there, shared with other umu-based launchers. Follows `UMU_FOLDERS_PATH` and `XDG_DATA_HOME` as umu does. |
-| `~/.local/share/applications/com.tristan.laufzeit.install.desktop` | On every start, to register *Install Laufzeit* in your file manager's *Open With* menu for `.exe` files. Hidden from the app menu. |
+| `~/.local/share/umu/` | The Steam Linux Runtime, shared with other umu launchers; follows `UMU_FOLDERS_PATH` and `XDG_DATA_HOME` |
+| `~/.local/share/applications/com.tristan.laufzeit.install.desktop` | At every start: *Install Laufzeit* in the file manager's *Open With* menu for `.exe` files |
 | `~/.local/share/applications/<game>-<id>.desktop` | **To start menu** on a game. |
-| Your desktop folder | **To desktop** on a game. Laufzeit honors a localized `XDG_DESKTOP_DIR`, such as `~/Schreibtisch`. |
+| Your desktop folder | **To desktop**; a localized `XDG_DESKTOP_DIR` such as `~/Schreibtisch` counts |
 | `~/.steam/root/userdata/<user>/config/shortcuts.vdf` and `grid/` | **Add to Steam**, **Update in Steam** and **Remove from Steam**. The previous file is kept as `shortcuts.vdf.bak`. |
-| `$XDG_RUNTIME_DIR/laufzeit/<game-id>.lock` | While a game launches or runs, so two Laufzeit processes (an open window and one Steam started) never start the same game twice. |
+| `$XDG_RUNTIME_DIR/laufzeit/<game-id>.lock` | While a game launches or runs, so it never starts twice |
 | `~/.claude/skills/laufzeit/SKILL.md` | Only when you run `laufzeit skill install`: the [Laufzeit skill](cli.md#the-laufzeit-skill) for Claude Code. |
 | `/etc/sysctl.d/99-laufzeit-max-map-count.conf` | Only when you click **Increase now** for `vm.max_map_count`, after a password prompt. |
 
@@ -101,12 +98,11 @@ Your prefixes live wherever you created or found them; Laufzeit only remembers t
 | `laufzeit --install <path/to/setup.exe>` | Opens the install dialog for that setup program. The *Install Laufzeit* file-manager entry uses this. |
 | `laufzeit game …`, `library …`, `category …`, `store …`, `prefix …`, `runner …`, `umu …`, `backup …`, `skill …` | The command line: everything the window does, from a terminal or a script. See [Command line & AI agents](cli.md). |
 
-A game's ID is the `id` of its entry in `config.json`. It also appears in the `Exec=` line of the
-game's shortcuts.
+A game's ID is its `id` in `config.json`, also in the `Exec=` line of its shortcuts.
 
 ## API keys
 
-All are optional and stored in `config.json`.
+All optional, stored in `config.json`.
 
 | Key | Where to enter it | What it's for |
 | --- | --- | --- |
@@ -117,7 +113,7 @@ All are optional and stored in `config.json`.
 
 ## What a launch sets up
 
-For reference when reading a game's log or reproducing a launch by hand.
+For reading a game's log or repeating a launch by hand.
 
 **The command**, from the outside in, each part only when it's enabled and available:
 
@@ -155,22 +151,18 @@ apply to Gamescope's own output a second time.
 The game's own environment variables come last and win, except `WINEDLLOVERRIDES` and `LD_PRELOAD`,
 which are appended to.
 
-Before a Proton game's first launch, Laufzeit creates the prefix with umu's `createprefix` so the
-download of the Steam Runtime shows as *Starting…*. Before a Wine game's first launch, it runs
-`wineboot`, installs the wine-mono version that Wine build expects, and links in DXVK and
-VKD3D-Proton.
+Before a game's first launch, Laufzeit sets up the prefix: with umu's `createprefix` for Proton (the Steam
+Runtime download shows as *Starting…*), or `wineboot`, the matching wine-mono, DXVK and VKD3D-Proton for
+Wine.
 
 ## Backing up and resetting
 
-- **To back up your library**, use **Settings › Backup** in the sidebar or `laufzeit backup create` (see
-  [Backup and restore](user-guide.md#backup-and-restore)): one file with `config.json`, the artwork
-  and the exe icons. Copying `~/.config/com.tristan.laufzeit/config.json` and
-  `~/.local/share/com.tristan.laufzeit/artwork/` by hand works too. Save games are
-  [backed up per game](user-guide.md#save-games), into `saves/` there.
-- **Automatic backups** are made every week unless you turn them off under **Backup**. They go to
-  `~/.local/share/com.tristan.laufzeit/backups/` unless you pick another folder there, which gets a
-  `laufzeit-<computer>` folder of its own: one every few days (weekly by default), and one before
-  every restore; the newest 4 are kept unless you set another number.
-- **To start over**, quit Laufzeit and remove `~/.config/com.tristan.laufzeit/`. To free the space
-  runners and caches take, also remove `~/.local/share/com.tristan.laufzeit/`. Neither touches your
-  prefixes or games.
+- **Back up:** **Settings › Backup** or `laufzeit backup create`
+  ([Backup and restore](user-guide.md#backup-and-restore)): one file with `config.json`, artwork and exe
+  icons. Copying `~/.config/com.tristan.laufzeit/config.json` and
+  `~/.local/share/com.tristan.laufzeit/artwork/` works too. Save games are
+  [backed up per game](user-guide.md#save-games).
+- **Automatic backups:** weekly by default, and before every restore, the newest 4 kept (adjustable), in
+  `~/.local/share/com.tristan.laufzeit/backups/` or your folder (in a `laufzeit-<computer>` subfolder).
+- **Start over:** quit Laufzeit and remove `~/.config/com.tristan.laufzeit/`, and
+  `~/.local/share/com.tristan.laufzeit/` to free the space of runners and caches. Prefixes and games stay.
