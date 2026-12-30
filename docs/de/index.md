@@ -238,7 +238,7 @@ GPL-3.0, kein Konto, keine Telemetrie. Fehlerberichte, Ideen und Pull Requests s
 
 ## Deine Spiele. <span class="showcase-accent">Dein Linux.</span> { #your-games-your-linux }
 
-<p class="showcase-claim">Für alle, deren Spiele von GOG, Epic, Amazon, itch.io und einzelne Spiele
+<p class="showcase-claim">Für alle, deren Spiele von GOG, Epic, Amazon, itch.io oder ganz ohne Store
 einfach laufen sollen.</p>
 
 [Loslegen](../getting-started.md){ .md-button .md-button--primary } [Lass es einen Agenten machen](../cli.md#working-with-an-ai-agent){ .md-button } [Quellcode auf GitHub](https://github.com/firsttris/laufzeit){ .md-button }

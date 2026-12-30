@@ -162,7 +162,7 @@ Wine.
   icons. Copying `~/.config/com.tristan.laufzeit/config.json` and
   `~/.local/share/com.tristan.laufzeit/artwork/` works too. Save games are
   [backed up per game](user-guide.md#save-games).
-- **Automatic backups:** weekly by default, and before every restore, the newest 4 kept (adjustable), in
+- **Automatic backups:** weekly by default, and before every restore, the newest 4 kept (adjustable, or turned off under **Backup**), in
   `~/.local/share/com.tristan.laufzeit/backups/` or your folder (in a `laufzeit-<computer>` subfolder).
 - **Start over:** quit Laufzeit and remove `~/.config/com.tristan.laufzeit/`, and
   `~/.local/share/com.tristan.laufzeit/` to free the space of runners and caches. Prefixes and games stay.

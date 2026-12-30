@@ -202,7 +202,7 @@ Laufzeit uses existing prefixes where they are and never deletes a game or prefi
 <div markdown>
 **🔐 Checked downloads**
 
-Runners and store tools come at pinned versions with checksums, from their own releases.
+Runners and store tools come with checksums from their own releases, the tools at pinned versions.
 </div>
 <div markdown>
 **🐧 Native on Linux**

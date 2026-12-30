@@ -103,7 +103,7 @@ added as a non-Steam game opens in [Big Picture](user-guide.md#big-picture) ther
 ### Does Laufzeit send any data anywhere?
 
 Only what its features need: release lookups and downloads from GitHub (runners, umu, DXVK, VKD3D-Proton,
-winetricks), wine-mono from WineHQ, the umu database, Steam, GOG or Epic for game descriptions, ProtonDB,
+winetricks), the update check on start and once a day (can be switched off), wine-mono from WineHQ, the umu database, Steam, GOG or Epic for game descriptions, ProtonDB,
 AreWeAntiCheatYet, your stores once connected, and SteamGridDB, IGDB and RAWG with their API keys. No
 telemetry.
 

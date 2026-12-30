@@ -1,4 +1,4 @@
-/* What the start page (docs/index.md) uses and @speicherstadt/docs doesn't style */
+/* What @speicherstadt/docs doesn't style: the start page (docs/index.md), and #### headings */
 .sl-markdown-content .showcase-logo {
   display: block;
   width: 5rem;
@@ -21,4 +21,9 @@
 
 .showcase-feature pre {
   margin: 0;
+}
+
+/* A #### subheading is smaller than its ### */
+.sl-markdown-content h4 {
+  font-size: var(--sl-text-base);
 }

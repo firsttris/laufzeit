@@ -17,7 +17,8 @@ The **Library** shows your games as cover cards (grid view) or a compact list (l
 - **Sections:** **Continue playing**, **Installed** and **In your stores** (not installed yet). Click a
   title to fold one away.
 
-Laufzeit remembers view, sort, filters and card size.
+Laufzeit remembers view, sort, filters and card size. A game without a SteamGridDB or store cover shows the
+icon from its `.exe`.
 
 ### Favorites, categories and hidden games
 
@@ -71,6 +72,8 @@ nothing else, and keeps the answer for 30 days.
   link. Description, pictures, ProtonDB rating and, if set with a Steam app ID, the
   [protonfixes match](#proton) follow. **None of these, not on Steam** removes Steam's description.
 - A hero picture you picked under [Artwork](#artwork) replaces the store's.
+- **About the game** (the makers' pictures and clips) is folded; **Show more** opens it. Its silent clips
+  don't play if your desktop reduces animations.
 
 #### How well it runs
 
@@ -132,6 +135,8 @@ Steam as a non-Steam game. To type, open Steam's keyboard with **Steam + X**.
 **Downloads** in the sidebar lists running store installs with speed and time left, failed ones to
 retry, and cancelled ones to resume or delete. The number next to it counts running and failed.
 **Updates** lists store games with a newer version, see [Updating and repairing](#updating-and-repairing).
+
+### Store games, Stop and the card menu
 
 With a [store connected](#stores-epic-games-gog-amazon), the library also shows its games you haven't
 installed, with muted covers and **Install**, under **In your stores**. Chips filter by source, and
@@ -467,13 +472,15 @@ monitor** (default). **Laufzeit's monitor** puts them where Laufzeit is:
 
 - **KDE Plasma on Wayland:** Laufzeit adds a window rule to `~/.config/kwinrulesrc` while games run and
   removes it after. Without `kscreen-doctor` (Flatpak), a KWin script moves the window once it shows.
-  If Laufzeit's window is hidden, the active window's monitor counts. Use monitors with the same
+  Use monitors with the same
   resolution, as Wine still thinks it's on the primary one.
 - **Elsewhere:** that monitor becomes primary for X11 programs while the game runs. Proton's Wayland
-  driver ignores this, and Wayland panels don't move.
+  driver ignores this, and Wayland panels don't move. On KDE Plasma, if Laufzeit's window is hidden (a
+  start from the tray or command line), the active window's monitor counts.
 
 **Graphics card for games** (all games) appears with more than one card. Games mostly pick the faster one
-themselves; set it if yours don't. If the card is missing at launch, the log says so.
+themselves; set it if yours don't. If the card is missing at a launch, the game starts without the setting
+and its log says so.
 
 ### Overlay
 
@@ -570,7 +577,8 @@ icons into one `.tar.gz`.
 - **Create backup…** saves to a file of your choice. API keys and GitHub token only when you tick the box.
 - **Restore from file…** shows the contents, asks, then replaces library and settings.
 - **Automatic backups** (on for new installs; older setups keep their setting): weekly by default, when
-  something changed, the newest four kept, folder configurable. Laufzeit always backs up before a
+  something changed, the newest four kept, folder configurable; **Back up automatically** turns them off.
+  Laufzeit always backs up before a
   restore, so it (or an agent's change) can be undone with **Restore**. Each takes about as much space as
   covers and icons.
 
