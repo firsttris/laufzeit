@@ -29,12 +29,14 @@ AppImage (a value already set wins):
   download fails; the library is an optional compatibility helper.
 - `DEPLOY_PULSE=1`: Chromium only opens libpulse once it plays something, so it has to be bundled
   explicitly; without it the window can be silent.
-- `ADD_PERMA_ENV_VARS=REUSE_CHECK_DELAY=0`: written into the AppImage's runtime
+- `ADD_PERMA_ENV_VARS=REUSE_CHECK_DELAY=0s`: written into the AppImage's runtime
   ([uruntime](https://github.com/VHSgunzo/uruntime)). By default it keeps the mount for 5 s after the
-  last use so that the next start can reuse it, and the processes waiting for that hold the caller's
-  stdout and stderr: `laufzeit game list | jq` ends about 6 s after the command. With `0` every start
-  mounts the image itself (some tenths of a second) and unmounts it when it ends. Laufzeit takes
-  the variable out again for the programs it starts (`src-tauri/src/host_env.rs`).
+  last use, and the processes waiting for that hold the caller's stdout and stderr:
+  `laufzeit game list | jq` ends about 6 s after the command. With `0s` that is about 1 s (the
+  runtime's own checks before it unmounts), and a start while the mount is in use still reuses it.
+  It has to be `0s`: a plain `0` switches the reuse off, and uruntime 0.8.5 then names the mount
+  folder after the millisecond, so programs started at once share it and mounts are left behind.
+  Laufzeit takes the variable out again for the programs it starts (`src-tauri/src/host_env.rs`).
 
 ## Remove it again
 

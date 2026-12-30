@@ -101,13 +101,15 @@ const npmCli = (): string[] => ["bunx", "tauri"];
  * - ADD_PERMA_ENV_VARS: written into the AppImage's runtime (uruntime). By default it keeps the
  *   mount for 5 s after the last use, and the processes waiting for that hold the caller's stdout
  *   and stderr, so whoever reads `laufzeit game list` through a pipe waits about 6 s longer. With
- *   REUSE_CHECK_DELAY=0 it unmounts as soon as the program ends.
+ *   REUSE_CHECK_DELAY=0s that is about 1 s. It has to be `0s`: a plain `0` switches the reuse off,
+ *   and uruntime 0.8.5 then gives programs started in the same millisecond the same mount folder,
+ *   which leaves mounts behind.
  */
 const appImageEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
   STRACE_BINARY: "laufzeit",
   ANYLINUX_LIB: "0",
   DEPLOY_PULSE: "1",
-  ADD_PERMA_ENV_VARS: "REUSE_CHECK_DELAY=0",
+  ADD_PERMA_ENV_VARS: "REUSE_CHECK_DELAY=0s",
   ...env,
 });
 

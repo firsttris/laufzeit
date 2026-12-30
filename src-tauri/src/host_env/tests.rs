@@ -28,7 +28,7 @@ fn appimage_env() -> Vec<(OsString, OsString)> {
         ),
         ("GDK_PIXBUF_MODULE_FILE", "/tmp/.mount_prefixAbc//usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"),
         ("PYTHONDONTWRITEBYTECODE", "1"),
-        ("REUSE_CHECK_DELAY", "0"),
+        ("REUSE_CHECK_DELAY", "0s"),
         ("HOME", "/home/u"),
         ("PATH", "/usr/bin:/bin"),
         ("XDG_DATA_DIRS", "/usr/local/share:/usr/share"),
