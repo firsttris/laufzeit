@@ -1,31 +1,30 @@
+---
+description: >-
+  All pages of the Laufzeit documentation: for players from the first launch to troubleshooting, and for contributors who work on the code.
+---
+
 # Laufzeit documentation
 
-**Your Windows games on Linux: one library, one click.** Laufzeit is a native Linux app for running
-Windows games with Wine and Proton. Everything it does also works on the [command line](cli.md), for
-scripts and AI agents. These pages cover everything from the
-first launch to how the code is put together.
-Also as a website with search: **https://firsttris.github.io/laufzeit/**
+**Your Windows games on Linux: one library, one click.** Everything Laufzeit does also works on the
+[command line](cli.md), for scripts and AI agents. Also as a website with search:
+**https://firsttris.github.io/laufzeit/**
 
 ## For players
 
-- **[Getting started](getting-started.md)**: install Laufzeit, download a runner, create a prefix
-  and launch your first game.
-- **[User guide](user-guide.md)**: every part of the app in detail. That covers the library,
-  installers, prefixes, runners, the per-game settings, artwork, Steam and the tray.
-- **[Configuration & files](configuration.md)**: where Laufzeit keeps its data, the command-line
-  options, the API keys it can use, and what a launch sets up.
-- **[Command line & AI agents](cli.md)**: manage the library, its categories, prefixes and
-  runners from a terminal or a script, and let an AI agent such as Claude Code set up, fix and
-  organize your games, with the Laufzeit skill to teach it how.
-- **[Troubleshooting & FAQ](troubleshooting.md)**: what to do when a game doesn't start or the app
-  misbehaves, plus answers to common questions.
+| | |
+| --- | --- |
+| [Getting started](getting-started.md) | Install Laufzeit and launch your first game. |
+| [User guide](user-guide.md) | Every part of the app, from the library to backups. |
+| [Configuration & files](configuration.md) | Where data lives, options, API keys, what a launch sets up. |
+| [Command line & AI agents](cli.md) | Run your library from a terminal, or hand it to Claude Code. |
+| [Troubleshooting & FAQ](troubleshooting.md) | A game doesn't start, or the app misbehaves. |
 
 ## For contributors
 
-- **[Development](development.md)**: building from source, the architecture, translations, the
-  generated TypeScript types, tests, CI and releases.
-- **[Ideas: upscaling](roadmap.md)**: features that could come next: Gamescope upscaling, the
-  FSR 4 upgrade in Proton, and OptiScaler.
+| | |
+| --- | --- |
+| [Development](development.md) | Build from source, architecture, tests, releases. |
+| [Ideas: upscaling](roadmap.md) | Upscaling features that could come next. |
 
 ## Quick links
 

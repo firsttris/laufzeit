@@ -12,8 +12,9 @@ vite.config.ts.timestamp-*
 # Paraglide (generated from messages/*.json)
 /src/lib/paraglide
 
-# MkDocs output (mkdocs build)
-/site
+# The documentation website (website/)
+/website/dist
+/website/.astro
 
 # flatpak-builder (flatpak/ and flatpak/spike)
 .flatpak-builder/
@@ -23,6 +24,6 @@ vite.config.ts.timestamp-*
 /flatpak/spike/repo
 **/project.inlang/cache/
 
-# Zensical build cache (zensical build / serve)
+# Clones of the shared checks (scripts/checks.ts)
 /.cache
 /.cef

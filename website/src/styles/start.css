@@ -1,0 +1,29 @@
+/* What @speicherstadt/docs doesn't style: the start page (docs/index.md), and #### headings */
+.sl-markdown-content .showcase-logo {
+  display: block;
+  width: 5rem;
+  height: 5rem;
+  margin: 0 auto 1rem;
+}
+
+.sl-markdown-content .showcase-note {
+  margin: 1.25rem auto 0;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-3);
+}
+
+/* Six cards: three columns on the desktop instead of a half-empty second row */
+@media screen and (min-width: 60em) {
+  .showcase-cards--six {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.showcase-feature pre {
+  margin: 0;
+}
+
+/* A #### subheading is smaller than its ### */
+.sl-markdown-content h4 {
+  font-size: var(--sl-text-base);
+}

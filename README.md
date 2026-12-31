@@ -16,7 +16,7 @@ couch. And if you like, an AI agent sets your games up for you.
 [![CI](https://github.com/firsttris/laufzeit/actions/workflows/ci.yml/badge.svg)](https://github.com/firsttris/laufzeit/actions/workflows/ci.yml)
 [![Downloads](https://img.shields.io/github/downloads/firsttris/laufzeit/total?logo=github&label=downloads)](https://github.com/firsttris/laufzeit/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
-[![Docs](https://img.shields.io/badge/Docs-firsttris.github.io%2Flaufzeit-ff7a2f?logo=zensical&logoColor=white)](https://firsttris.github.io/laufzeit/)
+[![Docs](https://img.shields.io/badge/Docs-firsttris.github.io%2Flaufzeit-ff7a2f?logo=astro&logoColor=white)](https://firsttris.github.io/laufzeit/)
 ![Platform: Linux](https://img.shields.io/badge/Platform-Linux-1f2937?logo=linux&logoColor=white)
 
 [Why?](#why-laufzeit) •
@@ -307,7 +307,7 @@ How it is put together, the checks CI runs and how translations work are in
 | `messages` | UI texts in English and German (Paraglide JS) |
 | `skills/laufzeit` | The Agent Skill that `laufzeit skill install` writes |
 | `flatpak` | The Flatpak manifest, built offline from source |
-| `docs` | This documentation, built with [Zensical](https://zensical.org/) |
+| `docs`, `website` | This documentation, and the website built from it ([Astro Starlight](https://starlight.astro.build/)) |
 
 ## Contributing
 

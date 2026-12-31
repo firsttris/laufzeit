@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b2b31"/>
+      <stop offset="1" stop-color="#0e0e11"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="1.02" r="0.75">
+      <stop offset="0" stop-color="#ff7a2f" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#ff7a2f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d9d9de"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.05"/>
+    </linearGradient>
+  </defs>
+  <rect x="48" y="48" width="928" height="928" rx="216" fill="url(#bg)"/>
+  <rect x="48" y="48" width="928" height="928" rx="216" fill="url(#glow)"/>
+  <rect x="54" y="54" width="916" height="916" rx="210" fill="none" stroke="url(#edge)" stroke-width="12"/>
+  <!-- gamepad: its right-hand buttons are a play sign -->
+  <g transform="translate(0 -46)">
+    <path fill="url(#pad)" d="M512 332H664C772 332 836 392 858 494L894 662C914 756 872 806 806 806C754 806 722 778 696 734L676 700C658 670 634 656 600 656H424C390 656 366 670 348 700L328 734C302 778 270 806 218 806C152 806 110 756 130 662L166 494C188 392 252 332 360 332Z"/>
+    <path fill="none" stroke="#1a1a1e" stroke-width="62" stroke-linecap="round" d="M352 416v136M284 484h136"/>
+    <path fill="#ff6a1f" stroke="#ff6a1f" stroke-width="40" stroke-linejoin="round" d="M634 416v136l112-68z"/>
+  </g>
+</svg>
